@@ -94,9 +94,6 @@ func Floor(a model.TendAction, patch string) (model.Verdict, bool) {
 			if f.Binary {
 				return ask(fmt.Sprintf("It changes a binary file (%s).", f.Path))
 			}
-			if len(f.Hunks) == 0 && f.Status != "added" {
-				return ask(fmt.Sprintf("It changes %s without changing a line: a mode, a link or a move.", f.Path))
-			}
 			// A file moved away is judged as the file it was, too.
 			for _, name := range []string{f.Path, f.OldPath} {
 				if name == "" {
@@ -116,10 +113,16 @@ func Floor(a model.TendAction, patch string) (model.Verdict, bool) {
 			if f.OldPath != "" && testFileRe.MatchString(path.Base(f.OldPath)) && !testFileRe.MatchString(path.Base(f.Path)) {
 				return ask(fmt.Sprintf("It moves a test file out of the tests (%s).", f.OldPath))
 			}
-			if testFileRe.MatchString(path.Base(f.Path)) {
-				if f.Status == "deleted" {
-					return ask(fmt.Sprintf("It deletes a test file (%s).", f.Path))
-				}
+			isTest := testFileRe.MatchString(path.Base(f.Path))
+			if isTest && f.Status == "deleted" {
+				return ask(fmt.Sprintf("It deletes a test file (%s).", f.Path))
+			}
+			// The file-kind rules above name what is at stake, so they come
+			// first; this one only says a file changed without a line.
+			if len(f.Hunks) == 0 && f.Status != "added" {
+				return ask(fmt.Sprintf("It changes %s without changing a line: a mode, a link or a move.", f.Path))
+			}
+			if isTest {
 				for _, h := range f.Hunks {
 					for _, l := range h.Lines {
 						if l.Kind == "+" && skipRe.MatchString(l.Text) {
