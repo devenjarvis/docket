@@ -5,18 +5,25 @@ package review_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/devenjarvis/brine/packages/brine"
+	"github.com/devenjarvis/docket/internal/acp/acptest"
+	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/demo"
+	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/model"
+	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
 	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/specs"
@@ -1721,5 +1728,206 @@ func TestMINE_040(t *testing.T) {
 		}).
 		And("the row's reason is {text}", func(s *brine.Step) {
 			s.Equal(it.Why, s.Str("text"))
+		}))
+}
+
+// --- MINE-041: a reading agent that writes the brief the test staged ---
+
+const mineStaged = "mine-staged-brief.json"
+
+// The test binary, started with MINE_TEST_AGENT=1, is a reading agent that
+// copies the brief staged beside the workspace to the out/brief.json path
+// the reading prompt names.
+func init() {
+	if os.Getenv("MINE_TEST_AGENT") != "1" {
+		return
+	}
+	a := &acptest.Agent{Reply: mineAgentReply}
+	_ = a.Serve(os.Stdin, os.Stdout)
+	os.Exit(0)
+}
+
+var mineOutRe = regexp.MustCompile("`([^`]*brief\\.json)`")
+
+func mineAgentReply(prompt string) string {
+	m := mineOutRe.FindStringSubmatch(prompt)
+	if m == nil {
+		return "ok"
+	}
+	out := m[1]
+	b, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(out)), mineStaged))
+	if err != nil {
+		return "no staged brief: " + err.Error()
+	}
+	_ = os.MkdirAll(filepath.Dir(out), 0o755)
+	_ = os.WriteFile(out, b, 0o644)
+	return "done"
+}
+
+type mineStage struct {
+	brief *model.Brief
+	patch string
+}
+
+// mineStagePrep is the checkout: the staged diff for each head, with the
+// staged brief left beside the workspace for the agent.
+type mineStagePrep struct {
+	home   string
+	mu     sync.Mutex
+	stages map[string]mineStage // key@head
+}
+
+func (p *mineStagePrep) Prepare(_ context.Context, pr model.PR) (repo.Workspace, string, error) {
+	id := pr.Key() + "@" + pr.HeadSHA
+	p.mu.Lock()
+	st, ok := p.stages[id]
+	p.mu.Unlock()
+	if !ok {
+		return repo.Workspace{}, "", fmt.Errorf("no brief staged for %s", id)
+	}
+	ws := repo.Layout(p.home, pr)
+	for _, d := range []string{ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return repo.Workspace{}, "", err
+		}
+	}
+	raw, _ := json.Marshal(st.brief)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(ws.Out), mineStaged), raw, 0o644); err != nil {
+		return repo.Workspace{}, "", err
+	}
+	return ws, st.patch, nil
+}
+
+func (p *mineStagePrep) Release(context.Context, model.PR, repo.Workspace) {}
+
+const minePatch = "diff --git a/src/a.go b/src/a.go\nnew file mode 100644\nindex 0000000..2222222\n--- /dev/null\n+++ b/src/a.go\n@@ -0,0 +1,20 @@\n" +
+	"+line 1\n+line 2\n+line 3\n+line 4\n+line 5\n+line 6\n+line 7\n+line 8\n+line 9\n+line 10\n" +
+	"+line 11\n+line 12\n+line 13\n+line 14\n+line 15\n+line 16\n+line 17\n+line 18\n+line 19\n+line 20\n"
+
+// mineEffects gives each option id its effect: a fixes first, b is a note
+// for reviewers, c is fine as is.
+var mineEffects = map[string]string{"a": model.Blocking, "b": model.Ask, "c": model.Accept}
+
+// mineFinding is a finding offering the options named.
+func mineFinding(t *testing.T, id string, line int, options []string) model.Decision {
+	t.Helper()
+	d := model.Decision{ID: id, Section: "s1", Title: "Finding " + id + " holds.", Headline: "Finding " + id,
+		Detail: "The code does something worth a look.", Question: "What do you do about it?",
+		Anchor:   model.Anchor{Path: "src/a.go", Line: line},
+		Hot:      []model.FileRange{{Path: "src/a.go", Ranges: [][2]int{{line, line}}}},
+		Evidence: []model.Evidence{{Kind: "read", Title: "Read the code"}}}
+	for _, o := range options {
+		eff, ok := mineEffects[o]
+		if !ok {
+			t.Fatalf("no effect for option %q", o)
+		}
+		c := ""
+		if eff != model.Accept {
+			c = "About " + id + "."
+		}
+		d.Options = append(d.Options, model.Option{ID: o, Label: "Option " + o, Detail: "Do " + o + ".", Effect: eff, Comment: c})
+	}
+	return d
+}
+
+func mineBrief(decs ...model.Decision) *model.Brief {
+	return &model.Brief{
+		Summary:   "The change.",
+		Claims:    []model.Claim{{ID: "c1", Text: "It does what it says.", Status: model.Proved, Evidence: "Ran the tests."}},
+		Sections:  []model.Section{{ID: "s1", Title: "The change", Kind: model.Judgment, Why: "It changes behaviour.", Minutes: 1, Files: []model.FileRange{{Path: "src/a.go"}}}},
+		Decisions: decs,
+		RuleHits:  []model.RuleHit{},
+		Uncovered: []string{},
+		Work:      []model.WorkItem{{Did: "Ran the tests", Result: "pass"}},
+	}
+}
+
+// stageRead sets the brief the agent writes for key at head, checking first
+// that Docket would accept it.
+func (p *mineStagePrep) stageRead(t *testing.T, key, head string, b *model.Brief) {
+	t.Helper()
+	cp := *b
+	if probs := brief.Validate(&cp, diff.Parse(minePatch), map[string]bool{}); len(probs) > 0 {
+		t.Fatalf("setup: the staged brief for %s@%s would be refused: %q", key, head, probs)
+	}
+	p.mu.Lock()
+	p.stages[key+"@"+head] = mineStage{brief: b, patch: minePatch}
+	p.mu.Unlock()
+}
+
+// MINE-041: Answers carry over after a push
+func TestMINE_041(t *testing.T) {
+	const key = "acme/api#41"
+	home := t.TempDir()
+	t.Setenv("DOCKET_HOME", home)
+	rs, err := rules.Open(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := newMineGH("me")
+	prep := &mineStagePrep{home: home, stages: map[string]mineStage{}}
+	eng := review.New(home, fake, prep, rs)
+	self, _ := os.Executable()
+	eng.Agent = func() (string, string) { return fmt.Sprintf("MINE_TEST_AGENT=1 %q", self), "test agent" }
+	eng.Inbox = fake
+	eng.TendMode = func(string) string { return review.TendOff }
+	eng.SelfMode = func(string) string { return review.SelfAuto }
+	eng.RunCode = func(string) bool { return false }
+	look := func() {
+		t.Helper()
+		if err := eng.Sync(context.Background()); err != nil {
+			t.Fatalf("look: %v", err)
+		}
+	}
+	readAt := func(head string) *review.View {
+		t.Helper()
+		var v *review.View
+		waitFor(t, "a read of "+key+" at "+head, func() bool {
+			got, ok := eng.Get(key)
+			if ok && got.Status == "failed" {
+				t.Fatalf("%s failed: %s", key, got.Error)
+			}
+			v = got
+			return ok && got.Status == "ready" && got.ReadSHA == head
+		})
+		return v
+	}
+	var v *review.View
+	brine.Scenario(t, specs.MINE_041, "96f5", brine.NewSteps().
+		Given("a self-review with {text} answered {answered} and {text2} answered {answered2}", func(s *brine.Step) {
+			fake.addOwn(key)
+			fake.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) { p.HeadSHA = "h1" })
+			all := []string{"a", "b", "c"}
+			prep.stageRead(t, key, "h1", mineBrief(mineFinding(t, s.Str("text"), 5, all), mineFinding(t, s.Str("text2"), 10, all)))
+			ctx, cancel := context.WithCancel(context.Background())
+			t.Cleanup(func() { cancel(); eng.Wait() })
+			eng.Start(ctx, 2, time.Hour)
+			look()
+			if v := readAt("h1"); !v.Self {
+				t.Fatalf("%s is not a self-review", key)
+			}
+			for _, a := range [][2]string{{s.Str("text"), s.Str("answered")}, {s.Str("text2"), s.Str("answered2")}} {
+				if err := eng.SetAnswer(key, a[0], model.Answer{Option: a[1]}); err != nil {
+					t.Fatalf("answer %s: %v", a[0], err)
+				}
+			}
+		}).
+		When("the next read has {has} with options {options} and {text} with options {options2}", func(s *brine.Step) {
+			prep.stageRead(t, key, "h2", mineBrief(
+				mineFinding(t, s.Str("has"), 5, mineList(s.Str("options"))),
+				mineFinding(t, s.Str("text"), 10, mineList(s.Str("options2")))))
+			fake.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) { p.HeadSHA = "h2" })
+			look()
+			v = readAt("h2")
+		}).
+		Then("{text} is answered {answered}", func(s *brine.Step) {
+			s.Equal(v.Answers[s.Str("text")].Option, s.Str("answered"))
+		}).
+		And("{text} has {answers} answers", func(s *brine.Step) {
+			n := 0
+			if _, ok := v.Answers[s.Str("text")]; ok {
+				n = 1
+			}
+			s.Equal(n, s.Int("answers"))
 		}))
 }
