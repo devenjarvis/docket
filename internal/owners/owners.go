@@ -101,9 +101,11 @@ func match(pattern, p string) bool {
 		return false
 	}
 	pat := strings.Split(pattern, "/")
-	// "dir/*" holds the files directly in dir, not those in its
-	// subdirectories, so it must match the whole path.
-	whole := !dir && pat[len(pat)-1] == "*"
+	// "dir/*" and "dir/*.md" hold files directly in dir, not those in its
+	// subdirectories: a last segment with a wildcard must match the whole
+	// path. A plain last segment ("apps/web") may still name a directory.
+	last := pat[len(pat)-1]
+	whole := !dir && last != "**" && strings.ContainsAny(last, "*?[")
 	return globSegs(pat, strings.Split(p, "/"), dir, whole)
 }
 
