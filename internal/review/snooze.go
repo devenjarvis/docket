@@ -40,9 +40,13 @@ func (s Snooze) Awake(pr model.PR, now time.Time) bool {
 	return true
 }
 
-// tomorrowMorning is 8 in the morning on the day after now, in now's zone.
+// tomorrowMorning is the next 8 in the morning after now, in now's zone: the
+// same day when now is before 8, else the day after.
 func tomorrowMorning(now time.Time) time.Time {
 	y, m, d := now.Date()
+	if t := time.Date(y, m, d, 8, 0, 0, 0, now.Location()); now.Before(t) {
+		return t
+	}
 	return time.Date(y, m, d+1, 8, 0, 0, 0, now.Location())
 }
 
