@@ -590,7 +590,7 @@
       ]
     },
     "internal/review/spec_inbox_test.go": {
-      "sha256": "40a35bdd992d2c6420f61eb47e433d4de73bf06373e9a80a6b710836e35af271",
+      "sha256": "83c0ec81fcfb15aef3beab0c61581d5932a5c5187af0b30ae1a1058ec6f6d019",
       "examples": {
         "INBOX-001": "b2e9e4b59c9afcf0427c26140f449908c1f6a36b118c53426ac69ba9d4518c6d",
         "INBOX-003": "a2210d47b01c876e30da5f5f46a6abc5c9d4d6dfe420f41221009fe7950a8dab",
@@ -614,11 +614,11 @@
         "INBOX-021": "667785c94100fccb60ce9b8676c83e5ad05e14e502c157f1646351d1370df6c0",
         "INBOX-022": "95748e71e9db40e47591b3591adc33c4ccf639f0d9c1a09d53da774ddc5e17ee",
         "INBOX-023": "685bf543295a85fffbba59544e2dfa91fe11c63d7dcc74c53c4d4d52fb648dd0",
-        "INBOX-024": "bef8a62470b65844e7f1880bf9b58aeae12428fa6ed7c466f565568910110ca5",
-        "INBOX-025": "e4563c831755d4340122abfcd909374a70cee3535744a452fe1ea09ff25d3732",
-        "INBOX-026": "d4fc52633adb694d7e07a51c9b318ef1996613f4859f4fc58989019cd1b23211",
-        "INBOX-027": "d3ee5705f2fa439b2372948dcedd1d7df20929ff2eb3b65362bc8b295dd56328",
-        "INBOX-028": "6f5f6f16b9f6ab509842b6ecffd6dde959454b56afbf8d3d199ea201f891a84e",
+        "INBOX-024": "8221bde0953ce3717ca9235088e88fd48f9ac2050d223a559f08a3702c53db8b",
+        "INBOX-025": "cd2cc348a4d0e8d5b38f1760278d753280b92e59ad2d838065c551e2a6f54844",
+        "INBOX-026": "468080560659df0ab9d652164ab2565111a40141359fc6deedb43ca65636c849",
+        "INBOX-027": "35f28d6874edaf6242698cc89fc0de92240314376e6f337598ffee9383309cbb",
+        "INBOX-028": "021479ae1693f091de6c8344fc0ac6d0d3298a606160cf1bf6975bd1255b98cf",
         "INBOX-029": "42452483e530e34504e7660e50658e4b6d8be61c18cf39c4aef18710c5f04d79",
         "INBOX-030": "19bb54feceead5f9538d081ba61fd57617e1758c646dab7279d32deaa358468d",
         "INBOX-031": "6c27e24e1aad225068faf578f4577666c09861995e1403fafba11170cec54e27",
@@ -640,7 +640,7 @@
         "INBOX-048": "aac7dd1bcfc6e31b9ff2bff548c47cf398ecbb074ab5c0e74ac2bc316f1fa8ab"
       },
       "red": [
-        "INBOX-042d@4c3a"
+        "INBOX-027@35f2"
       ],
       "green": [
         "INBOX-001a@b2e9",
@@ -681,11 +681,10 @@
         "INBOX-022c@9574",
         "INBOX-023a@685b",
         "INBOX-023b@685b",
-        "INBOX-024@bef8",
-        "INBOX-025@e456",
-        "INBOX-026@d4fc",
-        "INBOX-027@d3ee",
-        "INBOX-028@6f5f",
+        "INBOX-024@8221",
+        "INBOX-025@cd2c",
+        "INBOX-026@4680",
+        "INBOX-028@0214",
         "INBOX-029@4245",
         "INBOX-030@19bb",
         "INBOX-031@6c27",
@@ -708,6 +707,7 @@
         "INBOX-042a@4c3a",
         "INBOX-042b@4c3a",
         "INBOX-042c@4c3a",
+        "INBOX-042d@4c3a",
         "INBOX-042e@4c3a",
         "INBOX-042f@4c3a",
         "INBOX-044@8140",
