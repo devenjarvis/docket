@@ -32,7 +32,11 @@ func serve(t *testing.T) *httptest.Server {
 	if err := eng.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	ts := httptest.NewServer(server.New(eng, rs, home).Handler())
+	srv := server.New(eng, rs, home)
+	ts := httptest.NewServer(srv.Handler())
+	// Cleanups run last-in first-out: close the server, then let any
+	// resync a settings change started finish before the home is removed.
+	t.Cleanup(srv.Wait)
 	t.Cleanup(ts.Close)
 	return ts
 }
