@@ -55,6 +55,9 @@ func newAPI(t *testing.T) *apiWorld {
 	eng.Strategy = func(r string) string { return cfg().StrategyIn(r) }
 	must(eng.Sync(context.Background()))
 	srv := server.New(eng, rs, home)
+	// A settings change resyncs in the background: let it finish before the
+	// home directory is removed.
+	t.Cleanup(srv.Wait)
 	return &apiWorld{eng: eng, srv: srv, h: srv.Handler()}
 }
 
