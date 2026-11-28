@@ -314,8 +314,10 @@ func (e *Engine) sync(ctx context.Context) error {
 			e.mu.Unlock()
 			continue
 		}
-		// Skip the detail call when nothing has changed since the last look.
-		fresh := cur != nil && cur.PR.HeadSHA != "" && cur.PR.UpdatedAt.Equal(found.UpdatedAt)
+		// Skip the detail call when nothing has changed since the last look,
+		// unless the first reading failed: that one is tried again.
+		retry := cur != nil && cur.Status == "failed" && cur.ReadSHA == ""
+		fresh := cur != nil && !retry && cur.PR.HeadSHA != "" && cur.PR.UpdatedAt.Equal(found.UpdatedAt)
 		e.mu.Unlock()
 		if fresh {
 			continue
