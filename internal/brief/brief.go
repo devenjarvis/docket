@@ -73,11 +73,13 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 			bad("section %q lists no files", s.ID)
 		}
 		for _, f := range s.Files {
-			if _, ok := diff.Find(files, f.Path); !ok {
+			df, ok := diff.Find(files, f.Path)
+			if !ok {
 				bad("section %q names %q, which is not in the diff", s.ID, f.Path)
 				continue
 			}
-			covered[f.Path] = true
+			// A renamed file may be named by its old path; either covers it.
+			covered[df.Path] = true
 			for _, r := range f.Ranges {
 				if r[0] <= 0 || r[1] < r[0] {
 					bad("section %q: range %v in %q is not [start, end] with 1 <= start <= end", s.ID, r, f.Path)
