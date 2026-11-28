@@ -259,17 +259,14 @@ func TestAPI_005(t *testing.T) {
 }
 
 // API-006: A settings change that is a JSON string, not an object
-//
-// The spec's value "\"notjson\"" does not survive Brine's parser (it reads
-// two strings around the word notjson\), so the body posted is the JSON
-// string the example means: "notjson".
 func TestAPI_006(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_006, "24be", brine.NewSteps().
+	brine.Scenario(t, specs.API_006, "7bf4", brine.NewSteps().
 		Given("the server", func(s *brine.Step) { w = newAPI(t) }).
-		When("the body {body}notjson\\{notjson} is posted to {text}", func(s *brine.Step) {
-			_, _ = s.Str("body"), s.Str("notjson")
-			w.do(http.MethodPost, s.Str("text"), `"notjson"`)
+		When("the JSON string {string} is posted to {text}", func(s *brine.Step) {
+			b, err := json.Marshal(s.Str("string"))
+			must(err)
+			w.do(http.MethodPost, s.Str("text"), string(b))
 		}).
 		Then("the status is {n}", func(s *brine.Step) { s.Equal(w.code, s.Int("n")) }).
 		And("the {text} field begins with {text2}", func(s *brine.Step) {
