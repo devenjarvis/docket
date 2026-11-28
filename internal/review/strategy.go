@@ -229,7 +229,7 @@ func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, 
 	if err != nil {
 		return keepFirst(fmt.Errorf("would not open a session: %w", err))
 	}
-	client.SetPolicy(session, acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out))
+	client.SetPolicy(session, runsCode(acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
 	h := &handler{runCode: runCode, onActivity: func(s string) { e.setActivity(key, "Critic: "+s) }}
 	prompt := brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: runCode, Self: self, Instructions: e.instructions()})
 	var nb *model.Brief
