@@ -131,7 +131,11 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 				bad("decision %q option %q: effect must be blocking, accept or ask, not %q", d.ID, o.ID, o.Effect)
 			}
 			if o.Effect != model.Accept && strings.TrimSpace(o.Comment) == "" {
-				bad("decision %q option %q: a %s option needs a draft comment", d.ID, o.ID, o.Effect)
+				article := "a"
+				if o.Effect == model.Ask {
+					article = "an"
+				}
+				bad("decision %q option %q: %s %s option needs a draft comment", d.ID, o.ID, article, o.Effect)
 			}
 		}
 		if len(d.Evidence) == 0 {
