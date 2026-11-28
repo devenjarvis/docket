@@ -719,7 +719,7 @@
       ]
     },
     "internal/review/spec_mine_test.go": {
-      "sha256": "c2de41a107633f1cb223205867c8d5211fd1c385a7f708b99990b0f6e3b7c270",
+      "sha256": "66d58f4ab6e75c7a1e2e505d0d55664adb377a874937570e6cf1d6eae2d31b6c",
       "examples": {
         "MINE-006": "f577d4ca19a8d075b568b3bfa046bbb7cf50b3c15b995767f9fa5ed9088510d2",
         "MINE-007": "a2729c879c3be688625cb9868bc128b5a81e606a38583f217983795ef930a54d",
@@ -757,9 +757,7 @@
         "MINE-040": "1128060898edfaaa050b017e99c571e3dee214c138f4f7ee6afd1e8eb9a0c4ab",
         "MINE-041": "96f5e7add258cfb77034e30af5d5ef3dbbea8e69eba5acd41a26867850c92d6d"
       },
-      "red": [
-        "MINE-039f@de5e"
-      ],
+      "red": [],
       "green": [
         "MINE-006@f577",
         "MINE-007@a272",
@@ -833,6 +831,7 @@
         "MINE-039c@de5e",
         "MINE-039d@de5e",
         "MINE-039e@de5e",
+        "MINE-039f@de5e",
         "MINE-040@1128",
         "MINE-041@96f5"
       ]
