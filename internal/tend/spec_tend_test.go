@@ -57,12 +57,6 @@ var unreadable = map[string]string{
 	"a mode change to run.sh with no line changed": "diff --git a/run.sh b/run.sh\nold mode 100644\nnew mode 100755\n",
 }
 
-// unescape rebuilds a quoted spec value that contains \"...\": Brine splits
-// `"t.Skip(\"flaky\")"` into `t.Skip(\` and `)` around the literal word.
-func unescape(before, word, after string) string {
-	return strings.TrimSuffix(before, `\`) + `"` + word + `"` + after
-}
-
 func fix(kind string) model.TendAction {
 	return model.TendAction{ID: "a1", Kind: kind, Commit: "c0ffee1", Threads: []string{"T1"}, Why: "As the reviewer asked."}
 }
@@ -145,9 +139,9 @@ func TestTEND_005(t *testing.T) {
 // TEND-006: Adding a skip to a test
 func TestTEND_006(t *testing.T) {
 	c := &floorCase{action: fix(model.ActFix)}
-	brine.Scenario(t, specs.TEND_006, "ef3b", brine.NewSteps().
-		Given("a fix whose patch adds the line {before}flaky\\{after} to file {file}", func(s *brine.Step) {
-			c.patch = addLinePatch(s.Str("file"), unescape(s.Str("before"), "flaky", s.Str("after")))
+	brine.Scenario(t, specs.TEND_006, "097c", brine.NewSteps().
+		Given("a fix whose patch adds the line {line} to file {file}", func(s *brine.Step) {
+			c.patch = addLinePatch(s.Str("file"), s.Str("line"))
 		}).
 		When("the fixed rules judge it", c.judge).
 		Then("the verdict is {text}", c.verdict).
@@ -169,9 +163,9 @@ func TestTEND_007(t *testing.T) {
 // TEND-008: Removing a JavaScript test case
 func TestTEND_008(t *testing.T) {
 	c := &floorCase{action: fix(model.ActFix)}
-	brine.Scenario(t, specs.TEND_008, "d0db", brine.NewSteps().
-		Given("a fix whose patch removes the line {before}rounds down\\{after} from file {file}", func(s *brine.Step) {
-			c.patch = removeLinePatch(s.Str("file"), unescape(s.Str("before"), "rounds down", s.Str("after")))
+	brine.Scenario(t, specs.TEND_008, "948a", brine.NewSteps().
+		Given("a fix whose patch removes the line {line} from file {file}", func(s *brine.Step) {
+			c.patch = removeLinePatch(s.Str("file"), s.Str("line"))
 		}).
 		When("the fixed rules judge it", c.judge).
 		Then("the verdict is {text}", c.verdict).

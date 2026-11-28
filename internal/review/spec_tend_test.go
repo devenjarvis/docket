@@ -42,8 +42,8 @@ const holdMarker = "HOLD-FOR-AUTHOR"
 const (
 	specOwner, specRepo, specNumber = "acme", "tools", 7
 	specKey                         = "acme/tools#7"
-	me                              = "me"
-	reviewer                        = "sam-t"
+	specMe                          = "me"
+	specReviewer                    = "sam-t"
 )
 
 // The test binary doubles as the spec world's agent when started with
@@ -98,7 +98,7 @@ type fakeGitHub struct {
 
 func newFakeGitHub() *fakeGitHub {
 	return &fakeGitHub{
-		pr: model.PR{Owner: specOwner, Repo: specRepo, Number: specNumber, Title: "Count retries", Author: me,
+		pr: model.PR{Owner: specOwner, Repo: specRepo, Number: specNumber, Title: "Count retries", Author: specMe,
 			URL: "https://github.com/acme/tools/pull/7", HeadSHA: "head0", BaseSHA: "base0", BaseRef: "main", HeadRef: "me/retries",
 			Additions: 10, Deletions: 2, Files: 1, UpdatedAt: time.Now().Add(-time.Hour), Why: []string{"yours"}},
 		st: model.MergeState{NodeID: "PR_7", Mergeable: "MERGEABLE", MergeStateStatus: "BLOCKED", ReviewDecision: "CHANGES_REQUESTED",
@@ -134,7 +134,7 @@ func (g *fakeGitHub) head() string { defer g.lock()(); return g.pr.HeadSHA }
 
 func (g *fakeGitHub) setHead(sha string) { defer g.lock()(); g.pr.HeadSHA = sha }
 
-func (g *fakeGitHub) Viewer(context.Context) (string, error)       { return me, nil }
+func (g *fakeGitHub) Viewer(context.Context) (string, error)       { return specMe, nil }
 func (g *fakeGitHub) Assigned(context.Context) ([]model.PR, error) { return nil, nil }
 func (g *fakeGitHub) PR(_ context.Context, owner, name string, n int) (model.PR, error) {
 	defer g.lock()()
@@ -163,7 +163,7 @@ func (g *fakeGitHub) Reply(_ context.Context, _ model.PR, threadID, body string)
 		if g.conv.Threads[i].ID == threadID {
 			g.n++
 			id := fmt.Sprintf("C_reply_%d", g.n)
-			g.conv.Threads[i].Comments = append(g.conv.Threads[i].Comments, model.Comment{ID: id, Author: me, Body: body, At: time.Now()})
+			g.conv.Threads[i].Comments = append(g.conv.Threads[i].Comments, model.Comment{ID: id, Author: specMe, Body: body, At: time.Now()})
 			return id, nil
 		}
 	}
@@ -272,8 +272,8 @@ func newSpecWorld(t *testing.T) *specWorld {
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
 	w := &specWorld{t: t, gh: newFakeGitHub(), ctl: filepath.Join(home, "spec-agent"), mode: review.TendAuto}
-	w.gh.thread("T1", reviewer)
-	w.gh.thread("T2", reviewer)
+	w.gh.thread("T1", specReviewer)
+	w.gh.thread("T2", specReviewer)
 	w.br = &fakeBranches{home: home, gh: w.gh}
 	if err := os.MkdirAll(w.ctl, 0o755); err != nil {
 		t.Fatal(err)
@@ -361,7 +361,7 @@ func (w *specWorld) readAndSee() (bool, error) {
 // run on its own; last, when set, is the plan of the final one.
 func (w *specWorld) autoRuns(n int, last func(thread string) []model.TendAction) error {
 	for i := 0; i < n; i++ {
-		id := w.newThread(reviewer)
+		id := w.newThread(specReviewer)
 		var acts []model.TendAction
 		if i == n-1 && last != nil {
 			acts = last(id)
@@ -719,11 +719,11 @@ func TestTEND_024(t *testing.T) {
 
 // events are what TEND-026 says happens between two reads.
 var events = map[string]func(w *specWorld){
-	"a reviewer comments in a new thread":      func(w *specWorld) { w.newThread(reviewer) },
+	"a reviewer comments in a new thread":      func(w *specWorld) { w.newThread(specReviewer) },
 	"a check fails":                            func(w *specWorld) { w.gh.failCheck() },
 	"the branch has conflicts":                 func(w *specWorld) { w.gh.conflict() },
 	"nothing new happened":                     func(*specWorld) {},
-	"I am the last to comment in a new thread": func(w *specWorld) { w.newThread(me) },
+	"I am the last to comment in a new thread": func(w *specWorld) { w.newThread(specMe) },
 }
 
 // readAgain is the shared "When Docket reads it again in mode" step.
@@ -795,7 +795,7 @@ func TestTEND_028(t *testing.T) {
 			w = newSpecWorld(t)
 			s.NoError(w.readBefore())
 		}).
-		And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(reviewer) }).
+		And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(specReviewer) }).
 		When("Docket reads it again in mode {mode}", readAgain(&w, &started)).
 		Then("a run starts on its own: {starts}", runStarts(&started, "starts")))
 }
@@ -826,7 +826,7 @@ func TestTEND_029(t *testing.T) {
 			s.Equal(waiting, s.Int("count"))
 			s.NoError(w.plan())
 		}).
-		And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(reviewer) }).
+		And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(specReviewer) }).
 		When("Docket reads it again in mode {mode}", readAgain(&w, &started)).
 		Then("a run starts on its own: {starts}", runStarts(&started, "starts")))
 }
@@ -871,7 +871,7 @@ func TestTEND_031(t *testing.T) {
 				s.NoError(w.readWithFirstRun())
 				s.NoError(w.autoRuns(s.Int("runs"), nil))
 			}).
-			And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(reviewer) }).
+			And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(specReviewer) }).
 			When("Docket reads it again in mode {mode}", readAgain(&w, &started)).
 			Then("a run starts on its own: {starts}", runStarts(&started, "starts"))
 	})
@@ -930,7 +930,7 @@ func TestTEND_032(t *testing.T) {
 					s.Assert(false, "an act for "+s.Str("act"))
 				}
 			}).
-			And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(reviewer) }).
+			And("now a reviewer comments in a new thread", func(s *brine.Step) { w.newThread(specReviewer) }).
 			When("Docket reads it again in mode {mode}", readAgain(&w, &started)).
 			Then("a run starts on its own: {starts}", runStarts(&started, "starts"))
 	})
@@ -949,7 +949,7 @@ func TestTEND_033(t *testing.T) {
 			s.NoError(w.autoRuns(s.Int("runs"), waitingReply))
 		}).
 		And("a reviewer comments in a new thread, which starts no run", func(s *brine.Step) {
-			w.newThread(reviewer)
+			w.newThread(specReviewer)
 			capped, err := w.readAndSee()
 			s.NoError(err)
 			s.Assert(!capped, "the comment starts no run")
@@ -1055,7 +1055,7 @@ func TestTEND_037(t *testing.T) {
 		eng         *review.Engine
 		err         error
 	)
-	brine.Scenario(t, specs.TEND_037, "be73", brine.NewSteps().
+	brine.Scenario(t, specs.TEND_037, "0772", brine.NewSteps().
 		Given("my pull request {request} whose last run has step {step} waiting for me", func(s *brine.Step) {
 			key = s.Str("request")
 			var m model.Mine
@@ -1068,13 +1068,11 @@ func TestTEND_037(t *testing.T) {
 			choice = s.Str("choice")
 			err = eng.Decide(context.Background(), key, s.Str("id"), choice, "", "")
 		}).
-		// Brine reads `"unknown choice \"explode\""` as `unknown choice \`,
-		// the word explode, and an empty string; this puts it back together.
-		Then("the answer is refused with {before}explode\\{after}", func(s *brine.Step) {
-			want := strings.TrimSuffix(s.Str("before"), `\`) + `"` + choice + `"` + s.Str("after")
+		Then("the answer is refused with an error naming {what} and {choice}", func(s *brine.Step) {
 			s.Assert(err != nil, "the answer is refused")
 			if err != nil {
-				s.Equal(err.Error(), want)
+				s.Contains(err.Error(), s.Str("what"))
+				s.Contains(err.Error(), s.Str("choice"))
 			}
 		}))
 }
