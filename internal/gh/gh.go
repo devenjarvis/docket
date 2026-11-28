@@ -78,6 +78,13 @@ func (c CLI) api(ctx context.Context, stdin []byte, out any, args ...string) err
 		if strings.Contains(msg, "gh auth login") || strings.Contains(msg, "not logged in") {
 			return ErrNoGH
 		}
+		// gh api graphql exits non-zero when the answer carries GraphQL
+		// errors; their messages say more than gh's own line.
+		if args[0] == "graphql" {
+			if gerr := graphQLErrors(stdout.Bytes()); gerr != nil {
+				return gerr
+			}
+		}
 		if msg == "" {
 			msg = err.Error()
 		}

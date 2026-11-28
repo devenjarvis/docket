@@ -59,6 +59,10 @@ var testFileRe = regexp.MustCompile(`(_test\.go|\.test\.[jt]sx?|\.spec\.[jt]sx?|
 
 var skipRe = regexp.MustCompile(`\bt\.Skip(Now|f)?\(|\b(it|test|describe)\.skip\(|\bx(it|describe)\(|@pytest\.mark\.skip|@unittest\.skip|@Disabled\b|@Ignore\b|\bskip\(\s*["']`)
 
+// testCaseRe catches the line that opens a test case: Go's func Test, a
+// JavaScript or TypeScript it(, test( or describe(, and Python's def test_.
+var testCaseRe = regexp.MustCompile(`\bfunc Test|^\s*(it|test|describe)(\.(only|each|concurrent))?\s*\(|^\s*(async\s+)?def test_`)
+
 // Floor applies the rules no classifier may overrule. It returns an ask
 // verdict and true when one of them holds.
 // MaxPatchChars is as much of a patch as the classifier is shown. A longer
@@ -94,9 +98,6 @@ func Floor(a model.TendAction, patch string) (model.Verdict, bool) {
 			if f.Binary {
 				return ask(fmt.Sprintf("It changes a binary file (%s).", f.Path))
 			}
-			if len(f.Hunks) == 0 && f.Status != "added" {
-				return ask(fmt.Sprintf("It changes %s without changing a line: a mode, a link or a move.", f.Path))
-			}
 			// A file moved away is judged as the file it was, too.
 			for _, name := range []string{f.Path, f.OldPath} {
 				if name == "" {
@@ -116,16 +117,22 @@ func Floor(a model.TendAction, patch string) (model.Verdict, bool) {
 			if f.OldPath != "" && testFileRe.MatchString(path.Base(f.OldPath)) && !testFileRe.MatchString(path.Base(f.Path)) {
 				return ask(fmt.Sprintf("It moves a test file out of the tests (%s).", f.OldPath))
 			}
-			if testFileRe.MatchString(path.Base(f.Path)) {
-				if f.Status == "deleted" {
-					return ask(fmt.Sprintf("It deletes a test file (%s).", f.Path))
-				}
+			isTest := testFileRe.MatchString(path.Base(f.Path))
+			if isTest && f.Status == "deleted" {
+				return ask(fmt.Sprintf("It deletes a test file (%s).", f.Path))
+			}
+			// The file-kind rules above name what is at stake, so they come
+			// first; this one only says a file changed without a line.
+			if len(f.Hunks) == 0 && f.Status != "added" {
+				return ask(fmt.Sprintf("It changes %s without changing a line: a mode, a link or a move.", f.Path))
+			}
+			if isTest {
 				for _, h := range f.Hunks {
 					for _, l := range h.Lines {
 						if l.Kind == "+" && skipRe.MatchString(l.Text) {
 							return ask(fmt.Sprintf("It skips a test (%s).", f.Path))
 						}
-						if l.Kind == "-" && strings.Contains(l.Text, "func Test") {
+						if l.Kind == "-" && testCaseRe.MatchString(l.Text) {
 							return ask(fmt.Sprintf("It removes a test (%s).", f.Path))
 						}
 					}
