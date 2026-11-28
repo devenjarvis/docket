@@ -37,7 +37,12 @@ SDK `github.com/devenjarvis/brine/packages/brine` (`brine.Scenario`,
 - `api`: `internal/server/spec_<feature>_test.go` (package `server_test`), through
   `server.New(...)`'s HTTP handler with `httptest`, the way `server_test.go` builds one.
 - `unit`: `internal/<pkg>/spec_<feature>_test.go` (package `<pkg>_test`) in the package
-  whose exported API the example exercises, calling it directly.
+  whose exported API the example exercises, calling it directly. Engine examples drive
+  `review.New(...)` with the fakes and the scripted ACP agent the existing `review_test`
+  files use (`DOCKET_TEST_AGENT`, `demo.ServeAgent`, `acptest.Agent` and its `[run:CMD]`
+  markers). Only when an example cannot be reached through the exported API, use a
+  separate file `internal/<pkg>/spec_<feature>_internal_test.go` in package `<pkg>`, and
+  say why at its top.
 
 One file per spec and package: e.g. `internal/review/spec_inbox_test.go` holds every
 `@unit` INBOX example.
