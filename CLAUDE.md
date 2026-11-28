@@ -18,7 +18,7 @@ agent implements. Copy, visual and refactor work needs no spec.
 - Mode: solo
 - Generate: `mise run spec:gen` (`brine fmt && brine lint && brine gen go`; commit
   `specs/*.gen.go` with the spec, never edit it by hand)
-- Spec tests: `mise run spec:test` (`brine run -- go test ./...`: every test, through `brine run`)
+- Spec tests: `mise run spec:test` (`brine run -- go test -count=1 ./...`: every test, through `brine run`)
 - Gate: `mise run spec:gate` (`brine gate`)
 - Repo checks: `mise run verify` (fmt/lint/gen checks, the spec tests, the gate, both vets)
 - Format test files: `gofmt -w <files>`

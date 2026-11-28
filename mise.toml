@@ -29,7 +29,7 @@ run = ["brine fmt", "brine lint", "brine gen go"]
 
 [tasks."spec:test"]
 description = "Run every test through brine run, recording results for the Brine gate"
-run = "brine run -- go test ./..."
+run = "brine run -- go test -count=1 ./..."
 
 [tasks."spec:gate"]
 description = "Check every spec example has a passing, sealed, current test"
@@ -37,7 +37,7 @@ run = "brine gate"
 
 [tasks.verify]
 description = "Everything CI would check: specs formatted and generated, tests through brine, the gate, vet"
-run = ["brine fmt --check", "brine lint", "brine gen go --check", "brine run -- go test ./...", "brine gate", "go vet ./...", "go vet -tags desktop ./..."]
+run = ["brine fmt --check", "brine lint", "brine gen go --check", "brine run -- go test -count=1 ./...", "brine gate", "go vet ./...", "go vet -tags desktop ./..."]
 
 [tasks.vet]
 description = "Vet the code"
