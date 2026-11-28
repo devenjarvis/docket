@@ -89,7 +89,7 @@ Feature: Docket's local HTTP server and settings
     @API-006 @api
     Example: A settings change that is a JSON string, not an object
       Given the server
-      When the body "\"notjson\"" is posted to "/api/settings"
+      When the JSON string "notjson" is posted to "/api/settings"
       Then the status is 400
       And the "error" field begins with "bad request:"
 
