@@ -529,7 +529,7 @@ func commandSession(t *testing.T, s *brine.Step) (*wireAgent, string) {
 
 // PLAT-024: The output limit the agent asks for
 func TestPLAT_024(t *testing.T) {
-	brine.ScenarioRows(t, specs.PLAT_024, "0e97", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.PLAT_024, "c1e1", func(row *brine.RowSpec) *brine.Steps {
 		var a *wireAgent
 		var sid string
 		var r terminalResult
