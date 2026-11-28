@@ -227,14 +227,14 @@ var TEND_005 = &brine.ExampleSpec{
 // TEND_006 is TEND-006: Adding a skip to a test
 var TEND_006 = &brine.ExampleSpec{
 	ID:      "TEND-006",
-	Hash:    "ef3b",
+	Hash:    "097c",
 	Feature: "TEND",
 	Spec:    "specs/tend.feature",
 	Rule:    brine.RuleSpec{ID: "R4", Text: "A fix that deletes, removes or skips a test waits for you"},
 	Title:   "Adding a skip to a test",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a fix whose patch adds the line \"t.Skip(\\\"flaky\\\")\" to file \"x_test.go\"", Values: []brine.Value{brine.String("t.Skip(\\"), brine.String(")"), brine.String("x_test.go")}, Pattern: "a fix whose patch adds the line {}flaky\\{} to file {}", Slots: []brine.SlotSpec{{Value: brine.String("t.Skip(\\"), Reads: []int{0}}, {Value: brine.String(")"), Reads: []int{1}}, {Value: brine.String("x_test.go"), Reads: []int{2}}}},
+		{Keyword: brine.Given, Text: "a fix whose patch adds the line \"t.Skip()\" to file \"x_test.go\"", Values: []brine.Value{brine.String("t.Skip()"), brine.String("x_test.go")}, Pattern: "a fix whose patch adds the line {} to file {}", Slots: []brine.SlotSpec{{Value: brine.String("t.Skip()"), Reads: []int{0}}, {Value: brine.String("x_test.go"), Reads: []int{1}}}},
 		{Keyword: brine.When, Text: "the fixed rules judge it", Pattern: "the fixed rules judge it"},
 		{Keyword: brine.Then, Text: "the verdict is \"ask\"", Values: []brine.Value{brine.String("ask")}, Pattern: "the verdict is {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}}},
 		{Keyword: brine.And, Text: "the reason is \"It skips a test (x_test.go).\"", Values: []brine.Value{brine.String("It skips a test (x_test.go).")}, Pattern: "the reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("It skips a test (x_test.go)."), Reads: []int{0}}}},
@@ -261,14 +261,14 @@ var TEND_007 = &brine.ExampleSpec{
 // TEND_008 is TEND-008: Removing a JavaScript test case
 var TEND_008 = &brine.ExampleSpec{
 	ID:      "TEND-008",
-	Hash:    "d0db",
+	Hash:    "948a",
 	Feature: "TEND",
 	Spec:    "specs/tend.feature",
 	Rule:    brine.RuleSpec{ID: "R4", Text: "A fix that deletes, removes or skips a test waits for you"},
 	Title:   "Removing a JavaScript test case",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a fix whose patch removes the line \"it(\\\"rounds down\\\", () =>\" from file \"src/money.test.ts\"", Values: []brine.Value{brine.String("it(\\"), brine.String(", () =>"), brine.String("src/money.test.ts")}, Pattern: "a fix whose patch removes the line {}rounds down\\{} from file {}", Slots: []brine.SlotSpec{{Value: brine.String("it(\\"), Reads: []int{0}}, {Value: brine.String(", () =>"), Reads: []int{1}}, {Value: brine.String("src/money.test.ts"), Reads: []int{2}}}},
+		{Keyword: brine.Given, Text: "a fix whose patch removes the line \"it('rounds down', () =>\" from file \"src/money.test.ts\"", Values: []brine.Value{brine.String("it('rounds down', () =>"), brine.String("src/money.test.ts")}, Pattern: "a fix whose patch removes the line {} from file {}", Slots: []brine.SlotSpec{{Value: brine.String("it('rounds down', () =>"), Reads: []int{0}}, {Value: brine.String("src/money.test.ts"), Reads: []int{1}}}},
 		{Keyword: brine.When, Text: "the fixed rules judge it", Pattern: "the fixed rules judge it"},
 		{Keyword: brine.Then, Text: "the verdict is \"ask\"", Values: []brine.Value{brine.String("ask")}, Pattern: "the verdict is {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}}},
 		{Keyword: brine.And, Text: "the reason is \"It removes a test (src/money.test.ts).\"", Values: []brine.Value{brine.String("It removes a test (src/money.test.ts).")}, Pattern: "the reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("It removes a test (src/money.test.ts)."), Reads: []int{0}}}},
@@ -1171,7 +1171,7 @@ var TEND_036 = &brine.ExampleSpec{
 // TEND_037 is TEND-037: An unknown choice
 var TEND_037 = &brine.ExampleSpec{
 	ID:      "TEND-037",
-	Hash:    "be73",
+	Hash:    "0772",
 	Feature: "TEND",
 	Spec:    "specs/tend.feature",
 	Rule:    brine.RuleSpec{ID: "R15", Text: "A waiting step is pushed or posted when you approve it, with your edit to a reply's text, or sent back with a note the agent plans again with"},
@@ -1180,7 +1180,7 @@ var TEND_037 = &brine.ExampleSpec{
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "my pull request \"acme/ledger#318\" whose last run has step \"a4\" waiting for me", Values: []brine.Value{brine.String("acme/ledger#318"), brine.String("a4")}, Pattern: "my pull request {} whose last run has step {} waiting for me", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger#318"), Reads: []int{0}}, {Value: brine.String("a4"), Reads: []int{1}}}},
 		{Keyword: brine.When, Text: "I answer \"a4\" with the choice \"explode\"", Values: []brine.Value{brine.String("a4"), brine.String("explode")}, Pattern: "I answer {} with the choice {}", Slots: []brine.SlotSpec{{Value: brine.String("a4"), Reads: []int{0}}, {Value: brine.String("explode"), Reads: []int{1}}}},
-		{Keyword: brine.Then, Text: "the answer is refused with \"unknown choice \\\"explode\\\"\"", Values: []brine.Value{brine.String("unknown choice \\"), brine.String("")}, Pattern: "the answer is refused with {}explode\\{}", Slots: []brine.SlotSpec{{Value: brine.String("unknown choice \\"), Reads: []int{0}}, {Value: brine.String(""), Reads: []int{1}}}},
+		{Keyword: brine.Then, Text: "the answer is refused with an error naming \"unknown choice\" and \"explode\"", Values: []brine.Value{brine.String("unknown choice"), brine.String("explode")}, Pattern: "the answer is refused with an error naming {} and {}", Slots: []brine.SlotSpec{{Value: brine.String("unknown choice"), Reads: []int{0}}, {Value: brine.String("explode"), Reads: []int{1}}}},
 	},
 }
 

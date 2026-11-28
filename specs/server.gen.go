@@ -295,7 +295,7 @@ var API_005 = &brine.ExampleSpec{
 // API_006 is API-006: A settings change that is a JSON string, not an object
 var API_006 = &brine.ExampleSpec{
 	ID:      "API-006",
-	Hash:    "24be",
+	Hash:    "7bf4",
 	Feature: "API",
 	Spec:    "specs/server.feature",
 	Rule:    brine.RuleSpec{ID: "R4", Text: "A change whose body is not the JSON the endpoint expects is refused before anything is saved"},
@@ -303,7 +303,7 @@ var API_006 = &brine.ExampleSpec{
 	Layers:  []string{"api"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
-		{Keyword: brine.When, Text: "the body \"\\\"notjson\\\"\" is posted to \"/api/settings\"", Values: []brine.Value{brine.String("\\"), brine.String(""), brine.String("/api/settings")}, Pattern: "the body {}notjson\\{} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("\\"), Reads: []int{0}}, {Value: brine.String(""), Reads: []int{1}}, {Value: brine.String("/api/settings"), Reads: []int{2}}}},
+		{Keyword: brine.When, Text: "the JSON string \"notjson\" is posted to \"/api/settings\"", Values: []brine.Value{brine.String("notjson"), brine.String("/api/settings")}, Pattern: "the JSON string {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("notjson"), Reads: []int{0}}, {Value: brine.String("/api/settings"), Reads: []int{1}}}},
 		{Keyword: brine.Then, Text: "the status is 400", Values: []brine.Value{brine.Number(400.0)}, Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.Number(400.0), Reads: []int{0}}}},
 		{Keyword: brine.And, Text: "the \"error\" field begins with \"bad request:\"", Values: []brine.Value{brine.String("error"), brine.String("bad request:")}, Pattern: "the {} field begins with {}", Slots: []brine.SlotSpec{{Value: brine.String("error"), Reads: []int{0}}, {Value: brine.String("bad request:"), Reads: []int{1}}}},
 	},

@@ -300,7 +300,7 @@ Feature: Talking to GitHub, the agent's sandbox and checkouts
         | a   | "printf 012345678"   | "012345678"  | "false"   |
         | b   | "printf 0123456789"  | "0123456789" | "false"   |
         | c   | "printf 0123456789A" | "123456789A" | "true"    |
-        | d   | "printf éé"          | "é"          | "true"    |
+        | d   | "printf ééééé0"      | "éééé0"      | "true"    |
 
     @PLAT-025 @unit
     Scenario Outline: The default limit

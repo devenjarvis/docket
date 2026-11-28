@@ -78,7 +78,7 @@ Feature: The agent works on your own pull requests
 
     @TEND-006 @unit
     Example: Adding a skip to a test
-      Given a fix whose patch adds the line "t.Skip(\"flaky\")" to file "x_test.go"
+      Given a fix whose patch adds the line "t.Skip()" to file "x_test.go"
       When the fixed rules judge it
       Then the verdict is "ask"
       And the reason is "It skips a test (x_test.go)."
@@ -92,7 +92,7 @@ Feature: The agent works on your own pull requests
 
     @TEND-008 @unit
     Example: Removing a JavaScript test case
-      Given a fix whose patch removes the line "it(\"rounds down\", () =>" from file "src/money.test.ts"
+      Given a fix whose patch removes the line "it('rounds down', () =>" from file "src/money.test.ts"
       When the fixed rules judge it
       Then the verdict is "ask"
       And the reason is "It removes a test (src/money.test.ts)."
@@ -397,7 +397,7 @@ Feature: The agent works on your own pull requests
     Example: An unknown choice
       Given my pull request "acme/ledger#318" whose last run has step "a4" waiting for me
       When I answer "a4" with the choice "explode"
-      Then the answer is refused with "unknown choice \"explode\""
+      Then the answer is refused with an error naming "unknown choice" and "explode"
 
     @TEND-038 @unit
     Example: Sending back the last waiting step

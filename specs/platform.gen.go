@@ -932,7 +932,7 @@ var PLAT_023 = &brine.ExampleSpec{
 // PLAT_024 is PLAT-024: The output limit the agent asks for
 var PLAT_024 = &brine.ExampleSpec{
 	ID:      "PLAT-024",
-	Hash:    "0e97",
+	Hash:    "c1e1",
 	Feature: "PLAT",
 	Spec:    "specs/platform.feature",
 	Rule:    brine.RuleSpec{ID: "R14", Text: "A command keeps at most the last 1048576 bytes of what it prints, or the limit the agent asks for, and says when output was dropped"},
@@ -973,11 +973,11 @@ var PLAT_024 = &brine.ExampleSpec{
 		},
 		{
 			ID:     "d",
-			Values: []brine.Cell{{Column: "command", Value: brine.String("printf éé")}, {Column: "output", Value: brine.String("é")}, {Column: "truncated", Value: brine.String("true")}},
+			Values: []brine.Cell{{Column: "command", Value: brine.String("printf ééééé0")}, {Column: "output", Value: brine.String("éééé0")}, {Column: "truncated", Value: brine.String("true")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the review policy for a review directory on disk", Pattern: "the review policy for a review directory on disk"},
-				{Keyword: brine.When, Text: "the agent runs \"printf éé\" with an output limit of 10 bytes and waits for it to exit", Values: []brine.Value{brine.String("printf éé"), brine.Number(10.0)}, Pattern: "the agent runs {} with an output limit of {} bytes and waits for it to exit", Slots: []brine.SlotSpec{{Value: brine.String("printf éé"), Reads: []int{0}}, {Value: brine.Number(10.0), Reads: []int{1}}}},
-				{Keyword: brine.Then, Text: "the output is \"é\" and truncated is \"true\"", Values: []brine.Value{brine.String("é"), brine.String("true")}, Pattern: "the output is {} and truncated is {}", Slots: []brine.SlotSpec{{Value: brine.String("é"), Reads: []int{0}}, {Value: brine.String("true"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the agent runs \"printf ééééé0\" with an output limit of 10 bytes and waits for it to exit", Values: []brine.Value{brine.String("printf ééééé0"), brine.Number(10.0)}, Pattern: "the agent runs {} with an output limit of {} bytes and waits for it to exit", Slots: []brine.SlotSpec{{Value: brine.String("printf ééééé0"), Reads: []int{0}}, {Value: brine.Number(10.0), Reads: []int{1}}}},
+				{Keyword: brine.Then, Text: "the output is \"éééé0\" and truncated is \"true\"", Values: []brine.Value{brine.String("éééé0"), brine.String("true")}, Pattern: "the output is {} and truncated is {}", Slots: []brine.SlotSpec{{Value: brine.String("éééé0"), Reads: []int{0}}, {Value: brine.String("true"), Reads: []int{1}}}},
 			},
 		},
 	},
