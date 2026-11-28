@@ -59,6 +59,10 @@ var testFileRe = regexp.MustCompile(`(_test\.go|\.test\.[jt]sx?|\.spec\.[jt]sx?|
 
 var skipRe = regexp.MustCompile(`\bt\.Skip(Now|f)?\(|\b(it|test|describe)\.skip\(|\bx(it|describe)\(|@pytest\.mark\.skip|@unittest\.skip|@Disabled\b|@Ignore\b|\bskip\(\s*["']`)
 
+// testCaseRe catches the line that opens a test case: Go's func Test, a
+// JavaScript or TypeScript it(, test( or describe(, and Python's def test_.
+var testCaseRe = regexp.MustCompile(`\bfunc Test|^\s*(it|test|describe)(\.(only|each|concurrent))?\s*\(|^\s*(async\s+)?def test_`)
+
 // Floor applies the rules no classifier may overrule. It returns an ask
 // verdict and true when one of them holds.
 // MaxPatchChars is as much of a patch as the classifier is shown. A longer
@@ -128,7 +132,7 @@ func Floor(a model.TendAction, patch string) (model.Verdict, bool) {
 						if l.Kind == "+" && skipRe.MatchString(l.Text) {
 							return ask(fmt.Sprintf("It skips a test (%s).", f.Path))
 						}
-						if l.Kind == "-" && strings.Contains(l.Text, "func Test") {
+						if l.Kind == "-" && testCaseRe.MatchString(l.Text) {
 							return ask(fmt.Sprintf("It removes a test (%s).", f.Path))
 						}
 					}
