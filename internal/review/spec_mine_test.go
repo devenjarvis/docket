@@ -1086,9 +1086,10 @@ func TestMINE_021(t *testing.T) {
 		}).
 		And("the last comment of thread {thread} is {text}", func(s *brine.Step) {
 			m, _ := w.eng.MineOne(key)
+			thread := s.Str("thread")
 			last := ""
 			for _, th := range m.Conversation.Threads {
-				if th.ID == s.Str("thread") {
+				if th.ID == thread {
 					last = th.Last().Body
 				}
 			}
@@ -1282,9 +1283,10 @@ func TestMINE_029(t *testing.T) {
 			reviews = w.eng.List().Reviews
 		}).
 		Then("{text} is in it {times} times", func(s *brine.Step) {
+			key := s.Str("text")
 			n := 0
 			for _, r := range reviews {
-				if r.Key == s.Str("text") {
+				if r.Key == key {
 					n++
 				}
 			}
