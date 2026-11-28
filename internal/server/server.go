@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/devenjarvis/docket/internal/agents"
 	"github.com/devenjarvis/docket/internal/config"
@@ -530,8 +531,8 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Instructions != nil {
 		v := strings.TrimSpace(*in.Instructions)
-		if len(v) > config.MaxInstructions {
-			fail(w, 400, fmt.Errorf("keep standing instructions under %d characters; these are %d", config.MaxInstructions, len(v)))
+		if n := utf8.RuneCountInString(v); n > config.MaxInstructions {
+			fail(w, 400, fmt.Errorf("keep standing instructions under %d characters; these are %d", config.MaxInstructions, n))
 			return
 		}
 		c.Instructions = v
