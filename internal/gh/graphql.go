@@ -27,24 +27,46 @@ func (c CLI) graphql(ctx context.Context, query string, vars map[string]any, out
 func decodeGraphQL(raw []byte, out any) error {
 	var env struct {
 		Data   json.RawMessage `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
+		Errors []graphQLError  `json:"errors"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return err
 	}
-	if len(env.Errors) > 0 {
-		var msgs []string
-		for _, e := range env.Errors {
-			msgs = append(msgs, e.Message)
-		}
-		return errors.New("GitHub: " + strings.Join(msgs, "; "))
+	if err := errorsOf(env.Errors); err != nil {
+		return err
 	}
 	if out == nil {
 		return nil
 	}
 	return json.Unmarshal(env.Data, out)
+}
+
+type graphQLError struct {
+	Message string `json:"message"`
+}
+
+// errorsOf reports a GraphQL errors array as one error, nil when empty.
+func errorsOf(errs []graphQLError) error {
+	if len(errs) == 0 {
+		return nil
+	}
+	var msgs []string
+	for _, e := range errs {
+		msgs = append(msgs, e.Message)
+	}
+	return errors.New("GitHub: " + strings.Join(msgs, "; "))
+}
+
+// graphQLErrors returns the errors a GraphQL answer carries, or nil when raw
+// is not a GraphQL answer or holds no errors.
+func graphQLErrors(raw []byte) error {
+	var env struct {
+		Errors []graphQLError `json:"errors"`
+	}
+	if json.Unmarshal(raw, &env) != nil {
+		return nil
+	}
+	return errorsOf(env.Errors)
 }
 
 // Pages of 100 cover ordinary pull requests; a longer conversation shows its
