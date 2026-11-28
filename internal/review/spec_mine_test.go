@@ -282,6 +282,7 @@ type mineWorld struct {
 	mu       sync.Mutex
 	selfMode map[string]string // by repo; "" key is the default
 	agentOff bool
+	idle     bool
 	notifOff map[string]bool
 	repoOff  map[string]bool
 }
@@ -354,9 +355,24 @@ func (w *mineWorld) start(branches bool) {
 		return !w.notifOff[kind]
 	}
 	w.eng = eng
+	if w.idle {
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(func() { cancel(); eng.Wait() })
 	eng.Start(ctx, 2, time.Hour)
+	// Start looks once on its own; let that look finish, so the looks the
+	// steps take are the only ones after it.
+	waitFor(t, "the first look", func() bool { return !eng.List().LastSync.IsZero() })
+	time.Sleep(100 * time.Millisecond)
+}
+
+// startIdle builds the engine without starting its poller and readers, for
+// examples that read nothing: every look is one a step takes.
+func (w *mineWorld) startIdle() {
+	w.t.Helper()
+	w.idle = true
+	w.start(false)
 }
 
 // look is one pass of Docket over the user's pull requests.
@@ -649,7 +665,7 @@ func TestMINE_006(t *testing.T) {
 				w.gh.prs[pl.key].UpdatedAt = pl.at
 				w.gh.mu.Unlock()
 			}
-			w.start(false)
+			w.startIdle()
 		}).
 		When("Docket looks at them and lists them", func(s *brine.Step) {
 			w.look()
@@ -670,7 +686,7 @@ func TestMINE_007(t *testing.T) {
 		Given("Docket has listed my open pull request {request}", func(s *brine.Step) {
 			key = s.Str("request")
 			w.gh.addOwn(key)
-			w.start(false)
+			w.startIdle()
 			w.look()
 			if w.listed(key) != 1 {
 				t.Fatalf("%s was not listed after the first look", key)
@@ -692,7 +708,7 @@ func TestMINE_008(t *testing.T) {
 		Given("my open pull request {request} and Docket turned off for {text}", func(s *brine.Step) {
 			w.gh.addOwn(s.Str("request"))
 			w.repoOff[s.Str("text")] = true
-			w.start(false)
+			w.startIdle()
 		}).
 		When("Docket looks at my pull requests", func(s *brine.Step) {
 			w.look()
@@ -714,7 +730,7 @@ func TestMINE_009(t *testing.T) {
 				w.gh.addOwn(key)
 				methods := mineList(s.Str("allows"))
 				w.gh.edit(key, func(_ *model.PR, st *model.MergeState, _ *[]model.Check, _ *model.Conversation) { st.Methods = methods })
-				w.start(false)
+				w.startIdle()
 				w.look()
 			}).
 			When("I merge it with method {method}", func(s *brine.Step) {
@@ -776,7 +792,7 @@ func TestMINE_011(t *testing.T) {
 					st.Methods = methods
 					st.AutoMergeAllowed = true
 				})
-				w.start(false)
+				w.startIdle()
 				w.look()
 			}).
 			When("I set auto-merge {on} with method {method}", func(s *brine.Step) {
@@ -805,7 +821,7 @@ func TestMINE_012(t *testing.T) {
 			Given("a pull request {request} I was asked to review", func(s *brine.Step) {
 				key = s.Str("request")
 				w.gh.addAssigned(key, "lee-k")
-				w.start(false)
+				w.startIdle()
 				w.look()
 			}).
 			When("I do {kind} on it", func(s *brine.Step) {
@@ -829,7 +845,7 @@ func TestMINE_013(t *testing.T) {
 				p.Draft = true
 				st.MergeStateStatus = "DRAFT"
 			})
-			w.start(false)
+			w.startIdle()
 			w.look()
 			m, _ := w.eng.MineOne(key)
 			if k := mineKinds(m); strings.Join(k, ",") != s.Str("blocker") {
@@ -865,7 +881,7 @@ func TestMINE_014(t *testing.T) {
 				key = s.Str("request")
 				w.gh.addOwn(key)
 				w.addThread(key, "maya")
-				w.start(false)
+				w.startIdle()
 				w.look()
 			}).
 			When("I do {kind} with thread {thread} and body {body}", func(s *brine.Step) {
@@ -886,7 +902,7 @@ func TestMINE_015(t *testing.T) {
 		Given("my pull request {request}", func(s *brine.Step) {
 			key = s.Str("request")
 			w.gh.addOwn(key)
-			w.start(false)
+			w.startIdle()
 			w.look()
 		}).
 		When("I do {text} on it", func(s *brine.Step) {
@@ -912,7 +928,7 @@ func TestMINE_016(t *testing.T) {
 					*c = []model.Check{{ID: "fail", Name: "test", Workflow: "CI", Status: "COMPLETED", Conclusion: "FAILURE", RunID: 500, JobID: job}}
 					st.MergeStateStatus = "UNSTABLE"
 				})
-				w.start(false)
+				w.startIdle()
 				w.look()
 			}).
 			When("I ask for the log of job {job}", func(s *brine.Step) {
@@ -938,7 +954,7 @@ func TestMINE_017(t *testing.T) {
 				key = s.Str("request")
 				w.gh.addOwn(key)
 				w.setLane(key, s.Str("before"), "")
-				w.start(false)
+				w.startIdle()
 				w.look()
 				if got := w.laneOf(key); got != s.Str("before") {
 					t.Fatalf("%s is in lane %q, want %q", key, got, s.Str("before"))
@@ -971,7 +987,7 @@ func TestMINE_018(t *testing.T) {
 				// A thread maya is waiting on keeps it in "needs-you"
 				// whatever is said next, so only what was said is news.
 				w.addThread(key, "maya")
-				w.start(false)
+				w.startIdle()
 				w.look()
 				w.notes.reset()
 			}).
@@ -995,7 +1011,7 @@ func TestMINE_019(t *testing.T) {
 			key = s.Str("request")
 			w.gh.addOwn(key)
 			w.setLane(key, s.Str("lane"), "")
-			w.start(false)
+			w.startIdle()
 			w.look()
 			w.notes.reset()
 		}).
@@ -1026,7 +1042,7 @@ func TestMINE_020(t *testing.T) {
 			w.setLane(s.Str("text2"), s.Str("text3"), "")
 		}).
 		When("Docket looks at them for the first time", func(s *brine.Step) {
-			w.start(false)
+			w.startIdle()
 			w.look()
 		}).
 		Then("{notifications} notifications are sent", func(s *brine.Step) {
@@ -1044,7 +1060,7 @@ func TestMINE_021(t *testing.T) {
 			w.gh.addOwn(key)
 			// The thread waiting on the user's reply is what puts it there.
 			w.addThread(key, "maya")
-			w.start(false)
+			w.startIdle()
 			w.look()
 			if got := w.laneOf(key); got != s.Str("lane") {
 				t.Fatalf("%s is in lane %q, want %q", key, got, s.Str("lane"))
@@ -1088,7 +1104,7 @@ func TestMINE_022(t *testing.T) {
 				key = s.Str("request")
 				w.gh.addOwn(key)
 				w.setLane(key, s.Str("lane"), "")
-				w.start(false)
+				w.startIdle()
 				w.look()
 				w.notes.reset()
 			}).
