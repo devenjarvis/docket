@@ -273,6 +273,7 @@ Feature: The inbox
         | b   | ""       | "Nothing has happened on it for 3 days. Ask someone to review it."                        |
 
   Rule: R11 A self-review with open findings needs a closer look, and a settled one not yet wrapped up is Quick, unless something more concrete is on me first
+    Not: a pull request that is ready to merge offers Merge while its self-review has open findings
     Always: of the blockers on me, only a draft or a branch behind its base comes after the self-review
     Always: when another button leads, the why line ends by saying the self-review is still open or not wrapped up
 
@@ -309,9 +310,9 @@ Feature: The inbox
       Given a pull request of mine that is ready to merge
       And its self-review is read with 2 findings, none settled
       When the inbox is built
-      Then its row is in "quick"
-      And its button is "Merge"
-      And its why line is "Approved, and every check passes. Your self-review has two findings open."
+      Then its row is in "closer"
+      And its button is "Self-review"
+      And its why line is "Your agent reviewed it the way you review others and found two things to settle before anyone else looks."
 
     @INBOX-028 @unit
     Example: Settled, not wrapped up

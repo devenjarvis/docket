@@ -716,7 +716,7 @@ var INBOX_023 = &brine.ExampleSpec{
 // INBOX_024 is INBOX-024: Open findings
 var INBOX_024 = &brine.ExampleSpec{
 	ID:      "INBOX-024",
-	Hash:    "bef8",
+	Hash:    "8221",
 	Feature: "INBOX",
 	Spec:    "specs/inbox.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A self-review with open findings needs a closer look, and a settled one not yet wrapped up is Quick, unless something more concrete is on me first"},
@@ -736,7 +736,7 @@ var INBOX_024 = &brine.ExampleSpec{
 // INBOX_025 is INBOX-025: Open findings on a draft
 var INBOX_025 = &brine.ExampleSpec{
 	ID:      "INBOX-025",
-	Hash:    "e456",
+	Hash:    "cd2c",
 	Feature: "INBOX",
 	Spec:    "specs/inbox.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A self-review with open findings needs a closer look, and a settled one not yet wrapped up is Quick, unless something more concrete is on me first"},
@@ -755,7 +755,7 @@ var INBOX_025 = &brine.ExampleSpec{
 // INBOX_026 is INBOX-026: A failing check comes before the self-review
 var INBOX_026 = &brine.ExampleSpec{
 	ID:      "INBOX-026",
-	Hash:    "d4fc",
+	Hash:    "4680",
 	Feature: "INBOX",
 	Spec:    "specs/inbox.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A self-review with open findings needs a closer look, and a settled one not yet wrapped up is Quick, unless something more concrete is on me first"},
@@ -774,7 +774,7 @@ var INBOX_026 = &brine.ExampleSpec{
 // INBOX_027 is INBOX-027: Ready to merge with the self-review still open
 var INBOX_027 = &brine.ExampleSpec{
 	ID:      "INBOX-027",
-	Hash:    "d3ee",
+	Hash:    "35f2",
 	Feature: "INBOX",
 	Spec:    "specs/inbox.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A self-review with open findings needs a closer look, and a settled one not yet wrapped up is Quick, unless something more concrete is on me first"},
@@ -784,16 +784,16 @@ var INBOX_027 = &brine.ExampleSpec{
 		{Keyword: brine.Given, Text: "a pull request of mine that is ready to merge", Pattern: "a pull request of mine that is ready to merge"},
 		{Keyword: brine.And, Text: "its self-review is read with 2 findings, none settled", Values: []brine.Value{brine.Number(2.0)}, Pattern: "its self-review is read with {} findings, none settled", Slots: []brine.SlotSpec{{Value: brine.Number(2.0), Reads: []int{0}}}},
 		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-		{Keyword: brine.Then, Text: "its row is in \"quick\"", Values: []brine.Value{brine.String("quick")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("quick"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "its button is \"Merge\"", Values: []brine.Value{brine.String("Merge")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Merge"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "its why line is \"Approved, and every check passes. Your self-review has two findings open.\"", Values: []brine.Value{brine.String("Approved, and every check passes. Your self-review has two findings open.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("Approved, and every check passes. Your self-review has two findings open."), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "its row is in \"closer\"", Values: []brine.Value{brine.String("closer")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("closer"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its button is \"Self-review\"", Values: []brine.Value{brine.String("Self-review")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Self-review"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its why line is \"Your agent reviewed it the way you review others and found two things to settle before anyone else looks.\"", Values: []brine.Value{brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks."), Reads: []int{0}}}},
 	},
 }
 
 // INBOX_028 is INBOX-028: Settled, not wrapped up
 var INBOX_028 = &brine.ExampleSpec{
 	ID:      "INBOX-028",
-	Hash:    "6f5f",
+	Hash:    "0214",
 	Feature: "INBOX",
 	Spec:    "specs/inbox.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A self-review with open findings needs a closer look, and a settled one not yet wrapped up is Quick, unless something more concrete is on me first"},
