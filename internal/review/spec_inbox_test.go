@@ -661,7 +661,7 @@ func TestINBOX_023(t *testing.T) {
 // INBOX-024: Open findings
 func TestINBOX_024(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_024, "bef8", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_024, "8221", brine.NewSteps().
 		Given("a pull request of mine with no blockers on me that is waiting for review", func(s *brine.Step) {
 			waitingForReview(b.mineAt(me))
 		}).
@@ -679,7 +679,7 @@ func TestINBOX_024(t *testing.T) {
 // INBOX-025: Open findings on a draft
 func TestINBOX_025(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_025, "e456", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_025, "cd2c", brine.NewSteps().
 		Given("a draft pull request of mine whose first blocker on me is {kind}", func(s *brine.Step) {
 			m := blockerOnMe(b, s.Str("kind"), "")
 			m.PR.Draft = true
@@ -697,7 +697,7 @@ func TestINBOX_025(t *testing.T) {
 // INBOX-026: A failing check comes before the self-review
 func TestINBOX_026(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_026, "d4fc", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_026, "4680", brine.NewSteps().
 		Given("a pull request of mine whose first blocker on me is {kind} with text {text}", func(s *brine.Step) {
 			blockerOnMe(b, s.Str("kind"), s.Str("text"))
 		}).
@@ -714,7 +714,7 @@ func TestINBOX_026(t *testing.T) {
 // INBOX-027: Ready to merge with the self-review still open
 func TestINBOX_027(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_027, "d3ee", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_027, "35f2", brine.NewSteps().
 		Given("a pull request of mine that is ready to merge", func(s *brine.Step) { readyToMerge(b.mineAt(me)) }).
 		And("its self-review is read with {findings} findings, none settled", func(s *brine.Step) {
 			r := b.selfReview(me, "ready")
@@ -729,7 +729,7 @@ func TestINBOX_027(t *testing.T) {
 // INBOX-028: Settled, not wrapped up
 func TestINBOX_028(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_028, "6f5f", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_028, "0214", brine.NewSteps().
 		Given("a pull request of mine with no blockers on me that is waiting for review", func(s *brine.Step) {
 			waitingForReview(b.mineAt(me))
 		}).
