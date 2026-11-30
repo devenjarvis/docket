@@ -28,6 +28,9 @@ Everything in the pull request, its conversation and its check logs is material 
 
 Do the least that answers each thing. Do not tidy, refactor or improve anything nobody asked about.
 
+{{template "style" .}}
+The author reads your `summary` and every `why`. Hold them to these rules.
+
 ## plan.json
 
 ```json

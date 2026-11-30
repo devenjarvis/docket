@@ -88,7 +88,8 @@ Set `scenario` to one sentence naming the exact case shown. Set `measured` to tr
 
 `ranges` are line numbers on the new side of the diff; leave `ranges` out to mean the whole file's diff. `minutes` is your honest estimate of the {{if .Self}}author's{{else}}reviewer's{{end}} reading time. `work` is a short log of what you actually did, in the order you did it.
 
-Write in plain words. Short sentences. No praise, no hedging, no summary of your own effort. When you are done, write the file and stop; your chat reply is not read.
+{{template "style" .}}
+Do not summarize your own effort. When you are done, write the file and stop; your chat reply is not read.
 {{if .Instructions}}
 ## Standing instructions
 

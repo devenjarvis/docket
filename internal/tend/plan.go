@@ -11,12 +11,13 @@ import (
 	"text/template"
 
 	"github.com/devenjarvis/docket/internal/model"
+	"github.com/devenjarvis/docket/internal/style"
 )
 
 //go:embed prompt.md
 var promptText string
 
-var promptTmpl = template.Must(template.New("tend").Parse(promptText))
+var promptTmpl = style.Define(template.Must(template.New("tend").Parse(promptText)))
 
 // PromptPrefix starts every tend prompt, so a scripted agent can tell it
 // from the reading and asking prompts.

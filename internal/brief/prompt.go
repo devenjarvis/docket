@@ -7,6 +7,7 @@ import (
 	"text/template"
 
 	"github.com/devenjarvis/docket/internal/repo"
+	"github.com/devenjarvis/docket/internal/style"
 )
 
 //go:embed prompt.md
@@ -19,9 +20,9 @@ var lensText string
 var criticText string
 
 var (
-	promptTmpl = template.Must(template.New("prompt").Parse(promptText))
+	promptTmpl = style.Define(template.Must(template.New("prompt").Parse(promptText)))
 	lensTmpl   = template.Must(template.New("lens").Parse(lensText))
-	criticTmpl = template.Must(template.New("critic").Parse(criticText))
+	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
 )
 
 // PromptData fills the reading prompt.
@@ -127,6 +128,7 @@ func AskPrompt(ws repo.Workspace, about, question string, runCode bool) string {
 	if about != "" {
 		fmt.Fprintf(&b, "The question is about this finding: %s\n\n", about)
 	}
-	fmt.Fprintf(&b, "The question: %s\n", question)
+	fmt.Fprintf(&b, "The question: %s\n\n", question)
+	b.WriteString(style.Text)
 	return b.String()
 }
