@@ -266,21 +266,19 @@ function attn(b) {
 }
 
 // factCheck is the corrections box: every claim the pull request makes, as
-// a fact-checker would mark it. On a decision's spread its own claim leads.
-function factCheck(v, list, here) {
+// a fact-checker would mark it, each linked to the call it bears on.
+function factCheck(v, list) {
   const b = v.brief, claims = b.claims || [];
   const decN = (id) => b.decisions.findIndex((x) => x.id === id) + 1;
-  const sorted = here ? [...claims.filter((c) => c.decision === here), ...claims.filter((c) => c.decision !== here)] : claims;
   return h("section.corrections", { "aria-label": "Fact check" },
     h("header", h("b", "Fact check"), h("span", "What the pull request says about itself")),
-    claims.length ? sorted.map((c) => {
+    claims.length ? claims.map((c) => {
       const [word, cls] = CLAIM[c.status] || [c.status, ""];
       const n = c.decision ? decN(c.decision) : 0;
-      return h("div.corr" + (here && c.decision === here ? ".here" : ""),
+      return h("div.corr",
         h("span.stamp" + cls, word),
         h("div", h("div.said", prose(c.text)), h("div.ev", prose(c.evidence)),
-          here && c.decision === here ? h("div.small.text-2", { class: "mt-s" }, "This is the claim in question.")
-            : n > 0 && h("a.small.tix-link", { href: href(v.key, "d", c.decision), class: "mt-s" }, ticket(n, isDone(v, c.decision)), `your call, p. ${pageOf(list, "d", c.decision)}`)));
+          n > 0 && h("a.small.tix-link", { href: href(v.key, "d", c.decision), class: "mt-s" }, ticket(n, isDone(v, c.decision)), `your call, p. ${pageOf(list, "d", c.decision)}`)));
     }) : h("p.corr.muted", "The description makes no checkable claims."));
 }
 
@@ -387,7 +385,7 @@ function contents(S, v, list) {
   ];
 
   const right = [
-    factCheck(v, list, null),
+    factCheck(v, list),
     classifieds(v),
     v.self ? h("div.block", { class: "gap-u" },
       h("div.label.ink", "Your pull request"),
@@ -652,15 +650,27 @@ function decision(v, sheet, list) {
   const W = words(v);
   const where = d.anchor && d.anchor.path ? `${d.anchor.path.split("/").pop()}:${d.anchor.line}` : "";
 
-  // Evidence the agent gathered is pasted in, as clippings.
-  const evidence = (d.evidence || []).map((e, k) => h("div.clip" + (k % 2 ? ".tilt" : ""),
-    h("div.row", { class: "spread base mb" },
-      h("div.label", `${e.kind === "probe" ? "Probe the agent wrote and ran" : e.kind === "run" ? "The agent ran" : e.kind === "search" ? "The agent searched" : "The agent read"}: ${e.title}`),
-      e.passed === false ? h("span.stamp.solid", "Fails") : e.passed === true ? h("span.stamp", "Passes") : null),
-    e.code && h("pre.code", e.code),
-    e.command && h("div.small.mono.muted", { class: "my" }, "$ " + e.command),
-    e.output && (e.kind === "probe" || e.kind === "run" || e.code ? h("pre.code.out", e.output) : h("p.ag", prose(e.output))),
-    e.file && h("div.small.muted", { class: "mt" }, "Saved as ", h("span.mono", e.file), " in this review's folder, so it can be rerun.")));
+  // Evidence the agent gathered is pasted in, as clippings: what it showed
+  // first, and how it showed it folded away underneath.
+  const verb = (e) => e.kind === "probe" ? "The agent wrote and ran a probe" : e.kind === "run" ? "The agent ran" : e.kind === "search" ? "The agent searched" : "The agent read";
+  const evidence = (d.evidence || []).map((e, k) => {
+    const ran = e.kind === "probe" || e.kind === "run" || e.code;
+    const how = [e.code && h("pre.code", e.code), e.command && h("div.small.mono.muted", "$ " + e.command),
+      e.file && h("div.small.muted", "Saved as ", h("span.mono", e.file), " in this review's folder, so it can be rerun.")].filter(Boolean);
+    return h("div.clip" + (k % 2 ? ".tilt" : ""),
+      h("div.row", { class: "spread base mb" },
+        h("div.block", { class: "gap-s" }, h("div.label", verb(e)), h("b", prose(e.title))),
+        e.passed === false ? h("span.stamp.solid", "Fails") : e.passed === true ? h("span.stamp", "Passes") : null),
+      e.output && (ran ? h("pre.code.out", e.output) : h("p.ag", prose(e.output))),
+      how.length ? h("details.how", h("summary", h("span.label", e.kind === "probe" ? "Show the probe" : "Show how")), h("div.block", { class: "gap-s" }, how)) : null);
+  });
+
+  // The pull request's own words on this point, as the fact check marked
+  // them. The rest of its claims are on the contents page.
+  const said = (v.brief.claims || []).filter((c) => c.decision === d.id).map((c) => {
+    const [word, cls] = CLAIM[c.status] || [c.status, ""];
+    return h("div.corr.here", h("span.stamp" + cls, word), h("div", h("div.said", prose(c.text)), h("div.ev", prose(c.evidence))));
+  });
 
   const asks = (v.asks || []).filter((q) => q.decision === d.id);
   const askInput = h("input.field", { placeholder: "Ask the agent to check something", "aria-label": "Question for the agent" });
@@ -683,16 +693,21 @@ function decision(v, sheet, list) {
     } catch (e) { toast(e.message); }
   };
 
-  // The headline runs across the fold. While the decision waits on you, a
-  // pass of the spot drum runs under it.
+  // The headline and the finding run across the fold, so the spread opens
+  // on what is wrong. While the decision waits on you, a pass of the spot
+  // drum runs under the headline.
   const head = [
     h("div.kicker", ticket(sheet.n, !!a.option, true), h("span.label.ink", `${W.decision} ${sheet.n} of ${count} · ${whyOf(v, d)}`), newStamp(v, d.id)),
-    d.headline ? h("h1.headline", h("span" + (a.option ? "" : ".hl"), d.headline)) : h("h1.statement", prose(d.title)),
+    d.headline ? h("h1.headline", h("span" + (a.option ? "" : ".hl"), d.headline)) : null,
+    d.headline ? h("p.statement", prose(d.title)) : h("h1.statement", prose(d.title)),
   ];
 
+  // The left page is the case: how it happens, what the pull request said
+  // about it, what it does, and the proof.
   const left = [
-    d.headline && h("p.statement", prose(d.title)),
-    h("div.body-cols", prose(d.detail)),
+    h("p.lede-body", prose(d.detail)),
+    said.length ? h("section.corrections.one", { "aria-label": "What the pull request says" },
+      h("header", h("span", "What the pull request says")), said) : null,
     beforeAfter(d.beforeAfter, (f) => outURL(v, f)),
     evidence.length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "What the agent found"), evidence) : null,
   ];
@@ -700,9 +715,8 @@ function decision(v, sheet, list) {
   const coupon = h("div.coupon",
     h("span.scissors", { "aria-hidden": "true" }, "✂"),
     h("div.coupon-in", { role: "group", "aria-label": "Your call" },
-      h("div.chead", h("b", "Your call"), h("span", v.self ? "Settle it before anyone else looks" : `Clip and return to ${v.pr.author}`, h("br"), `${W.decisions} ${sheet.n} of ${count}`)),
+      h("div.chead", h("b", "Your call"), h("span", v.self ? "Settle it before anyone else looks" : `Clip and return to ${v.pr.author}`)),
       h("div.question", prose(d.question)),
-      h("div.note", "The agent cannot decide this. Tick one."),
       h("div.block", { class: "gap-u" }, d.options.map((o, i) =>
         h("button.tick", { "aria-pressed": String(a.option === o.id), onclick: () => answer(v, d, { option: a.option === o.id ? "" : o.id }) },
           h("span.box", { "aria-hidden": "true" }, i + 1),
@@ -716,28 +730,29 @@ function decision(v, sheet, list) {
         h("div.small.muted", v.self
           ? (chosen.effect === "blocking" ? "Drafted by the agent. Your agent works from this when you hand it the fixes, or fix it yourself." : "Drafted by the agent. It posts under your name only when you post your notes, so make it yours.")
           : (chosen.comment ? "Drafted by the agent. It goes out under your name, so make it yours. " : "") + "Nothing posts until you sign.")),
+      a.option && h("div.coupon-foot", h("span"),
+        h("a.btn.red.small", { href: next ? href(v.key, "d", next.id) : href(v.key, "signoff") },
+          next ? `Next: ${W.decisions} ${v.brief.decisions.indexOf(next) + 1} →` : `On to ${W.toSignoff} →`)),
       h("div.block.rule-top", { class: "gap-s" },
-        h("div.label", "Ask before you decide"),
+        h("div.label", "Not sure? Ask the agent"),
         asks.map((q) => h("div.block", { class: "gap-s" }, h("div.small", { class: "strong" }, q.question),
           h("div.thread.small", { "data-ask": q.id }, q.pending ? "" : q.answer), q.pending && h("div.small.muted", h("span.live"), "The agent is looking"))),
-        h("div.row", { class: "one-line gap-u" }, askInput, h("button.btn.small", { onclick: ask }, "Ask"))),
-      rule && h("div.block.rule-top",
-        h("div.small", "Raised by your rule ", h("b", rule.id), ": ", rule.text),
-        h("div.row", { class: "mid gap-s" }, h("span.small.muted", "Right to stop you?"), fb("useful", "Yes"), fb("not-here", "Not in this repo"), fb("stop", "Stop raising it"))),
-      !rule && d.proposedRule && h("div.block.rule-top",
-        h("div.small", "No rule of yours raised this. Want to be stopped here again?"),
-        h("div.small", { class: "strong" }, d.proposedRule.text),
-        h("div", h("button.btn.small", { onclick: makeRule }, "Make it a rule, on trial"))),
-      h("div.coupon-foot",
-        h("span.small.muted", h("span.kbd", "1"), " to ", h("span.kbd", String(d.options.length)), " tick"),
-        a.option && h("a.btn.red.small", { href: next ? href(v.key, "d", next.id) : href(v.key, "signoff") },
-          next ? `Next: ${W.decisions} ${v.brief.decisions.indexOf(next) + 1} →` : `On to ${W.toSignoff} →`))));
+        h("div.row", { class: "one-line gap-u" }, askInput, h("button.btn.small", { onclick: ask }, "Ask")))));
 
+  // The right page is the call, then the lines it is about. Feedback on the
+  // rule that raised it comes last: it is about the next review, not this one.
   const right = [
-    factCheck(v, list, d.id),
-    (v.hotDiffs[d.id] || []).length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "The lines that matter"), (v.hotDiffs[d.id] || []).map((fd) => code(v, true)(fd)),
-      h("div.small.muted", "A bar in the margin marks them. ", h("a", { href: href(v.key, "diff") + "/" + d.section }, "See the whole section"))) : null,
     coupon,
+    (v.hotDiffs[d.id] || []).length ? h("div.block", { class: "gap-u" },
+      h("div.row", { class: "spread base" }, h("div.label.ink", "The lines that matter"), h("a.small", { href: href(v.key, "diff") + "/" + d.section }, "See the whole section")),
+      (v.hotDiffs[d.id] || []).map((fd) => code(v, true)(fd))) : null,
+    rule && h("div.pencil.rule-note",
+      h("div.small", "Raised by your rule ", h("b", rule.id), ": ", rule.text),
+      h("div.row", { class: "mid gap-s" }, h("span.small.muted", "Right to stop you?"), fb("useful", "Yes"), fb("not-here", "Not in this repo"), fb("stop", "Stop raising it"))),
+    !rule && d.proposedRule && h("div.pencil.rule-note",
+      h("div.small", "No rule of yours raised this. Want to be stopped here again?"),
+      h("div.small", { class: "strong" }, d.proposedRule.text),
+      h("div", h("button.btn.small", { onclick: makeRule }, "Make it a rule, on trial"))),
   ];
   return { head, left, right };
 }
