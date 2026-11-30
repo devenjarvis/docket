@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/devenjarvis/docket/internal/loginenv"
@@ -196,6 +197,34 @@ func (c Config) StrategyIn(repo string) string {
 
 // MaxInstructions bounds the user's standing instructions.
 const MaxInstructions = 4000
+
+// VoiceFile is the user's writing voice, as Markdown, in Docket's home
+// directory. Anything the agent drafts for the user to post under their own
+// name (review comments, self-review notes to reviewers, replies on their own
+// pull requests) follows it. It lives in a file, not in config.json, because a
+// good voice guide is longer than a setting and is easier to edit by hand.
+const VoiceFile = "voice.md"
+
+// MaxVoice bounds how much of the voice file reaches a prompt, in characters.
+const MaxVoice = 12000
+
+// Voice is the user's writing voice from VoiceFile, or "" when there is none.
+// A file longer than MaxVoice is cut at MaxVoice characters.
+func Voice() string {
+	h, err := Home()
+	if err != nil {
+		return ""
+	}
+	b, err := os.ReadFile(filepath.Join(h, VoiceFile))
+	if err != nil {
+		return ""
+	}
+	v := strings.TrimSpace(string(b))
+	if r := []rune(v); len(r) > MaxVoice {
+		v = strings.TrimSpace(string(r[:MaxVoice]))
+	}
+	return v
+}
 
 func (c Config) Poll() int {
 	if c.PollSeconds < 30 {

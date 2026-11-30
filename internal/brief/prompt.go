@@ -37,6 +37,9 @@ type PromptData struct {
 	Lenses bool
 	// Instructions are the user's standing instructions.
 	Instructions string
+	// Voice is the user's writing voice, for the text the user posts under
+	// their own name: option comments and, on a self-review, the summary.
+	Voice string
 }
 
 // SelfPrefix starts every self-review prompt, so a scripted agent can tell
@@ -84,7 +87,9 @@ type CriticData struct {
 	repo.Workspace
 	RunCode, Self bool
 	Instructions  string
-	Prefix        string
+	// Voice is the user's writing voice; the critic keeps posted text in it.
+	Voice  string
+	Prefix string
 }
 
 // CriticPrompt is the instruction for the session that checks a brief.

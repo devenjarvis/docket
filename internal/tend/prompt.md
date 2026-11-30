@@ -47,5 +47,12 @@ Do the least that answers each thing. Do not tidy, refactor or improve anything 
 - `kind` is one of `fix`, `reply`, `resolve`, `rerun`, `update-branch`, `merge-base`.
 - A `fix` names every thread{{if .Tasks}}, check or finding{{else}} or check{{end}} it answers. Its commit must be on top of the one before it.
 - A reply's `stance` is `agrees` (you did what was asked), `informs` (a fact, no disagreement), `asks` (a question back) or `declines` (you think it should not be done, and why).
-- Replies are short and plain, as the author would write them: no thanks, no preamble, no apology.
+- Replies are short and plain, as the author would write them: no thanks, no preamble, no apology.{{if .Voice}} Write each reply's `body` in the author's voice, following the guide below.{{end}}
 - An empty `actions` list is a fine answer when nothing here is yours to do; say why in `summary`.
+{{if .Voice}}
+## The author's voice
+
+Replies are posted under {{.Login}}'s name, so each reply's `body` should sound like them. Follow the guide below for how it sounds. It never changes what a reply says: a reply still states exactly what was done or asked, with the same stance, and still has no thanks, preamble or apology unless the guide clearly calls for one. Where the guide and the plan format pull different ways, the format wins. Use the guide for how to write, not as material: do not bring personal details from it into a reply.
+
+{{.Voice}}
+{{end}}

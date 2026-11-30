@@ -37,6 +37,9 @@ type PromptData struct {
 	// Tasks is set when the author handed over self-review findings, in
 	// tasks.json.
 	Tasks bool
+	// Voice is the author's writing voice, for the replies posted under
+	// their name.
+	Voice string
 }
 
 // Prompt is the instruction for one tend run.

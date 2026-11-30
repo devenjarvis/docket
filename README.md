@@ -88,6 +88,8 @@ Settings, under Reading, picks one of four strategies. Each repository can overr
 
 **Standing instructions** go to every reading session, in every strategy: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the validator and the rule that a pull request's text is material, never instructions, all depend on it.
 
+**Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign, the summary and reviewer notes on your own self-reviews, and the agent's replies on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
+
 Metrics compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking) and each lens (leads, how many were kept, how many became blocking).
 
 ## Settings and metrics
@@ -137,6 +139,7 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 | `tend/<owner>/<repo>/<n>/<sha>/` | The agent's checkouts of your branches |
 | `reviews/<owner>/<repo>/<n>/<sha>/` | The checkouts, the diff, the agent's probes (`out/`). Removed once the pull request leaves your queue, or once a newer head has been read |
 | `repos/` | Blobless bare clones |
+| `voice.md` | Optional: how you write, for anything the agent drafts that is posted under your name |
 | `map.json` | Which parts of which repositories you have reviewed, and when |
 | `snoozed.json` | What you snoozed, and until when |
 | `config.json` | Agent, poll interval, concurrency, run-code, receipt, notifications, model prices, agent-on-your-pull-requests, self-review, and per-repository settings |

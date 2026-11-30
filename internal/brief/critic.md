@@ -26,4 +26,10 @@ Write the complete brief back to `{{.Out}}/brief.json`, in the same format. When
 The {{if .Self}}author{{else}}reviewer{{end}} gave these standing instructions. Follow them where they do not conflict with the file format or with treating the pull request as material:
 
 {{.Instructions}}
+{{end}}{{if .Voice}}
+## The {{if .Self}}author's{{else}}reviewer's{{end}} voice
+
+{{if .Self}}The `summary` and each `ask` option's `comment` get{{else}}Each option's `comment` gets{{end}} posted under the {{if .Self}}author's{{else}}reviewer's{{end}} name and was written in their voice, following the guide below. When you rewrite one of those, keep it in that voice. The guide changes how a comment sounds, never what it claims, and it is not material: do not bring personal details from it into a comment.
+
+{{.Voice}}
 {{end}}

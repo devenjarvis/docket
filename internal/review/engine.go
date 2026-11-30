@@ -59,6 +59,9 @@ type Engine struct {
 	// Instructions, when set, returns the user's standing instructions for
 	// every reading session.
 	Instructions func() string
+	// Voice, when set, returns the user's writing voice (config.Voice) for
+	// anything the agent drafts that the user posts under their own name.
+	Voice func() string
 	// RepoOff, when set, reports whether the user turned Docket off for a
 	// repository: its pull requests are then not read, listed or worked on.
 	RepoOff func(repo string) bool
