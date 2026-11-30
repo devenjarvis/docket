@@ -37,7 +37,7 @@ Inside each group, a row that merges on your action comes first, then a review b
 
 1. **Found.** Every two minutes Docket asks GitHub for open pull requests where your review is requested (directly or through a team) or that are assigned to you. You can also paste a reference.
 2. **Read.** For each new head commit it makes two throwaway checkouts, the head and the commit it forked from, and starts your agent in them with your rulebook and what Docket knows of your familiarity with the repository. The agent writes `brief.json`. Docket validates it against the diff and sends it back with the list of problems if it does not hold up (twice at most).
-3. **Decided.** You get sheets: the Brief (claims checked, where the changed lines go), Context when the code is new to you, one sheet per decision with a before/after, the evidence and a draft comment, and the full Diff in reading order.
+3. **Decided.** You get the pull request as an issue of a zine you flip through, two pages at a time: a cover with one line per decision and how long it takes, the contents and the fact check (claims checked, where the changed lines go), Previously when the code is new to you, a feature spread per decision with a before/after, the evidence and Your call as a coupon whose ticked box drafts the comment, the full text in reading order, and the letters page.
 4. **Signed.** Approve stays locked while a decision is unanswered, blocking or waiting on the author. The review posts as one GitHub review with inline comments, attached to the commit that was read, with a receipt of what you read and what you took on the agent's proof.
 5. **Re-read.** When the author pushes, Docket reads again, carries your answers over for every decision that still stands, and tells you what changed.
 
@@ -53,7 +53,7 @@ From there you merge (with one confirmation, and only with the methods the repos
 
 Your agent reviews each of your pull requests the way it reviews other people's, before anyone else looks. It reads every new head, so the top of the pull request's page says what the change does in plain words, how many changed lines need a reviewer's eye, and whether the description holds up against the code. Below that are its findings: what a reviewer would stop on, such as a bug, a claim the code does not keep, behaviour the description leaves out, a breach of your own rulebook or the repository's conventions, or a debug line left in.
 
-Settle each finding on the same sheets you use for reviews, with the evidence, the before and after, and the lines that matter. There are three answers:
+Settle each finding on the same spreads you use for reviews, with the evidence, the before and after, and the lines that matter. There are three answers:
 
 - **Fix first.** The fix goes to your agent, or you make it yourself.
 - **Note for reviewers.** It stays as it is, and you explain why.
@@ -120,9 +120,9 @@ Metrics come from `ledger.jsonl`, an append-only record Docket adds one line to 
 
 - **The agent runs the pull request's code on your computer.** That is what lets a claim be proved. Turn it off in Settings, under Policy, for repositories whose authors you would not run code from. The agent then only reads and searches. Or turn Docket off for such a repository altogether.
 - **On your own pull requests, "run code" gives the agent a shell in your branch's checkout.** It can then change git settings that Docket's own git reads when it undoes a fix. Turn run-code off if that matters for a repository; the gate still judges every change by its real diff.
-- **Directory limits are policy, not a sandbox.** Docket bounds what it reads, writes and runs on the agent's behalf. An agent that uses its own tools is bound only by its own permission prompts, which Docket answers for you (allow, inside the checkouts). The Brief says when that happened.
+- **Directory limits are policy, not a sandbox.** Docket bounds what it reads, writes and runs on the agent's behalf. An agent that uses its own tools is bound only by its own permission prompts, which Docket answers for you (allow, inside the checkouts). The contents page says when that happened.
 - **The triage is an agent's judgment.** A section marked mechanical or verified is closed by default. Its proof is on the lid, and the spot-check picks a random hunk so the proof gets tested.
-- **A tool that learns from you also learns your silences.** The Brief lists what nothing looked at.
+- **A tool that learns from you also learns your silences.** The contents page lists what nothing looked at.
 
 ## Your data
 

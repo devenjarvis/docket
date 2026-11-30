@@ -153,14 +153,14 @@ func Run(ctx context.Context, opts Options) error {
 	return wails.Run()
 }
 
-// reviewPath is the in-app address of a review: /#/r/<owner>/<repo>/<n>/brief.
+// reviewPath is the in-app address of a review, at its cover: /#/r/<owner>/<repo>/<n>/cover.
 func reviewPath(key string) string {
 	repo, n, ok := strings.Cut(key, "#")
 	owner, name, ok2 := strings.Cut(repo, "/")
 	if !ok || !ok2 {
 		return "/"
 	}
-	return fmt.Sprintf("/#/r/%s/%s/%s/brief", url.PathEscape(owner), url.PathEscape(name), n)
+	return fmt.Sprintf("/#/r/%s/%s/%s/cover", url.PathEscape(owner), url.PathEscape(name), n)
 }
 
 // minePath is the in-app address of one of the user's own pull requests:
