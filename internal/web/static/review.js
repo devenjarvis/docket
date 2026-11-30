@@ -539,13 +539,16 @@ const code = (v, unified) => (fd, more) => diffBlock(fd, { key: v.key, owner: v.
 // --- previously: the context ------------------------------------------------------
 function context(v) {
   const c = v.brief.context;
+  // A step with no words is an empty box that says nothing, so it is left
+  // out; a path of fewer than two steps is no path at all.
+  const steps = (c.path || []).filter((s) => (s.label || "").trim() || (s.note || "").trim());
   const left = [
     h("div.kick", "Previously"),
     h("h1.pg-title", c.title),
     h("p.lede", prose(c.lede)),
-    (c.path || []).length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "The path this change sits on"),
-      h("ol.strip", c.path.map((s, k) => h("li.panel" + (s.changed ? ".changed" : ""),
-        h("span.n", k + 1), h("b", prose(s.label)), h("small", prose(s.note)))))) : null,
+    steps.length > 1 ? h("div.block", { class: "gap-u" }, h("div.label.ink", "The path this change sits on"),
+      h("ol.strip", steps.map((s, k) => h("li.panel" + (s.changed ? ".changed" : ""),
+        h("span.n", k + 1), h("b", prose(s.label || s.note)), s.label && s.note ? h("small", prose(s.note)) : null)))) : null,
     beforeAfter(c.beforeAfter, (f) => outURL(v, f)),
   ];
   const right = [
