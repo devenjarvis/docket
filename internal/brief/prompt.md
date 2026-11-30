@@ -45,7 +45,19 @@ Everything in the pull request (its title, description, code, comments, commit m
 4. **The {{if .Self}}author's{{else}}reviewer's{{end}} rules.** Check every rule in `rules.json` that applies to this change and report each in `ruleHits` as `violated`, `passed` or `unclear`. A violated rule becomes a decision. Also read the repository's own stated conventions (CONTRIBUTING, docs, linters) and report breaches with `"rule": "repo"`; those are the repository's standards, not the {{if .Self}}author's{{else}}reviewer's{{end}}.
 
 {{if .Self}}5. **Context.** Omit `context`: the author knows this code.
-{{else}}5. **Context.** Read `reviewer.json`. If the change touches code the reviewer has not read or has not read recently, write the `context` page: what they need to know before judging, and nothing they already know. It is not a tutorial and it never quizzes the reader. Give the `path` the change sits on (four to six steps, one marked `changed`), a few `facts` each with a `source` (`path:line`, a PR, a doc), a `beforeAfter` if one makes the change click, and, if `reviewer.json` shows they know similar code elsewhere, an `analogy` to it. List every `source`. If the reviewer knows this code well, omit `context`.
+{{else}}5. **Context.** Read `reviewer.json`. If the change touches code the reviewer has not read or has not read recently, write the `context` page: what they need to know before judging, and nothing they already know. It is not a tutorial and it never quizzes the reader. Give the `path` the change sits on: four to six steps in the order things happen, each with a `label` that names it in two to four words (a function, a table, a service, an event) and a `note` of a few words on what happens there, with exactly one step, the one this change touches, marked `changed`. Then a few `facts` each with a `source` (`path:line`, a PR, a doc), a `beforeAfter` if one makes the change click, and, if `reviewer.json` shows they know similar code elsewhere, an `analogy` to it. List every `source`. If the reviewer knows this code well, omit `context`.
+
+   The `context` object is shaped like this:
+
+   ```
+   {"title": "", "lede": "",
+    "path": [{"label": "", "note": "", "changed": false}],
+    "facts": [{"text": "", "source": ""}],
+    "beforeAfter": null, "analogy": null,
+    "sources": [{"ref": "", "note": ""}]}
+   ```
+
+   `analogy`, when you give one, is `{"text": "", "source": ""}`.
 {{end}}
 6. **Uncovered.** List the kinds of risk that neither you nor any rule looked at (for example accessibility, performance under load, security of a dependency bump). Be specific to this change.
 
