@@ -1,7 +1,7 @@
 // One of the user's own pull requests: what blocks it, its checks, its
 // conversation and the controls to move it along. The list is the inbox's.
 
-import { h, get, post, toast, ago, openExternal, byline, prose, plural, tri } from "./dom.js";
+import { h, get, post, toast, ago, openExternal, byline, prose, plural, ticket } from "./dom.js";
 import { renderConversation, act } from "./conversation.js";
 import { refresh, href } from "./app.js";
 import { renderTend, heldCards, startTend } from "./tend.js";
@@ -182,7 +182,7 @@ function selfBlock(S) {
   return h("div.block", head(
     open.length ? h("a.btn.small.primary", { href: href(key, "d", open[0].d.id) }, `Settle ${plural(open.length, "finding")}`)
       : wrap ? h("a.btn.small.primary", { href: href(key, "signoff") }, "Wrap up")
-        : h("a.btn.small", { href: href(key, "brief") }, "Read the self-review")),
+        : h("a.btn.small", { href: href(key, "cover") }, "Read the self-review")),
     live,
     pushed && h("div.banner", "You pushed since this was read. ", mode === "auto" ? "" : ask("Read it again")),
     b.since && h("div.banner", h("b", "Since your last push: "), prose(b.since.summary)),
@@ -193,7 +193,7 @@ function selfBlock(S) {
       claims.some((c) => c.status === "unstated") && `${plural(claims.filter((c) => c.status === "unstated").length, "thing")} it doesn't say`,
     ].filter(Boolean).join(" · ")),
     rows.length ? h("div.scroll-x", { class: "mt" }, h("table.reg", h("tbody", rows.map((r) => h("tr.go", { onclick: () => { location.hash = href(key, "d", r.d.id); } },
-      h("td", { class: "fit" }, tri(r.n, !!r.o)),
+      h("td", { class: "fit" }, ticket(r.n, !!r.o)),
       h("td", h("div", { class: "strong" }, prose(r.d.headline || r.d.title)), r.d.headline && h("div.small.muted", prose(r.d.title))),
       h("td.r", { class: "fit" }, r.o ? h("span.stamp" + EFFECT[r.o.effect][1], EFFECT[r.o.effect][0]) : h("span.stamp.open", "Open")))))))
       : h("p.small", { class: "mt" }, "Nothing a reviewer would stop on."),

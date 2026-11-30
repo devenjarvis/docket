@@ -71,9 +71,10 @@ export function ago(iso) {
   return `${Math.round(s / (86400 * 30))} months ago`;
 }
 
-// The numbered revision triangle.
-export function tri(n, done, big) {
-  return h("span.tri" + (done ? ".done" : "") + (big ? ".big" : ""), { "aria-hidden": "true" }, h("span", n));
+// ticket numbers a decision: a raffle ticket in the spot drum while it
+// waits on you, its stub torn off and printed in the key drum once answered.
+export function ticket(n, done, big) {
+  return h("span.tix" + (done ? ".done" : "") + (big ? ".big" : ""), { "aria-hidden": "true" }, h("i", "No"), h("b", n));
 }
 
 // Inline `code` in agent text, and nothing else: agent text is never HTML.

@@ -1,4 +1,4 @@
-import { h, get, post, toast, plural, ago, tri } from "./dom.js";
+import { h, get, post, toast, plural, ago, ticket } from "./dom.js";
 import { act } from "./conversation.js";
 import { renderReview, reviewKeys, currentTimeTarget } from "./review.js";
 import { renderRules } from "./rules.js";
@@ -12,7 +12,7 @@ export const S = { st: null, review: null, draft: null, rules: null, mine: null,
 function parse() {
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (p[0] === "r" && p.length >= 4) {
-    return { name: "review", key: `${p[1]}/${p[2]}#${p[3]}`, sheet: p[4] || "brief", id: p[5] || "" };
+    return { name: "review", key: `${p[1]}/${p[2]}#${p[3]}`, sheet: p[4] || "cover", id: p[5] || "" };
   }
   if (p[0] === "m" && p.length >= 4) return { name: "minepr", key: `${p[1]}/${p[2]}#${p[3]}` };
   if (p[0] === "waiting" || p[0] === "reviewed") return { name: "queue", tab: p[0] };
@@ -22,7 +22,7 @@ function parse() {
 }
 export function href(key, sheet, id) {
   const m = key.match(/^(.+)\/(.+)#(\d+)$/);
-  return `#/r/${m[1]}/${m[2]}/${m[3]}/${sheet || "brief"}${id ? "/" + id : ""}`;
+  return `#/r/${m[1]}/${m[2]}/${m[3]}/${sheet || "cover"}${id ? "/" + id : ""}`;
 }
 export const go = (hash) => { location.hash = hash; };
 
@@ -119,7 +119,7 @@ const BUDGETS = [[15, "15 min"], [30, "30 min"], [60, "1 h"], [0, "All"]];
 // itemHref is where a row's move happens: a self-review's own sheets for
 // settling or wrapping it up, else the pull request.
 export function itemHref(it) {
-  if (it.mine && it.action === "Self-review") return href(it.key, "brief");
+  if (it.mine && it.action === "Self-review") return href(it.key, "cover");
   if (it.mine && it.action === "Wrap up") return href(it.key, "signoff");
   return it.mine ? mineHref(it.key) : href(it.key);
 }
@@ -133,13 +133,13 @@ function budget() {
 
 // pullRef is the row's first line: where it is, whose it is, its questions.
 function pullRef(it) {
-  const p = it.pr, tris = [];
-  for (let i = 1; i <= (it.decisions || 0); i++) tris.push(tri(i, i <= it.answered));
+  const p = it.pr, tickets = [];
+  for (let i = 1; i <= (it.decisions || 0); i++) tickets.push(ticket(i, i <= it.answered));
   return h("div.mono.small.muted", { class: "row mid gap-u" },
     h("span", `${p.owner}/${p.repo} #${p.number}`),
     it.mine ? h("span.stamp.sm.solid", "Yours") : h("span.stamp.sm", "Review"),
     !it.mine && h("span", p.author),
-    tris.length > 0 && h("span.row", { class: "gap-s" }, tris));
+    tickets.length > 0 && h("span.row", { class: "gap-s" }, tickets));
 }
 
 // item is one entry on the contents page: its number, what it is, why it is
