@@ -336,3 +336,30 @@ func TestFileServesOnlyChangedFilesInFull(t *testing.T) {
 		}
 	}
 }
+
+// Every file reads the whole diff in path order, whatever the brief cut.
+func TestDiffIsEveryFileWholeInPathOrder(t *testing.T) {
+	eng, _ := start(t)
+	const key = "acme/payments-api#4127"
+	waitReady(t, eng, key)
+	files, err := eng.Diff(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 9 {
+		t.Fatalf("files = %d, want the 9 in the patch", len(files))
+	}
+	for i := 1; i < len(files); i++ {
+		if files[i-1].Path >= files[i].Path {
+			t.Errorf("not in path order: %s before %s", files[i-1].Path, files[i].Path)
+		}
+	}
+	for _, f := range files {
+		if f.Path == "src/worker/pool.ts" && (len(f.Hunks) != 2 || f.Additions != 3 || f.Deletions != 3) {
+			t.Errorf("pool.ts is not whole: %d hunks, +%d -%d", len(f.Hunks), f.Additions, f.Deletions)
+		}
+	}
+	if _, err := eng.Diff("acme/nope#1"); err == nil {
+		t.Error("Diff of a review that does not exist should fail")
+	}
+}

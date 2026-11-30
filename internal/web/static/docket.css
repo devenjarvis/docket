@@ -451,6 +451,7 @@ pre.code.out { border-left: 1.5px dashed var(--pencil); color: var(--text-2); }
 .diff .file .path b { font-weight: 600; color: var(--ink); }
 .diff .file .fold { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 12px/1 var(--mono); cursor: pointer; }
 .diff .file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5); color: var(--text-2); font-size: 11px; }
+.diff .file-meta .parts a { color: var(--text-2); }
 .diff .file-meta .counts { font-weight: 600; letter-spacing: 0.02em; }
 .diff .file-act { padding: 0; border: 0; background: none; font: 600 11px/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
 .diff .file-act:hover { color: var(--ink); }
@@ -467,6 +468,8 @@ pre.code.out { border-left: 1.5px dashed var(--pencil); color: var(--text-2); }
 .diff .ln.del > .tx, .diff .ln2 > .tx.del { text-decoration: line-through; text-decoration-thickness: 1.5px; }
 .diff .mk { border-left: 6px solid transparent; }
 .diff .hot > .mk { border-left-color: var(--spot); }
+/* A changed line no section takes in: the agent left it out, so a dotted pencil bar. */
+.diff .loose > .mk { border-left: 6px dotted var(--pencil); }
 .diff .gap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px var(--u); padding: 2px calc(var(--u) * 1.5) 2px 30px; color: var(--text-3); font: 11px/1.6 var(--mono); border-top: 1px dashed var(--hair); border-bottom: 1px dashed var(--hair); background: var(--sunk); position: sticky; left: 0; }
 .diff .gap-btns { display: inline-flex; gap: var(--u); }
 .diff .gap-btn { padding: 1px 8px; border: 1px solid var(--text-3); background: var(--sheet); color: var(--text-2); font: 600 11px/1.5 var(--mono); cursor: pointer; }

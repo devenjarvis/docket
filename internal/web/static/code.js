@@ -245,18 +245,24 @@ export function wholeFile(lines, hunks) {
   return rows;
 }
 
-const rowKey = (l) => `${l.k}${l.o || 0}:${l.n || 0}`;
+export const rowKey = (l) => `${l.k}${l.o || 0}:${l.n || 0}`;
 const STEP = 20;
 
 // --- the diff block ----------------------------------------------------------------------
 
 // diffBlock draws part of one file's diff. ctx, when given, is the review it
 // belongs to: { key, owner, repo, sha, fullText }. With it the block can open
-// the lines around a change and link a line to GitHub.
+// the lines around a change and link a line to GitHub. Optional: unified
+// keeps it out of side by side; folded starts it folded; covered is the set
+// of changed rows (rowKey) some part of the brief takes in, so the rest
+// are marked as in no part; note() adds to the file head.
 export function diffBlock(fd, ctx) {
   const el = h("div.diff.code");
   const L = langOf(fd.path);
-  const st = { open: true, whole: null, shown: null, missing: "", loading: false };
+  const covered = ctx && ctx.covered;
+  const loose = (r) => !!covered && r.k !== " " && !covered.has(rowKey(r));
+  const looseCount = covered ? (fd.hunks || []).reduce((n, hk) => n + hk.lines.filter(loose).length, 0) : 0;
+  const st = { open: !(ctx && ctx.folded), whole: null, shown: null, missing: "", loading: false };
   const canExpand = !!(ctx && ctx.fullText && ctx.key) && !fd.binary && (fd.status === "modified" || fd.status === "renamed");
 
   const ensureWhole = async () => {
@@ -381,7 +387,7 @@ export function diffBlock(fd, ctx) {
     }
     markWords(rows);
   };
-  const cls = (r) => (r.k === "+" ? ".add" : r.k === "-" ? ".del" : "") + (r.hot ? ".hot" : "") + (r.w ? ".paired" : "");
+  const cls = (r) => (r.k === "+" ? ".add" : r.k === "-" ? ".del" : "") + (r.hot ? ".hot" : loose(r) ? ".loose" : "") + (r.w ? ".paired" : "");
   const sign = (r) => (r.k === "-" ? "−" : r.k === "+" ? "+" : "");
 
   const unifiedRows = (rows) => rows.map((r) =>
@@ -400,7 +406,8 @@ export function diffBlock(fd, ctx) {
       const dels = rows.slice(i, d), adds = rows.slice(d, a);
       for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
         const hot = (dels[k] && dels[k].hot) || (adds[k] && adds[k].hot);
-        out.push(h("div.ln2" + (hot ? ".hot" : ""), h("span.mk"), cell(dels[k], "old"), cell(adds[k], "new")));
+        const lo = (dels[k] && loose(dels[k])) || (adds[k] && loose(adds[k]));
+        out.push(h("div.ln2" + (hot ? ".hot" : lo ? ".loose" : ""), h("span.mk"), cell(dels[k], "old"), cell(adds[k], "new")));
       }
       i = Math.max(a, d, i + 1);
     }
@@ -415,6 +422,8 @@ export function diffBlock(fd, ctx) {
       h("span.path", { title: fd.oldPath ? `${fd.oldPath} → ${fd.path}` : fd.path },
         fd.oldPath && fd.oldPath !== fd.path ? h("span.dir", fd.oldPath + " → ") : null, h("span.dir", dir), h("b", base)),
       h("span.file-meta",
+        ctx && ctx.note ? ctx.note() : null,
+        looseCount ? h("span.stamp.faint.small", { title: "Changed lines no part of the brief takes in, marked with a dotted bar" }, `${plural(looseCount, "line")} in no part`) : null,
         fd.status && fd.status !== "modified" ? h("span.stamp.faint.small", fd.status) : null,
         fd.additions || fd.deletions ? h("span.counts", { title: "Lines added and removed in the whole file" }, h("span", "+" + (fd.additions || 0)), " ", h("span", "−" + (fd.deletions || 0))) : null,
         h("button.file-act", { title: "Copy the path", onclick: () => copyRef(0) }, "Copy path"),
