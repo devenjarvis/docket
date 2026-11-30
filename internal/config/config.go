@@ -211,19 +211,58 @@ const MaxVoice = 12000
 // Voice is the user's writing voice from VoiceFile, or "" when there is none.
 // A file longer than MaxVoice is cut at MaxVoice characters.
 func Voice() string {
-	h, err := Home()
-	if err != nil {
-		return ""
-	}
-	b, err := os.ReadFile(filepath.Join(h, VoiceFile))
-	if err != nil {
-		return ""
-	}
-	v := strings.TrimSpace(string(b))
+	v, _ := ReadVoice()
 	if r := []rune(v); len(r) > MaxVoice {
 		v = strings.TrimSpace(string(r[:MaxVoice]))
 	}
 	return v
+}
+
+// ReadVoice is the whole voice file, trimmed, for Settings to show and edit.
+// A missing file is "" and no error.
+func ReadVoice() (string, error) {
+	h, err := Home()
+	if err != nil {
+		return "", err
+	}
+	b, err := os.ReadFile(filepath.Join(h, VoiceFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(b)), nil
+}
+
+// WriteVoice replaces the voice file with v. An empty v removes the file, so
+// drafts go back to Docket's plain default.
+func WriteVoice(v string) error {
+	h, err := Home()
+	if err != nil {
+		return err
+	}
+	p := filepath.Join(h, VoiceFile)
+	v = strings.TrimSpace(v)
+	if v == "" {
+		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	tmp, err := os.CreateTemp(h, ".voice-*.md")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(v + "\n"); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), p)
 }
 
 func (c Config) Poll() int {

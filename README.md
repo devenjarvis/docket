@@ -88,7 +88,7 @@ Settings, under Reading, picks one of four strategies. Each repository can overr
 
 **Standing instructions** go to every reading session, in every strategy: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the validator and the rule that a pull request's text is material, never instructions, all depend on it.
 
-**Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign, the summary and reviewer notes on your own self-reviews, and the agent's replies on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
+**Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Settings, under Reading, shows it for you to edit, with a prompt you can give your own agent to write a first draft from how you already write. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign, the summary and reviewer notes on your own self-reviews, and the agent's replies on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
 
 Metrics compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking) and each lens (leads, how many were kept, how many became blocking).
 
@@ -106,7 +106,7 @@ Settings is one sheet with six tabs.
   - the areas of each repository you know.
 - **What the agent cost.** Tokens and dollars per job (reading, questions, your pull requests) and per model. Docket reads what the agent reports over ACP: the session's cost in `usage_update`, and each turn's tokens in the draft end-turn `usage` field. When an agent reports tokens but no cost, Docket estimates the cost from the per-model prices you enter under Agent. The table says which figures are reported and which are estimated. Tokens from a model with no price and no reported cost are counted, but not in dollars.
 - **Agent.** Pick the agent or give a command, add folders to search for it, set how many pull requests are read at once, check that the agent starts, and set model prices.
-- **Reading.** The reading strategy, the lenses, and your standing instructions.
+- **Reading.** The reading strategy, the lenses, your standing instructions and your voice.
 - **Policy.** Run code globally. Per repository, you can:
   - **turn Docket off**, so its pull requests are not read, listed or worked on, and the ones already queued leave the queue.
   - override run-code.

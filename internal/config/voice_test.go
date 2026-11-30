@@ -39,3 +39,23 @@ func TestVoiceCutsALongFileAtMaxVoiceCharacters(t *testing.T) {
 		t.Error("Voice should not cut inside a character")
 	}
 }
+
+func TestWriteVoiceSavesTrimmedAndRemovesWhenEmpty(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("DOCKET_HOME", home)
+	if err := config.WriteVoice("  Short sentences.\n\n"); err != nil {
+		t.Fatal(err)
+	}
+	if v, err := config.ReadVoice(); err != nil || v != "Short sentences." {
+		t.Fatalf("ReadVoice = %q, %v", v, err)
+	}
+	if err := config.WriteVoice(""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, config.VoiceFile)); !os.IsNotExist(err) {
+		t.Errorf("an empty voice should remove the file, stat says %v", err)
+	}
+	if err := config.WriteVoice(""); err != nil {
+		t.Errorf("clearing a voice that is already gone should not fail: %v", err)
+	}
+}
