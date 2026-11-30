@@ -42,10 +42,29 @@ body { padding-bottom: 0; }
 /* the fold: a printed rule, no shading */
 .booklet .pg.l { border-right: 1px dashed var(--hair); }
 .booklet .pg.r { border-left: 1px dashed var(--hair); }
-.booklet.closed { border-color: transparent; background: transparent; }
-.booklet.closed .pg.l { background: transparent; border-right: 0; }
-.booklet.closed .pg.r { background: var(--sheet); border: var(--heavy) solid var(--ink); margin: calc(var(--heavy) * -1); }
-.booklet.closed .pg.l > * { visibility: hidden; }
+/* the cover wraps round: back cover on the left, front on the right, a spine between */
+.spine { position: absolute; left: 50%; top: 0; bottom: 0; width: 30px; margin-left: -15px; z-index: 3; background: var(--ink); color: var(--on-ink);
+  writing-mode: vertical-rl; display: flex; align-items: center; justify-content: space-between; padding: 24px 0; font: 600 10.5px/1 var(--lettering-wide); letter-spacing: 0.12em; text-transform: uppercase; }
+.spine b { font: 900 17px/1 var(--lettering); letter-spacing: 0.04em; }
+.booklet.wrap-cover .pg.l { border-right: 0; padding-right: calc(var(--u) * 7); }
+.booklet.wrap-cover .pg.r { border-left: 0; padding-left: calc(var(--u) * 7); }
+.back-pg { gap: calc(var(--u) * 3.5); }
+.blurb { font: italic 400 24px/1.35 var(--body); color: var(--text); }
+.blurb::before { content: "\201C"; font: 900 90px/0.5 var(--lettering); color: var(--ink); display: block; height: 34px; }
+.blurb + small { font: italic 400 13px/1.3 var(--body); color: var(--pencil); }
+/* the fact-check tally sits on a block of the spot drum, its key frame off register */
+.tally-block { position: relative; padding: 18px 20px; background: var(--spot-wash); --text-3: var(--text-2); }
+.tally-block::before { content: ""; position: absolute; inset: 0; border: var(--heavy) solid var(--ink); transform: translate(calc(var(--off) * -1), calc(var(--off) * -1)); pointer-events: none; }
+.tally-block .row { gap: 0; }
+.tally-block .cell { flex: 1; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 0 12px; border-left: 1px solid var(--ink); }
+.tally-block .cell:first-child { border-left: 0; padding-left: 0; }
+.tally-block .cell b { font: 900 56px/0.85 var(--lettering); color: var(--ink); }
+.also { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.also a { display: block; border-top: var(--line) solid var(--ink); padding-top: 8px; text-decoration: none; color: var(--text); }
+.also a b { display: block; font: 900 22px/1 var(--lettering); text-transform: uppercase; color: var(--ink); }
+.also a small { font-size: 13px; color: var(--text-2); }
+.colophon { margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; border-top: var(--heavy) solid var(--ink); padding-top: 14px; }
+.colophon p { font: 400 11px/1.6 var(--mono); text-transform: uppercase; color: var(--text-2); }
 /* staples, only at the centre of the issue */
 .staple { position: absolute; left: 50%; width: 5px; height: 56px; margin-left: -2.5px; background: var(--ink); z-index: 3; }
 .staple.a { top: 22%; } .staple.b { bottom: 22%; }
@@ -81,6 +100,31 @@ body { padding-bottom: 0; }
 @keyframes turn-b { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
 @media (prefers-reduced-motion: reduce) { .leaf { animation-duration: 1ms !important; } }
 
+/* --- the ticket ---------------------------------------------------------------
+   Replaces the triangle. A raffle ticket in the spot drum: "No" on a stub,
+   the number past a perforation, notches punched in both ends. While the
+   decision waits on you it is whole. Once you answer, the stub is torn off
+   along the perforation and what is left prints in the key drum: it no
+   longer waits on you, so it no longer gets the spot.                     */
+.tix { display: inline-flex; align-items: stretch; height: 22px; flex: 0 0 auto; vertical-align: middle; background: var(--spot); color: var(--on-spot); font: 600 11px/22px var(--mono);
+  --notch: 4px;
+  -webkit-mask: radial-gradient(circle var(--notch) at 0 50%, #0000 96%, #000), radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000);
+  -webkit-mask-composite: source-in; mask: radial-gradient(circle var(--notch) at 0 50%, #0000 96%, #000), radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000); mask-composite: intersect; }
+.tix i { font: 600 7.5px/22px var(--mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 4px 0 7px; }
+.tix b { font-weight: 600; padding: 0 8px 0 5px; border-left: 1.5px dashed currentColor; }
+.tix.done { background: var(--ink); color: var(--on-ink);
+  -webkit-mask: radial-gradient(circle 1.6px at 0 50%, #0000 96%, #000) 0 0 / 100% 4px repeat-y, radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000);
+  -webkit-mask-composite: source-in; mask: radial-gradient(circle 1.6px at 0 50%, #0000 96%, #000) 0 0 / 100% 4px repeat-y, radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000); mask-composite: intersect; }
+.tix.done i { display: none; }
+.tix.done b { border-left: 0; padding-left: 7px; }
+.tix.big { height: 34px; font-size: 17px; line-height: 34px; --notch: 6px; }
+.tix.big i { font-size: 9.5px; line-height: 34px; padding: 0 6px 0 11px; }
+.tix.big b { padding: 0 12px 0 8px; border-left-width: 2px; }
+.tix.big.done b { padding-left: 10px; }
+.tix.big.done { -webkit-mask: radial-gradient(circle 2.2px at 0 50%, #0000 96%, #000) 0 0 / 100% 6px repeat-y, radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000);
+  mask: radial-gradient(circle 2.2px at 0 50%, #0000 96%, #000) 0 0 / 100% 6px repeat-y, radial-gradient(circle var(--notch) at 100% 50%, #0000 96%, #000); }
+.cv-line .tix { margin-top: 4px; }
+
 /* --- the cover ------------------------------------------------------------ */
 .cover-pg { overflow: hidden; }
 .cover-pg > :not(.ear):not(.burst):not(.cv-art) { position: relative; z-index: 1; }
@@ -89,11 +133,11 @@ body { padding-bottom: 0; }
 .cv-mast span { font: 400 11px/1.5 var(--mono); text-transform: uppercase; text-align: right; color: var(--text-2); }
 .cv-title { font: 900 84px/0.86 var(--lettering); text-transform: uppercase; color: var(--ink); text-shadow: 3px 2px 0 color-mix(in srgb, var(--ink) 20%, transparent); margin-top: calc(var(--u) * 2); max-width: 9ch; }
 .cv-by { font: italic 400 16px/1.4 var(--body); color: var(--text-2); max-width: 30ch; }
-.cv-lines { display: flex; flex-direction: column; gap: calc(var(--u) * 2); margin-top: auto; max-width: 30ch; }
+.cv-lines { display: flex; flex-direction: column; gap: calc(var(--u) * 2); margin-top: auto; max-width: 32ch; }
 .cv-line { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--u) * 1.5); align-items: start; text-decoration: none; color: inherit; }
-.cv-line b { display: block; font: 900 30px/0.95 var(--lettering); text-transform: uppercase; color: var(--ink); }
+.cv-line .cvt b { display: block; font: 900 30px/0.95 var(--lettering); text-transform: uppercase; color: var(--ink); }
 .cv-line small { font: 400 11px/1.4 var(--mono); color: var(--text-3); text-transform: uppercase; }
-.cv-line:hover b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
+.cv-line:hover .cvt b { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; }
 .cv-art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .cv-art i { position: absolute; display: block; mix-blend-mode: multiply; }
 .cv-art i:nth-child(1) { right: -150px; top: 330px; width: 460px; height: 460px; border-radius: 50%; background: radial-gradient(var(--spot) 40%, transparent 44%) 0 0 / 11px 11px; }
@@ -117,13 +161,14 @@ body { padding-bottom: 0; }
 .kick { font: 600 11px/1.3 var(--lettering-wide); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); display: flex; align-items: center; gap: var(--u); }
 .pg-title { font: 900 56px/0.9 var(--lettering); text-transform: uppercase; color: var(--ink); text-shadow: 3px 2px 0 color-mix(in srgb, var(--ink) 20%, transparent); }
 .contents { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.contents li { display: grid; grid-template-columns: 34px 1fr; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 1.5) 0; border-bottom: 1px solid var(--hair); }
+.contents li { display: grid; grid-template-columns: 58px 1fr; gap: calc(var(--u) * 1.5); padding: calc(var(--u) * 1.5) 0; border-bottom: 1px solid var(--hair); }
 .contents a { display: flex; align-items: baseline; gap: var(--u); text-decoration: none; color: var(--text); }
 .contents a b { font: 900 24px/1 var(--lettering); text-transform: uppercase; color: var(--ink); }
 .contents a .lead { flex: 1; border-bottom: 2px dotted var(--text-3); transform: translateY(-5px); min-width: 20px; }
 .contents a .pn { font: 900 24px/1 var(--lettering); color: var(--ink); }
 .contents a:hover b { text-decoration: underline; text-decoration-thickness: 2px; }
 .contents p { font-size: 13.5px; color: var(--text-2); margin-top: 4px; grid-column: 2; }
+.contents .num-cell .tix { margin-top: -4px; }
 .contents .num-cell { font: 600 12px/1 var(--mono); color: var(--text-3); padding-top: 6px; }
 .dropcap::first-letter { float: left; font: 900 72px/0.8 var(--lettering); color: var(--ink); margin: 4px 10px 0 0; padding: 4px 6px 0; background: var(--spot); color: var(--on-spot); }
 .editor { font-size: 16px; line-height: 1.55; color: var(--text); columns: 2 220px; column-gap: calc(var(--u) * 3); column-rule: 1px solid var(--hair); }
@@ -295,16 +340,15 @@ body { padding-bottom: 0; }
 .flatplan { margin-top: calc(var(--u) * 3); display: flex; gap: 12px; overflow-x: auto; padding: 8px 2px 14px; align-items: flex-end; }
 .fp { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; align-items: center; text-decoration: none; color: var(--text-2); background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
 .fp .mini { position: relative; display: flex; height: 70px; border: var(--line) solid var(--ink); background: var(--sheet); }
-.fp .mini i { display: block; width: 50px; position: relative; }
-.fp .mini i + i { border-left: 1px dashed var(--hair); }
-.fp .mini i.blank { background: var(--film); }
-.fp .mini i::before { content: ""; position: absolute; left: 7px; right: 7px; top: 8px; height: 9px; background: var(--ink); opacity: 0.85; }
-.fp .mini i::after { content: ""; position: absolute; left: 7px; right: 7px; top: 22px; bottom: 9px; background: repeating-linear-gradient(transparent 0 4px, var(--hair) 4px 6px); }
-.fp .mini i.blank::before, .fp .mini i.blank::after { display: none; }
-.fp .mini i.art::after { background: radial-gradient(var(--spot) 38%, transparent 42%) 0 0 / 5px 5px; }
+.fp .mini > i { display: block; width: 50px; position: relative; }
+.fp .mini > i + i { border-left: 1px dashed var(--hair); }
+.fp .mini > i.blank { background: var(--film); }
+.fp .mini > i::before { content: ""; position: absolute; left: 7px; right: 7px; top: 8px; height: 9px; background: var(--ink); opacity: 0.85; }
+.fp .mini > i::after { content: ""; position: absolute; left: 7px; right: 7px; top: 22px; bottom: 9px; background: repeating-linear-gradient(transparent 0 4px, var(--hair) 4px 6px); }
+.fp .mini > i.blank::before, .fp .mini > i.blank::after { display: none; }
+.fp .mini > i.art::after { background: radial-gradient(var(--spot) 38%, transparent 42%) 0 0 / 5px 5px; }
 .fp .mini .t { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -30%); }
-.fp .mini .t.tri { width: 30px; height: 28px; }
-.fp .mini .t.tri > span { font-size: 11px; padding-top: 9px; }
+.fp .mini .t { transform: translate(-50%, -50%) rotate(-4deg); }
 .fp b { font: 600 10.5px/1.2 var(--lettering-wide); text-transform: uppercase; letter-spacing: 0.04em; }
 .fp small { font: 400 10px/1 var(--mono); color: var(--text-3); }
 .fp[aria-current="true"] .mini { border-width: var(--heavy); box-shadow: var(--off) var(--off) 0 var(--spot); }
@@ -324,7 +368,8 @@ body { padding-bottom: 0; }
 @media (max-width: 1000px) {
   .booklet, .booklet.single { grid-template-columns: 1fr; min-height: 0; }
   .booklet .pg.l { border-right: 0; border-bottom: var(--line) dashed var(--ink); }
-  .booklet.closed .pg.l { display: none; }
+  .spine { display: none; }
+  .booklet.wrap-cover .pg.l { order: 2; border-bottom: 0; border-top: var(--line) dashed var(--ink); }
   .staple, .leaf { display: none !important; }
   .spread-head { position: static; order: -1; padding: calc(var(--u) * 6) calc(var(--u) * 3) 0; }
   .spread-head h2 { font-size: 76px; }
@@ -371,14 +416,15 @@ body { padding-bottom: 0; }
       <table>
         <thead><tr><th>Today</th><th>In the issue</th></tr></thead>
         <tbody>
-          <tr><td>Byline + tab strip</td><td><b>Cover</b> (p. 1): the PR as a cover. One cover line per decision, the time it takes as a price burst, the read commit as the barcode.</td></tr>
+          <tr><td>Byline + tab strip</td><td><b>Wraparound cover</b>: the front has the PR's title and one cover line per decision, with the time it takes as a price burst. The back has the agent's blurb, the fact-check tally, where the lines go, and the read commit as a barcode.</td></tr>
           <tr><td>Brief</td><td><b>Contents + Fact check</b> (pp. 2–3): a contents page with page numbers, and the claims as a corrections box. Your rules run as classifieds.</td></tr>
           <tr><td>Context</td><td><b>Previously</b> (pp. 4–5): the path drawn as comic panels, the facts as numbered footnotes.</td></tr>
           <tr><td>Decision sheet</td><td><b>A feature spread</b>: the headline runs across the fold. Evidence is taped in as clippings. Your call becomes a <b>coupon</b>: tick a box and the drafted comment is written on its lines.</td></tr>
           <tr><td>Diff</td><td><b>The full text</b>: not mocked here. The same diff, set in columns, with folios.</td></tr>
           <tr><td>Conversation</td><td><b>Letters</b>: what others wrote and what you are sending (p. 14).</td></tr>
           <tr><td>Sign-off</td><td><b>A postcard</b> (p. 15): your summary on the left, the address and a stamp box on the right. The verdict is stamped across it. The attention receipt is a till slip.</td></tr>
-          <tr><td>Sheet index</td><td><b>Flatplan</b>: every spread as a thumbnail. A decision shows its triangle, which fills once you answer it.</td></tr>
+          <tr><td>Triangle</td><td><b>Ticket</b>: a decision's number on a raffle ticket in the spot drum. Once you answer, the stub tears off and the rest prints in the key drum.</td></tr>
+          <tr><td>Sheet index</td><td><b>Flatplan</b>: every spread as a thumbnail. A decision shows its ticket.</td></tr>
         </tbody>
       </table>
     </div>
@@ -463,7 +509,7 @@ const answers = {}; // decision id -> option index
 let seconds = { d1: 0, d2: 0, d3: 0 };
 
 const SPREADS = [
-  { key: "cover", label: "Cover", pages: [null, 1] },
+  { key: "cover", label: "Cover", pages: [0, 1] },
   { key: "contents", label: "Contents", pages: [2, 3] },
   { key: "context", label: "Previously", pages: [4, 5] },
   { key: "d1", label: "Decision 1", pages: [6, 7], d: 0, staple: false },
@@ -473,7 +519,8 @@ const SPREADS = [
 ];
 let at = 0;
 
-const tri = (n, done, big) => `<span class="tri${big ? " big" : ""}${done ? " done" : ""}"><span>${n}</span></span>`;
+// the ticket numbers a decision: whole while it waits on you, its stub torn off once you answer
+const tri = (n, done, big) => `<span class="tix${big ? " big" : ""}${done ? " done" : ""}" role="img" aria-label="Decision ${n}${done ? ", answered" : ", open"}"><i>No</i><b>${n}</b></span>`;
 const isDone = (i) => answers[D[i].id] !== undefined;
 const runhead = (left, right) => `<div class="runhead"><span>${esc(left)}</span><span>${esc(right)}</span></div>`;
 const RH = `${PR.repo} #${PR.n}`;
@@ -489,17 +536,34 @@ function barcode() {
 
 function cover() {
   const open = D.filter((_, i) => !isDone(i)).length;
-  return [`<div class="pg l"></div>`,
+  return [`<div class="pg l back-pg">
+    <div class="label ink">On the back · what it does, as the agent ran it</div>
+    <p class="blurb">Webhook deliveries that fail are now retried up to five times with exponential backoff, inside the worker that picked the event up. A new attempts column counts the tries; last_status is dropped.</p>
+    <small>— the agent, after it ran the code on both commits</small>
+    <div class="tally-block"><div class="label ink mb">The fact check, p. 3 · five claims</div><div class="row">
+      <div class="cell"><b>2</b><span class="stamp solid">True</span></div>
+      <div class="cell"><b>1</b><span class="stamp contra">False</span></div>
+      <div class="cell"><b>1</b><span class="stamp open">Can't tell</span></div>
+      <div class="cell"><b>1</b><span class="stamp faint">Not said</span></div></div></div>
+    <div class="inches"><div class="label ink">Where the ${PR.lines} changed lines go</div>
+      <div class="attn"><div class="fill-judgment" style="flex:71"></div><div class="fill-skim" style="flex:32"></div><div class="fill-mechanical" style="flex:14"></div></div>
+      <div class="small text-2">Needs you: 71 · verified, worth a skim: 32 · mechanical, proven: 14</div></div>
+    <div class="also">
+      <a href="#" data-go="context"><b>Previously, p. 4</b><small>You last read src/delivery five months ago.</small></a>
+      <a href="#" data-go="signoff"><b>Letters, p. 14</b><small>What you send, and the card it goes on.</small></a>
+    </div>
+    <div class="colophon"><p>By ${PR.author}<br>${PR.repo} #${PR.n}<br>Read by the scripted demo agent in 0:04</p>${barcode()}</div>
+  </div>`,
   `<div class="pg r cover-pg">
     <div class="cv-art" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="cv-mast"><b>Docket</b><span>Issue #${PR.n}<br>${PR.repo}<br>Mon 30 Nov</span></div>
     <h1 class="cv-title">Retry webhook deliveries</h1>
     <p class="cv-by">with exponential backoff, by ${PR.author}. Every claim checked; three calls left for you.</p>
     <div class="cv-lines">
-      ${D.map((d, i) => `<a class="cv-line" href="#" data-go="${d.id}">${tri(i + 1, isDone(i))}<span><b>${esc(d.hl.join(" "))}</b><small>p. ${d.page} · ${esc(d.why)}</small></span></a>`).join("")}
-      <a class="cv-line" href="#" data-go="contents"><span class="stamp contra">False</span><span><b>The fact check</b><small>p. 3 · 2 true, 1 false, 1 can't tell, 1 not said</small></span></a>
+      ${D.map((d, i) => `<a class="cv-line" href="#" data-go="${d.id}">${tri(i + 1, isDone(i))}<span class="cvt"><b>${esc(d.hl.join(" "))}</b><small>p. ${d.page} · ${esc(d.why)}</small></span></a>`).join("")}
+      <a class="cv-line" href="#" data-go="contents"><span class="stamp contra">False</span><span class="cvt"><b>The fact check</b><small>p. 3 · 2 true, 1 false, 1 can't tell, 1 not said</small></span></a>
     </div>
-    <div class="row mid gap-l">${barcode()}<button class="btn red start-btn" data-go="contents">Open the issue →</button></div>
+    <button class="btn red start-btn" data-go="contents">Open the issue →</button>
     <div class="burst" aria-label="About 15 minutes"><div><b>15</b><small>min<br>${open} open</small></div></div>
     <button class="ear next" data-turn="1" aria-label="Turn to pages 2 and 3"><span>p. 2</span></button>
   </div>`];
@@ -697,7 +761,7 @@ function signoff() {
 function plan() {
   return SPREADS.map((s, i) => {
     const pages = s.pages.map((p) => p === null ? `<i class="blank"></i>` : `<i class="${s.key === "cover" ? "art" : ""}"></i>`).join("");
-    const mark = s.d !== undefined ? tri(s.d + 1, isDone(s.d)).replace('class="tri', 'class="t tri') : "";
+    const mark = s.d !== undefined ? tri(s.d + 1, isDone(s.d)).replace('class="tix', 'class="t tix') : "";
     const pp = s.pages.filter(Boolean).join("–");
     return `<button class="fp" data-turn-to="${i}" aria-current="${i === at}"><span class="mini">${pages}${mark}</span><b>${esc(s.label)}</b><small>p. ${pp}</small></button>`;
   }).join("");
@@ -713,8 +777,8 @@ function render() {
   else if (s.key === "context") parts = context();
   else if (s.key === "signoff") parts = signoff();
   else parts = decision(s.d);
-  book.className = "booklet" + (s.key === "cover" ? " closed" : "");
-  book.innerHTML = parts.join("") + (s.staple ? `<i class="staple a"></i><i class="staple b"></i>` : "") + `<div class="leaf"></div>`;
+  book.className = "booklet" + (s.key === "cover" ? " wrap-cover" : "");
+  book.innerHTML = parts.join("") + (s.key === "cover" ? `<div class="spine" aria-hidden="true"><b>Docket</b><span>Issue #${PR.n} · ${PR.repo}</span><span>Mon 30 Nov</span></div>` : "") + (s.staple ? `<i class="staple a"></i><i class="staple b"></i>` : "") + `<div class="leaf"></div>`;
   $("#plan").innerHTML = plan();
 }
 function turn(to) {
