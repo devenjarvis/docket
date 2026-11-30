@@ -337,29 +337,28 @@ func TestFileServesOnlyChangedFilesInFull(t *testing.T) {
 	}
 }
 
-// Every file reads the whole diff in path order, whatever the brief cut.
-func TestDiffIsEveryFileWholeInPathOrder(t *testing.T) {
+// A changed line no part of the brief prints is gathered, so it cannot
+// appear nowhere. The demo's rename part covers only the top of pool.ts and
+// misses the call on line 20.
+func TestLinesNoPartPrintsAreGathered(t *testing.T) {
 	eng, _ := start(t)
-	const key = "acme/payments-api#4127"
-	waitReady(t, eng, key)
-	files, err := eng.Diff(key)
-	if err != nil {
-		t.Fatal(err)
+	v := waitReady(t, eng, "acme/payments-api#4127")
+	if len(v.Loose) != 1 || v.Loose[0].Path != "src/worker/pool.ts" {
+		t.Fatalf("loose = %+v, want only pool.ts", v.Loose)
 	}
-	if len(files) != 9 {
-		t.Fatalf("files = %d, want the 9 in the patch", len(files))
-	}
-	for i := 1; i < len(files); i++ {
-		if files[i-1].Path >= files[i].Path {
-			t.Errorf("not in path order: %s before %s", files[i-1].Path, files[i].Path)
+	var changed []string
+	for _, h := range v.Loose[0].Hunks {
+		for _, l := range h.Lines {
+			if l.Kind != " " {
+				changed = append(changed, l.Kind+l.Text)
+			}
 		}
 	}
-	for _, f := range files {
-		if f.Path == "src/worker/pool.ts" && (len(f.Hunks) != 2 || f.Additions != 3 || f.Deletions != 3) {
-			t.Errorf("pool.ts is not whole: %d hunks, +%d -%d", len(f.Hunks), f.Additions, f.Deletions)
-		}
+	if len(changed) != 2 || changed[0] != "-    await send(event, endpoint);" || changed[1] != "+    await deliver(event, endpoint);" {
+		t.Errorf("loose lines = %q, want the call on line 20", changed)
 	}
-	if _, err := eng.Diff("acme/nope#1"); err == nil {
-		t.Error("Diff of a review that does not exist should fail")
+	v = waitReady(t, eng, "acme/ledger#311")
+	if len(v.Loose) != 0 {
+		t.Errorf("every line of #311 is in a part, got %+v", v.Loose)
 	}
 }

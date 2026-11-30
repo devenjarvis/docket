@@ -9,7 +9,7 @@ import { renderConversation } from "./conversation.js";
 import { href, go, refresh, itemHref } from "./app.js";
 import { act } from "./conversation.js";
 import { mineHref } from "./mine.js";
-import { diffBlock, diffTools, rowKey } from "./code.js";
+import { diffBlock, diffTools } from "./code.js";
 
 const KIND = { judgment: "Needs you", skim: "Verified, skim", mechanical: "Mechanical, proven" };
 // A claim's status, in a fact-checker's words.
@@ -353,7 +353,7 @@ function contents(S, v, list) {
     : v.self ? "Nothing a reviewer would stop on" : "No decisions for you";
   const sub = (s) => s.decision ? prose(s.decision.title)
     : s.sheet === "context" ? prose(b.context.title)
-    : s.sheet === "diff" ? `${plural(b.sections.length, "part")}, ${plural(b.sections.reduce((n, x) => n + x.lines, 0), "changed line")}, in reading order.`
+    : s.sheet === "diff" ? `${plural(b.sections.length, "part")}, ${plural(b.sections.reduce((n, x) => n + x.lines, 0), "changed line")}, in reading order.` + (looseCount(v) ? ` ${plural(looseCount(v), "line")} in no part.` : "")
     : s.sheet === "conversation" ? "Reviews, threads and comments from everyone on it."
     : v.self ? "What to fix, what to explain, and what to post." : "What you send, and the card it goes on.";
   const entries = list.filter((s) => s.sheet !== "cover" && s.sheet !== "brief");
@@ -378,7 +378,12 @@ function contents(S, v, list) {
           h("td.num", i + 1),
           h("td", h("div", { class: "strong" }, s.title), h("div.small.muted.mono", s.files.map((f) => f.path).join(", ")),
             h("div.small", { class: "mt-s" }, s.kind === "judgment" ? h("span.stamp.red", "Needs you") : [h("span.stamp" + (s.kind === "mechanical" ? ".faint" : ".open"), KIND[s.kind]), h("div.muted", { class: "mt-s" }, prose(s.proof))])),
-          h("td.r.num", s.lines))))))),
+          h("td.r.num", s.lines))),
+          looseCount(v) ? h("tr.go", { onclick: () => go(href(v.key, "diff") + "/" + LOOSE) },
+            h("td.num", b.sections.length + 1),
+            h("td", h("div", { class: "strong" }, "In no part of the brief"), h("div.small.muted.mono", v.looseDiffs.map((f) => f.path).join(", ")),
+              h("div.small", { class: "mt-s" }, h("span.stamp.open", "Unread"), h("div.muted", { class: "mt-s" }, "Changed lines the agent's parts leave out. Nothing here was explained or proved."))),
+            h("td.r.num", looseCount(v))) : null)))),
   ];
 
   const right = [
@@ -559,86 +564,38 @@ function context(v) {
 }
 
 // --- the full text: every changed line, in reading order -------------------------------
-// The full text reads the change in one of two orders: the brief's, part by
-// part, or every file whole, in path order, as GitHub lists them. The second
-// does not lean on the agent's grouping, and marks any changed line no part
-// takes in.
-const ORDER = "docket-diff-order";
+// The full text: every part of the brief in reading order, then any changed
+// lines no part prints, so nothing in the change can appear nowhere.
 function fullDiff(v) {
   const want = location.hash.split("/")[6];
-  let order = "reading";
-  try { if (!want && localStorage.getItem(ORDER) === "files") order = "files"; } catch (e) { /* no storage */ }
-  const title = h("h1.pg-title"), lede = h("p.lede"), body = h("div.block", { class: "gap-xl" });
-  const orderSeg = h("div.seg.small", { role: "group", "aria-label": "Order" });
-  const draw = () => {
-    const files = order === "files";
-    title.textContent = files ? "The whole change, file by file" : "The whole change, in reading order";
-    lede.textContent = files
-      ? "Every changed file, whole, in path order. Nothing is grouped or left out. A dotted bar marks a changed line no part of the brief takes in."
-      : "Sections that need you are open. The rest are closed with the agent's proof on the lid; open one to skim it, or spot-check a hunk to keep the proof honest.";
-    orderSeg.replaceChildren(
-      h("button", { "aria-pressed": String(!files), onclick: () => setOrder("reading") }, "In reading order"),
-      h("button", { "aria-pressed": String(files), onclick: () => setOrder("files") }, "Every file"));
-    body.replaceChildren(files ? everyFile(v) : readingOrder(v, want));
-  };
-  const setOrder = (o) => {
-    order = o;
-    try { localStorage.setItem(ORDER, o); } catch (e) { /* no storage */ }
-    // A link to one part pins reading order; choosing again drops it.
-    if (want) { go(href(v.key, "diff")); return; }
-    draw();
-  };
-  draw();
   setTimeout(() => { const el = want && document.querySelector(`[data-section="${want}"]`); if (el) el.scrollIntoView(); }, 0);
   return h("div.block", { class: "gap-xl" },
-    h("div.block", h("div.kick", "The full text"), title, lede,
-      h("div.row", { class: "spread mid mt" },
-        h("div.row", { class: "mid gap-m" }, h("div.diff-tools", orderSeg), diffTools()),
-        h("span.small.muted", "Click a line number to copy where it is. A fold opens the lines around a change."))),
-    body);
+    h("div.block", h("div.kick", "The full text"), h("h1.pg-title", "The whole change, in reading order"),
+      h("p.lede", "Sections that need you are open. The rest are closed with the agent's proof on the lid; open one to skim it, or spot-check a hunk to keep the proof honest."),
+      h("div.row", { class: "spread mid mt" }, diffTools(), h("span.small.muted", "Click a line number to copy where it is. A fold opens the lines around a change."))),
+    readingOrder(v, want),
+    looseLines(v));
 }
 
-// rowsBySection is, per path, the changed rows each part of the brief takes
-// in and the parts that name the file.
-function rowsBySection(v) {
-  const covered = new Map(), parts = new Map();
-  v.brief.sections.forEach((s, i) => {
-    for (const fd of v.sectionDiffs[s.id] || []) {
-      if (!covered.has(fd.path)) { covered.set(fd.path, new Set()); parts.set(fd.path, []); }
-      parts.get(fd.path).push([s, i + 1]);
-      for (const hk of fd.hunks || []) for (const l of hk.lines) if (l.k !== " ") covered.get(fd.path).add(rowKey(l));
-    }
-  });
-  return { covered, parts };
-}
+// LOOSE is the id of the closing part: what no part of the brief prints.
+const LOOSE = "loose";
+const looseCount = (v) => (v.looseDiffs || []).reduce((n, fd) => n + (fd.hunks || []).reduce((m, hk) => m + hk.lines.filter((l) => l.k !== " ").length, 0), 0);
 
-// Files this big, or lockfiles, start folded: they are rarely read line by line.
-const LOCK = /(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|go\.sum|Cargo\.lock|Gemfile\.lock|poetry\.lock|composer\.lock|uv\.lock)$/;
-const foldFirst = (fd) => LOCK.test(fd.path) || (fd.additions || 0) + (fd.deletions || 0) > 400;
-
-const wholeDiffs = new Map();
-function everyFile(v) {
-  const el = h("div.block", { class: "gap-l" }, h("p.muted", "Opening every file…"));
-  const k = v.key + "@" + v.readSha;
-  if (!wholeDiffs.has(k)) wholeDiffs.set(k, get("/api/diff?key=" + encodeURIComponent(v.key)).catch((e) => { wholeDiffs.delete(k); throw e; }));
-  wholeDiffs.get(k).then(({ files = [] }) => {
-    const { covered, parts } = rowsBySection(v);
-    const loose = (fd) => (fd.hunks || []).reduce((n, hk) => n + hk.lines.filter((l) => l.k !== " " && !(covered.get(fd.path) || new Set()).has(rowKey(l))).length, 0);
-    const counts = files.map(loose), lines = counts.reduce((a, b) => a + b, 0), inFiles = counts.filter(Boolean).length;
-    const adds = files.reduce((n, f) => n + (f.additions || 0), 0), dels = files.reduce((n, f) => n + (f.deletions || 0), 0);
-    el.replaceChildren(
-      h("div.row", { class: "spread base" },
-        h("span.label.ink", `${plural(files.length, "file")} · +${adds} −${dels}`),
-        lines ? h("span.stamp.faint", `${plural(lines, "changed line")} in ${plural(inFiles, "file")} in no part of the brief`)
-          : h("span.stamp", "Every changed line is in a part of the brief")),
-      ...files.map((fd) => code(v)(fd, {
-        covered: covered.get(fd.path) || new Set(),
-        folded: foldFirst(fd),
-        note: () => (parts.get(fd.path) || []).length ? h("span.parts", "In ", (parts.get(fd.path) || []).map(([s, n], i) =>
-          [i ? ", " : "", h("a", { href: href(v.key, "diff") + "/" + s.id, title: s.title }, `part ${n}`)])) : null,
-      })));
-  }).catch((e) => el.replaceChildren(h("div.banner.red", "Could not open every file: " + e.message)));
-  return el;
+// looseLines is the closing part, when the brief left changed lines out of
+// every part. Nobody vouched for them, so it is open, and each line carries
+// the agent's dotted bar.
+function looseLines(v) {
+  const fds = v.looseDiffs || [];
+  if (!fds.length) return null;
+  const n = looseCount(v), covered = new Set();
+  return h("section.block.rule-top", { "data-section": LOOSE },
+    h("div.row", { class: "base gap-m" },
+      h("span.part-no", v.brief.sections.length + 1),
+      h("div.grow", h("h2.h2", "In no part of the brief"),
+        h("div.small.muted", `The agent's parts leave out ${plural(n, "changed line")} in ${plural(fds.length, "file")}. Nothing here was explained or proved.`)),
+      h("span.stamp.open", "Unread"),
+      h("span.num.small.muted", plural(n, "line"))),
+    h("div.block", fds.map((fd) => code(v)(fd, { covered }))));
 }
 
 function readingOrder(v, want) {

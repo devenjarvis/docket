@@ -167,13 +167,45 @@ func Slice(f File, ranges [][2]int, ctx int) []Hunk {
 	if len(ranges) == 0 {
 		return f.Hunks
 	}
+	return cut(f, ctx, func(h Hunk, pos []int, i int) bool {
+		l := h.Lines[i]
+		return l.Kind != " " && inRanges(pos[i], ranges) || l.Kind == " " && inRanges(l.New, ranges)
+	})
+}
+
+// Uncovered returns the changed lines of f that none of shown has, with up
+// to ctx lines around each, or nil when shown has every one. shown is what
+// the brief's parts print of f; a line they print only as context counts as
+// shown, since a reviewer can see it.
+func Uncovered(f File, shown [][]Hunk, ctx int) []Hunk {
+	type key struct {
+		kind     string
+		old, new int
+	}
+	seen := map[key]bool{}
+	for _, hs := range shown {
+		for _, h := range hs {
+			for _, l := range h.Lines {
+				seen[key{l.Kind, l.Old, l.New}] = true
+			}
+		}
+	}
+	return cut(f, ctx, func(h Hunk, _ []int, i int) bool {
+		l := h.Lines[i]
+		return l.Kind != " " && !seen[key{l.Kind, l.Old, l.New}]
+	})
+}
+
+// cut keeps the lines of f's hunks that want picks, with up to ctx lines
+// around each, splitting a hunk where it drops lines.
+func cut(f File, ctx int, want func(h Hunk, pos []int, i int) bool) []Hunk {
 	var out []Hunk
 	for _, h := range f.Hunks {
 		pos := positions(h)
 		keep := make([]bool, len(h.Lines))
 		any := false
-		for i, l := range h.Lines {
-			if l.Kind != " " && inRanges(pos[i], ranges) || l.Kind == " " && inRanges(l.New, ranges) {
+		for i := range h.Lines {
+			if want(h, pos, i) {
 				any = true
 				for j := max(0, i-ctx); j <= min(len(h.Lines)-1, i+ctx); j++ {
 					keep[j] = true

@@ -253,16 +253,14 @@ const STEP = 20;
 // diffBlock draws part of one file's diff. ctx, when given, is the review it
 // belongs to: { key, owner, repo, sha, fullText }. With it the block can open
 // the lines around a change and link a line to GitHub. Optional: unified
-// keeps it out of side by side; folded starts it folded; covered is the set
-// of changed rows (rowKey) some part of the brief takes in, so the rest
-// are marked as in no part; note() adds to the file head.
+// keeps it out of side by side; covered is the set of changed rows (rowKey)
+// some part of the brief prints, so the rest carry the agent's dotted bar.
 export function diffBlock(fd, ctx) {
   const el = h("div.diff.code");
   const L = langOf(fd.path);
   const covered = ctx && ctx.covered;
   const loose = (r) => !!covered && r.k !== " " && !covered.has(rowKey(r));
-  const looseCount = covered ? (fd.hunks || []).reduce((n, hk) => n + hk.lines.filter(loose).length, 0) : 0;
-  const st = { open: !(ctx && ctx.folded), whole: null, shown: null, missing: "", loading: false };
+  const st = { open: true, whole: null, shown: null, missing: "", loading: false };
   const canExpand = !!(ctx && ctx.fullText && ctx.key) && !fd.binary && (fd.status === "modified" || fd.status === "renamed");
 
   const ensureWhole = async () => {
@@ -422,8 +420,6 @@ export function diffBlock(fd, ctx) {
       h("span.path", { title: fd.oldPath ? `${fd.oldPath} → ${fd.path}` : fd.path },
         fd.oldPath && fd.oldPath !== fd.path ? h("span.dir", fd.oldPath + " → ") : null, h("span.dir", dir), h("b", base)),
       h("span.file-meta",
-        ctx && ctx.note ? ctx.note() : null,
-        looseCount ? h("span.stamp.faint.small", { title: "Changed lines no part of the brief takes in, marked with a dotted bar" }, `${plural(looseCount, "line")} in no part`) : null,
         fd.status && fd.status !== "modified" ? h("span.stamp.faint.small", fd.status) : null,
         fd.additions || fd.deletions ? h("span.counts", { title: "Lines added and removed in the whole file" }, h("span", "+" + (fd.additions || 0)), " ", h("span", "−" + (fd.deletions || 0))) : null,
         h("button.file-act", { title: "Copy the path", onclick: () => copyRef(0) }, "Copy path"),

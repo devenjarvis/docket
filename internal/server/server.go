@@ -69,7 +69,6 @@ func New(eng *review.Engine, rs *rules.Store, home string) *Server {
 	s.mux.HandleFunc("GET /api/rules", s.rules)
 	s.mux.HandleFunc("GET /api/out", s.out)
 	s.mux.HandleFunc("GET /api/file", s.file)
-	s.mux.HandleFunc("GET /api/diff", s.diff)
 	s.mux.HandleFunc("POST /api/sync", s.sync)
 	s.mux.HandleFunc("POST /api/add", s.add)
 	s.mux.HandleFunc("POST /api/reread", s.reread)
@@ -579,16 +578,6 @@ func (s *Server) file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, f)
-}
-
-// diff is every file of a review's diff whole, in path order.
-func (s *Server) diff(w http.ResponseWriter, r *http.Request) {
-	files, err := s.Eng.Diff(r.URL.Query().Get("key"))
-	if err != nil {
-		fail(w, 404, err)
-		return
-	}
-	writeJSON(w, map[string]any{"files": files})
 }
 
 func (s *Server) open(w http.ResponseWriter, r *http.Request) {

@@ -690,22 +690,6 @@ func (e *Engine) File(ctx context.Context, key, path string) (*FileText, error) 
 	return out, nil
 }
 
-// Diff returns every file of a review's diff whole, in path order, for
-// reading the change as GitHub lists it rather than as the brief groups it.
-func (e *Engine) Diff(key string) ([]FileDiff, error) {
-	r, ok := e.get(key)
-	if !ok {
-		return nil, fmt.Errorf("no such review")
-	}
-	files := e.files(r)
-	out := make([]FileDiff, 0, len(files))
-	for _, f := range files {
-		out = append(out, fileDiff(f, f.Hunks))
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
-}
-
 // FileDiff is part of one file's diff, ready to draw.
 type FileDiff struct {
 	Path    string `json:"path"`
@@ -732,6 +716,11 @@ type View struct {
 	Summary  Summary               `json:"summary"`
 	Sections map[string][]FileDiff `json:"sectionDiffs"`
 	Hot      map[string][]FileDiff `json:"hotDiffs"`
+	// Loose is every changed line no part of the brief prints, even as
+	// context, with a few lines around it. The validator makes sure every
+	// file is in a part, not every line, so without this a line could
+	// appear nowhere.
+	Loose []FileDiff `json:"looseDiffs"`
 	Rules    map[string]model.Rule `json:"rules"`
 	// Areas is how well the reviewer knows each part this PR touches.
 	Areas  []AreaSeen `json:"areas"`
@@ -806,6 +795,19 @@ func (e *Engine) Get(key string) (*View, bool) {
 				if f, ok := diff.Find(files, fr.Path); ok {
 					v.Sections[s.ID] = append(v.Sections[s.ID], fileDiff(f, diff.Slice(f, fr.Ranges, 3)))
 				}
+			}
+		}
+		for _, f := range files {
+			var shown [][]diff.Hunk
+			for _, s := range b.Sections {
+				for _, fd := range v.Sections[s.ID] {
+					if fd.Path == f.Path {
+						shown = append(shown, fd.Hunks)
+					}
+				}
+			}
+			if hs := diff.Uncovered(f, shown, 3); hs != nil && !f.Binary {
+				v.Loose = append(v.Loose, fileDiff(f, hs))
 			}
 		}
 		for _, d := range b.Decisions {
