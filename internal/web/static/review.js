@@ -9,6 +9,7 @@ import { renderConversation } from "./conversation.js";
 import { href, go, refresh, itemHref } from "./app.js";
 import { act } from "./conversation.js";
 import { mineHref } from "./mine.js";
+import { diffBlock, diffTools } from "./code.js";
 
 const KIND = { judgment: "Needs you", skim: "Verified, skim", mechanical: "Mechanical, proven" };
 // A claim's status, in a fact-checker's words.
@@ -508,7 +509,7 @@ function spotAndApprove(S, v, fast) {
   fast.el.replaceChildren(h("div.block",
     h("div.label", `One hunk, picked at random from ${pick.section.title}`),
     h("div.pencil", h("div.label", "The agent's proof"), h("div", prose(pick.section.proof))),
-    diffBlock(pick.fd),
+    code(v)(pick.fd),
     h("div.row", { class: "mid gap-u" },
       h("button.btn.primary", { onclick: holds }, "The proof holds: approve"),
       h("a.btn.quiet", { href: href(v.key, "diff") + "/" + pick.section.id }, "Read the whole section")),
@@ -524,20 +525,11 @@ function freshness(last) {
 const outURL = (v, file) => `/api/out?key=${encodeURIComponent(v.key)}&file=${encodeURIComponent(file)}`;
 
 // --- diff ---------------------------------------------------------------------------
-function diffBlock(fd) {
-  const lines = [];
-  (fd.hunks || []).forEach((hk, i) => {
-    if (i > 0 || hk.newStart > 1) lines.push(h("div.gap", `@@ line ${hk.newStart}${hk.header ? "  " + hk.header : ""}`));
-    for (const l of hk.lines) {
-      const cls = l.k === "+" ? ".add" : l.k === "-" ? ".del" : "";
-      lines.push(h("div.ln" + cls + (l.hot ? ".hot" : ""),
-        h("span.mk"), h("span.no", l.o || ""), h("span.no", l.n || ""), h("span.sg", l.k === " " ? "" : l.k === "-" ? "−" : "+"), h("span.tx", l.t || " ")));
-    }
-  });
-  return h("div.diff",
-    h("div.file", h("span", fd.path), h("span.muted", fd.status === "modified" ? "" : fd.status)),
-    fd.binary ? h("div.gap", "Binary file") : h("div.lines", lines));
-}
+// code draws one file's diff as part of this review, so it can open the lines
+// around a change and link them to GitHub at the commit that was read.
+// A decision's lines sit on one page of a spread, too narrow to set side by
+// side, so they are always unified.
+const code = (v, unified) => (fd) => diffBlock(fd, { key: v.key, owner: v.pr.owner, repo: v.pr.repo, sha: v.readSha, fullText: v.fullText, unified });
 
 // --- previously: the context ------------------------------------------------------
 function context(v) {
@@ -572,7 +564,8 @@ function fullDiff(v) {
   setTimeout(() => { const el = want && document.querySelector(`[data-section="${want}"]`); if (el) el.scrollIntoView(); }, 0);
   return h("div.block", { class: "gap-xl" },
     h("div.block", h("div.kick", "The full text"), h("h1.pg-title", "The whole change, in reading order"),
-      h("p.lede", "Sections that need you are open. The rest are closed with the agent's proof on the lid; open one to skim it, or spot-check a hunk to keep the proof honest.")),
+      h("p.lede", "Sections that need you are open. The rest are closed with the agent's proof on the lid; open one to skim it, or spot-check a hunk to keep the proof honest."),
+      h("div.row", { class: "spread mid mt" }, diffTools(), h("span.small.muted", "Click a line number to copy where it is. A fold opens the lines around a change."))),
     b.sections.map((s, i) => {
       const fds = v.sectionDiffs[s.id] || [];
       const closed = s.kind !== "judgment" && want !== s.id;
@@ -580,7 +573,7 @@ function fullDiff(v) {
       const sample = h("div");
       const spot = () => {
         const pick = hunks[Math.floor(Math.random() * hunks.length)];
-        sample.replaceChildren(h("div.block", h("div.label", "One hunk, picked at random"), diffBlock(pick),
+        sample.replaceChildren(h("div.block", h("div.label", "One hunk, picked at random"), code(v)(pick),
           h("label.check", h("input", { type: "checkbox", checked: !!v.audited[s.id], onchange: (e) => post("/api/audit", { key: v.key, section: s.id, done: e.target.checked }) }),
             "I checked this hunk and the proof holds for it")));
       };
@@ -598,8 +591,8 @@ function fullDiff(v) {
             h("button.btn.small", { onclick: spot }, "Spot-check a hunk"),
             v.audited[s.id] && h("span.stamp", "Spot-checked by you")) : null, sample),
         closed
-          ? h("details", h("summary", h("span.label.ink", `Show all ${plural(s.lines, "line")} in ${plural(fds.length, "file")}`)), h("div.block", fds.map(diffBlock)))
-          : h("div.block", fds.map(diffBlock)));
+          ? h("details", h("summary", h("span.label.ink", `Show all ${plural(s.lines, "line")} in ${plural(fds.length, "file")}`)), h("div.block", fds.map(code(v))))
+          : h("div.block", fds.map(code(v))));
     }));
 }
 
@@ -704,7 +697,7 @@ function decision(v, sheet, list) {
 
   const right = [
     factCheck(v, list, d.id),
-    (v.hotDiffs[d.id] || []).length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "The lines that matter"), (v.hotDiffs[d.id] || []).map(diffBlock),
+    (v.hotDiffs[d.id] || []).length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "The lines that matter"), (v.hotDiffs[d.id] || []).map(code(v, true)),
       h("div.small.muted", "A bar in the margin marks them. ", h("a", { href: href(v.key, "diff") + "/" + d.section }, "See the whole section"))) : null,
     coupon,
   ];

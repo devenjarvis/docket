@@ -1,6 +1,7 @@
 package demo
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/devenjarvis/docket/internal/brief"
@@ -25,5 +26,29 @@ func TestDemoBriefsHoldUp(t *testing.T) {
 				t.Errorf("problems: %q", probs)
 			}
 		})
+	}
+}
+
+// Every whole file the demo can show agrees with its diff: each line the
+// diff has on the new side is that line of the file.
+func TestDemoFilesMatchTheirDiffs(t *testing.T) {
+	for _, n := range []string{"4127", "311", "2214"} {
+		for _, f := range diff.Parse(fixture(n + ".patch")) {
+			b, err := fixtures.ReadFile("fixtures/files/" + n + "/" + f.Path)
+			if err != nil {
+				continue
+			}
+			lines := strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+			for _, h := range f.Hunks {
+				for _, l := range h.Lines {
+					if l.New == 0 {
+						continue
+					}
+					if l.New > len(lines) || lines[l.New-1] != l.Text {
+						t.Errorf("%s %s:%d is not %q", n, f.Path, l.New, l.Text)
+					}
+				}
+			}
+		}
 	}
 }

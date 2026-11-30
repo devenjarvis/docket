@@ -310,3 +310,29 @@ func TestMergedPullRequestsLeaveTheQueue(t *testing.T) {
 		t.Errorf("the failed check of %s was not logged: %q", unknown, logged)
 	}
 }
+
+// A diff can open the lines around a change: File serves a changed file in
+// full, and nothing outside the pull request's diff.
+func TestFileServesOnlyChangedFilesInFull(t *testing.T) {
+	eng, _ := start(t)
+	const key = "acme/payments-api#4127"
+	v := waitReady(t, eng, key)
+	if !v.FullText {
+		t.Error("the demo checkout can show files, but the view says it cannot")
+	}
+	f, err := eng.File(context.Background(), key, "src/worker/pool.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Lines) != 26 || f.Lines[19] != "    await deliver(event, endpoint);" || len(f.Hunks) != 2 {
+		t.Errorf("pool.ts = %d lines, %d hunks, line 20 %q", len(f.Lines), len(f.Hunks), f.Lines[19])
+	}
+	if f, err := eng.File(context.Background(), key, "src/delivery/store.ts"); err != nil || f.Lines != nil || f.Missing == "" {
+		t.Errorf("a file the demo has no text for should say why: %+v %v", f, err)
+	}
+	for _, p := range []string{"../../etc/passwd", "README.md", ""} {
+		if _, err := eng.File(context.Background(), key, p); err == nil {
+			t.Errorf("File served %q, which is not in the diff", p)
+		}
+	}
+}

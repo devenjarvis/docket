@@ -3,6 +3,7 @@
 
 import { h, post, toast, ago, prose } from "./dom.js";
 import { refresh } from "./app.js";
+import { diffBlock, parsePatch } from "./code.js";
 
 const KIND = {
   fix: "Commit",
@@ -39,13 +40,13 @@ async function send(path, body, msg, ev) {
   }
 }
 
+// patchView draws a step's diff the way a review draws code, one file at a
+// time. A step has no read commit, so nothing opens beyond the patch.
 function patchView(text) {
   if (!text) return null;
-  const lines = text.replace(/\n$/, "").split("\n").map((l) => {
-    const cls = l.startsWith("+") && !l.startsWith("+++") ? ".add" : l.startsWith("-") && !l.startsWith("---") ? ".del" : "";
-    return h("div.ln" + cls, h("span.tx", l));
-  });
-  return h("div.diff.patch", h("div.lines", { style: { maxHeight: "420px", overflowY: "auto" } }, lines));
+  const files = parsePatch(text);
+  if (!files.length) return h("pre.code", text);
+  return h("div.block.patch-scroll", { class: "gap-u" }, files.map((f) => diffBlock(f)));
 }
 
 function threadOf(m, id) {

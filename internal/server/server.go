@@ -68,6 +68,7 @@ func New(eng *review.Engine, rs *rules.Store, home string) *Server {
 	s.mux.HandleFunc("GET /api/events", s.events)
 	s.mux.HandleFunc("GET /api/rules", s.rules)
 	s.mux.HandleFunc("GET /api/out", s.out)
+	s.mux.HandleFunc("GET /api/file", s.file)
 	s.mux.HandleFunc("POST /api/sync", s.sync)
 	s.mux.HandleFunc("POST /api/add", s.add)
 	s.mux.HandleFunc("POST /api/reread", s.reread)
@@ -565,6 +566,18 @@ func (s *Server) out(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.ServeFile(w, r, p)
+}
+
+// file is one changed file in full, so a diff can show the lines around a
+// change.
+func (s *Server) file(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	f, err := s.Eng.File(r.Context(), q.Get("key"), q.Get("path"))
+	if err != nil {
+		fail(w, 404, err)
+		return
+	}
+	writeJSON(w, f)
 }
 
 func (s *Server) open(w http.ResponseWriter, r *http.Request) {
