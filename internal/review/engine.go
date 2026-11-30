@@ -720,8 +720,8 @@ type View struct {
 	// context, with a few lines around it. The validator makes sure every
 	// file is in a part, not every line, so without this a line could
 	// appear nowhere.
-	Loose []FileDiff `json:"looseDiffs"`
-	Rules    map[string]model.Rule `json:"rules"`
+	Loose []FileDiff            `json:"looseDiffs"`
+	Rules map[string]model.Rule `json:"rules"`
 	// Areas is how well the reviewer knows each part this PR touches.
 	Areas  []AreaSeen `json:"areas"`
 	OutDir string     `json:"outDir"`
