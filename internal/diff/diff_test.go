@@ -82,3 +82,43 @@ func TestSliceKeepsOnlyTheRangeAndItsContext(t *testing.T) {
 		t.Error("HasNewLine should know the hunk's extent on the new side")
 	}
 }
+
+// A changed line no part prints is uncovered; one a part prints, even as
+// context, is not.
+func TestUncoveredIsWhatNoPartPrints(t *testing.T) {
+	big := `diff --git a/b.txt b/b.txt
+--- a/b.txt
++++ b/b.txt
+@@ -1,12 +1,12 @@
+-a
++A
+ 2
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+ 10
+-k
++K
+ 12
+`
+	f := Parse(big)[0]
+	if got := Uncovered(f, [][]Hunk{f.Hunks}, 3); got != nil {
+		t.Errorf("everything is shown, got %+v", got)
+	}
+	top := Slice(f, [][2]int{{1, 1}}, 3)
+	got := Uncovered(f, [][]Hunk{top}, 1)
+	if len(got) != 1 || Changed(got) != 2 || got[0].Lines[0].Text != "10" || got[0].Lines[len(got[0].Lines)-1].Text != "12" {
+		t.Fatalf("uncovered = %+v, want k/K with one line of context", got)
+	}
+	// Shown only as the context of another part still counts as shown.
+	if got := Uncovered(f, [][]Hunk{top, Slice(f, [][2]int{{10, 10}}, 3)}, 3); got != nil {
+		t.Errorf("k/K are printed as context, got %+v", got)
+	}
+	if got := Uncovered(f, nil, 0); Changed(got) != 4 {
+		t.Errorf("with no parts every change is uncovered, got %d", Changed(got))
+	}
+}

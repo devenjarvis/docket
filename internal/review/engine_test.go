@@ -310,3 +310,55 @@ func TestMergedPullRequestsLeaveTheQueue(t *testing.T) {
 		t.Errorf("the failed check of %s was not logged: %q", unknown, logged)
 	}
 }
+
+// A diff can open the lines around a change: File serves a changed file in
+// full, and nothing outside the pull request's diff.
+func TestFileServesOnlyChangedFilesInFull(t *testing.T) {
+	eng, _ := start(t)
+	const key = "acme/payments-api#4127"
+	v := waitReady(t, eng, key)
+	if !v.FullText {
+		t.Error("the demo checkout can show files, but the view says it cannot")
+	}
+	f, err := eng.File(context.Background(), key, "src/worker/pool.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(f.Lines) != 26 || f.Lines[19] != "    await deliver(event, endpoint);" || len(f.Hunks) != 2 {
+		t.Errorf("pool.ts = %d lines, %d hunks, line 20 %q", len(f.Lines), len(f.Hunks), f.Lines[19])
+	}
+	if f, err := eng.File(context.Background(), key, "src/delivery/store.ts"); err != nil || f.Lines != nil || f.Missing == "" {
+		t.Errorf("a file the demo has no text for should say why: %+v %v", f, err)
+	}
+	for _, p := range []string{"../../etc/passwd", "README.md", ""} {
+		if _, err := eng.File(context.Background(), key, p); err == nil {
+			t.Errorf("File served %q, which is not in the diff", p)
+		}
+	}
+}
+
+// A changed line no part of the brief prints is gathered, so it cannot
+// appear nowhere. The demo's rename part covers only the top of pool.ts and
+// misses the call on line 20.
+func TestLinesNoPartPrintsAreGathered(t *testing.T) {
+	eng, _ := start(t)
+	v := waitReady(t, eng, "acme/payments-api#4127")
+	if len(v.Loose) != 1 || v.Loose[0].Path != "src/worker/pool.ts" {
+		t.Fatalf("loose = %+v, want only pool.ts", v.Loose)
+	}
+	var changed []string
+	for _, h := range v.Loose[0].Hunks {
+		for _, l := range h.Lines {
+			if l.Kind != " " {
+				changed = append(changed, l.Kind+l.Text)
+			}
+		}
+	}
+	if len(changed) != 2 || changed[0] != "-    await send(event, endpoint);" || changed[1] != "+    await deliver(event, endpoint);" {
+		t.Errorf("loose lines = %q, want the call on line 20", changed)
+	}
+	v = waitReady(t, eng, "acme/ledger#311")
+	if len(v.Loose) != 0 {
+		t.Errorf("every line of #311 is in a part, got %+v", v.Loose)
+	}
+}

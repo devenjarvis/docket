@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,6 +44,7 @@ func TestPrepareChecksOutHeadAndMergeBase(t *testing.T) {
 	run(t, origin, "checkout", "-q", "-b", "feature")
 	write("a.txt", "one\nTWO\n")
 	write("b.txt", "new\n")
+	write("big.txt", strings.Repeat("x", MaxShow+1))
 	run(t, origin, "add", "-A")
 	run(t, origin, "commit", "-q", "-m", "change")
 	head := run(t, origin, "rev-parse", "HEAD")
@@ -82,5 +84,23 @@ func TestPrepareChecksOutHeadAndMergeBase(t *testing.T) {
 	g.Release(context.Background(), pr, ws)
 	if _, err := os.Stat(ws.Head); err == nil {
 		t.Error("release left the head checkout behind")
+	}
+
+	// With the checkouts gone, a file still reads from the mirror, so a
+	// diff can open the lines around a change.
+	ctx := context.Background()
+	if b, err := g.Show(ctx, pr, head, "a.txt"); err != nil || string(b) != "one\nTWO\n" {
+		t.Errorf("show a.txt at head = %q, %v", b, err)
+	}
+	if b, err := g.Show(ctx, pr, fork, "a.txt"); err != nil || string(b) != "one\ntwo\n" {
+		t.Errorf("show a.txt at the fork = %q, %v", b, err)
+	}
+	if _, err := g.Show(ctx, pr, head, "big.txt"); !errors.Is(err, ErrTooBig) {
+		t.Errorf("show big.txt = %v, want ErrTooBig", err)
+	}
+	for _, bad := range [][2]string{{head, "c.txt"}, {head, ""}, {"--output=x", "a.txt"}, {head, "-p"}} {
+		if _, err := g.Show(ctx, pr, bad[0], bad[1]); err == nil {
+			t.Errorf("show %q at %q should fail", bad[1], bad[0])
+		}
 	}
 }

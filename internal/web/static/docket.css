@@ -444,20 +444,62 @@ table.reg.queue th:nth-child(5) { width: 190px; }
 pre.code { margin: 0; padding: calc(var(--u) * 1.5); background: var(--sunk); font: 12.5px/1.65 var(--mono); overflow-x: auto; white-space: pre; border-left: var(--heavy) solid var(--ink); }
 pre.code.out { border-left: 1.5px dashed var(--pencil); color: var(--text-2); }
 .diff { border: var(--line) solid var(--ink); background: var(--sheet); }
-.diff .file { display: flex; flex-wrap: wrap; gap: var(--u); justify-content: space-between; align-items: baseline; padding: var(--u) calc(var(--u) * 1.5); border-bottom: var(--line) solid var(--ink); font: 600 12.5px/1.3 var(--mono); }
-.diff .lines { overflow-x: auto; font: 12.5px/1.7 var(--mono); padding: 4px 0; }
+.diff .file { display: flex; flex-wrap: wrap; gap: var(--u); justify-content: space-between; align-items: center; padding: 6px calc(var(--u) * 1.5) 6px var(--u); border-bottom: var(--line) solid var(--ink); font: 400 12.5px/1.3 var(--mono); position: sticky; top: 0; z-index: 1; background: var(--sheet); }
+.diff.folded .file { border-bottom: 0; }
+.diff .file .path { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.diff .file .path .dir { color: var(--text-2); }
+.diff .file .path b { font-weight: 600; color: var(--ink); }
+.diff .file .fold { width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: var(--ink); font: 12px/1 var(--mono); cursor: pointer; }
+.diff .file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 1.5); color: var(--text-2); font-size: 11px; }
+.diff .file-meta .counts { font-weight: 600; letter-spacing: 0.02em; }
+.diff .file-act { padding: 0; border: 0; background: none; font: 600 11px/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.diff .file-act:hover { color: var(--ink); }
+.diff .lines { overflow-x: auto; font: 12.5px/1.7 var(--mono); padding: 4px 0; tab-size: 4; }
 .diff .ln { display: grid; grid-template-columns: 24px 48px 48px 18px 1fr; min-width: max-content; white-space: pre; }
-.diff .ln > .no { color: var(--text-3); text-align: right; padding-right: 8px; user-select: none; font-size: 11px; }
+.diff .no { color: var(--text-3); text-align: right; padding-right: 8px; user-select: none; font-size: 11px; cursor: copy; }
+.diff .no:empty { cursor: default; }
+.diff .no:not(:empty):hover { color: var(--ink); text-decoration: underline; }
 .diff .ln > .sg { color: var(--text-3); user-select: none; text-align: center; }
 .diff .ln.add { background: var(--add); color: var(--add-ink); }
 .diff .ln.add > .sg { color: var(--add-ink); font-weight: 600; }
-.diff .ln.add > .no { color: var(--text-2); }
+.diff .ln.add > .no, .diff .ln2 > .no.add { color: var(--text-2); }
 .diff .ln.del { background: var(--del); color: var(--del-ink); }
-.diff .ln.del > .tx { text-decoration: line-through; text-decoration-thickness: 1.5px; }
-.diff .ln > .mk { border-left: 6px solid transparent; }
-.diff .ln.hot > .mk { border-left-color: var(--spot); }
-.diff.patch .ln { grid-template-columns: 1fr; padding: 0 calc(var(--u) * 1.5); }
-.diff .gap { padding: 2px calc(var(--u) * 1.5); color: var(--text-3); font: 11px/1.6 var(--mono); border-top: 1px dashed var(--hair); border-bottom: 1px dashed var(--hair); }
+.diff .ln.del > .tx, .diff .ln2 > .tx.del { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.diff .mk { border-left: 6px solid transparent; }
+.diff .hot > .mk { border-left-color: var(--spot); }
+/* A changed line no part of the brief prints: the agent left it out, so a dotted pencil bar. */
+.diff .loose > .mk { border-left: 6px dotted var(--pencil); }
+.diff .gap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px var(--u); padding: 2px calc(var(--u) * 1.5) 2px 30px; color: var(--text-3); font: 11px/1.6 var(--mono); border-top: 1px dashed var(--hair); border-bottom: 1px dashed var(--hair); background: var(--sunk); position: sticky; left: 0; }
+.diff .gap-btns { display: inline-flex; gap: var(--u); }
+.diff .gap-btn { padding: 1px 8px; border: 1px solid var(--text-3); background: var(--sheet); color: var(--text-2); font: 600 11px/1.5 var(--mono); cursor: pointer; }
+.diff .gap-btn:hover { border-color: var(--ink); color: var(--ink); }
+/* Side by side: the old file on the left, the new on the right. It always wraps. */
+.diff .ln2 { display: grid; grid-template-columns: 6px 44px minmax(0, 1fr) 44px minmax(0, 1fr); }
+.diff .ln2 > .tx { padding-left: 8px; padding-right: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diff .ln2 > .tx.add, .diff .ln2 > .no.add { background: var(--add); color: var(--add-ink); }
+.diff .ln2 > .tx.del, .diff .ln2 > .no.del { background: var(--del); color: var(--del-ink); }
+.diff .ln2 > .no:nth-child(4) { border-left: 1px solid var(--hair); }
+.diff .ln2 > .nil { background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--ink) 7%, transparent) 5px 6px); }
+.diff.wrap .ln { min-width: 0; grid-template-columns: 24px 48px 48px 18px minmax(0, 1fr); }
+.diff.wrap .ln > .tx { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Syntax, by weight and tone only. */
+.diff .tk-k { font-weight: 600; }
+.diff .tk-s { color: var(--text-2); }
+.diff .tk-c { color: var(--text-3); }
+.diff .tk-n { color: var(--text-2); }
+.diff .add .tk-c, .diff .add .tk-s, .diff .add .tk-n,
+.diff .tx.add .tk-c, .diff .tx.add .tk-s, .diff .tx.add .tk-n { color: var(--text-2); }
+.diff .del .tk-c, .diff .del .tk-s, .diff .del .tk-n { color: inherit; }
+/* A changed word: a second pass of the key drum. On a removed line only the
+   changed words are struck, so what stayed reads plainly. */
+.diff .wd { border-radius: 0; }
+.diff .add .wd, .diff .tx.add .wd { background: color-mix(in srgb, var(--ink) 16%, var(--add)); box-shadow: inset 0 -1.5px 0 var(--add-ink); }
+.diff .del .wd, .diff .tx.del .wd { background: color-mix(in srgb, var(--ink) 9%, var(--del)); }
+.diff .ln.del.paired > .tx, .diff .ln2 > .tx.del.paired { text-decoration: none; }
+.diff .ln.del.paired .wd, .diff .ln2 > .tx.del.paired .wd { text-decoration: line-through; text-decoration-thickness: 2px; }
+.patch-scroll { max-height: 460px; overflow-y: auto; }
+.diff-tools .seg button { min-height: 30px; font-size: 11px; padding: 0 var(--u); }
+.diff-tools label.check { min-height: 30px; font: 400 12px/1.3 var(--mono); }
 
 /* --- attention bar: where the changed lines go ----------------------------- */
 .attn { display: flex; height: 30px; border: var(--line) solid var(--ink); background: var(--sheet); }

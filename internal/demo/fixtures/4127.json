@@ -17,7 +17,7 @@
     {"id": "s4", "title": "Tests", "kind": "skim", "why": "New tests for the retry loop.", "proof": "All 4 pass on head. Mutated deliver.ts 14 ways: 12 mutants are caught. The 2 that survive: the jitter range in backoff.ts, and treating 429 as not retryable.", "minutes": 2,
      "files": [{"path": "src/delivery/deliver.test.ts"}]},
     {"id": "s5", "title": "Rename send to deliver at its call sites", "kind": "mechanical", "why": "Only the function's name changes in these files.", "proof": "Parsed each file on base and head and compared syntax trees after replacing the identifier send with deliver: equal in all 3 files.", "minutes": 0,
-     "files": [{"path": "src/api/admin/replay.ts"}, {"path": "src/cli/redeliver.ts"}, {"path": "src/worker/pool.ts"}]}
+     "files": [{"path": "src/api/admin/replay.ts"}, {"path": "src/cli/redeliver.ts"}, { "path": "src/worker/pool.ts", "ranges": [[1, 10]] }]}
   ],
   "decisions": [
     {

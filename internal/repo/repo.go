@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/devenjarvis/docket/internal/model"
@@ -34,6 +35,20 @@ type Preparer interface {
 	// Release removes a workspace's checkouts.
 	Release(ctx context.Context, pr model.PR, ws Workspace)
 }
+
+// Shower reads one file as it is at a commit, from the repository's local
+// copy, after the checkouts are gone. It is how a diff shows more of the
+// lines around a change.
+type Shower interface {
+	Show(ctx context.Context, pr model.PR, rev, path string) ([]byte, error)
+}
+
+// MaxShow is the largest file Show returns, so a generated file or a data
+// dump cannot fill the page.
+const MaxShow = 2 << 20
+
+// ErrTooBig is returned by Show for a file over MaxShow.
+var ErrTooBig = errors.New("the file is too big to show")
 
 // Git is the real Preparer.
 type Git struct {
@@ -155,6 +170,28 @@ func (g Git) Prepare(ctx context.Context, pr model.PR) (Workspace, string, error
 		return ws, "", err
 	}
 	return ws, d, nil
+}
+
+// Show reads path at rev from the mirror. The mirror is a partial clone, so
+// git fetches the blob if no checkout has needed it yet.
+func (g Git) Show(ctx context.Context, pr model.PR, rev, path string) ([]byte, error) {
+	if rev == "" || path == "" || strings.HasPrefix(path, "-") || strings.HasPrefix(rev, "-") {
+		return nil, fmt.Errorf("no file to show")
+	}
+	mirror := g.mirror(pr)
+	obj := rev + ":" + path
+	size, err := git(ctx, mirror, "cat-file", "-s", obj)
+	if err != nil {
+		return nil, err
+	}
+	if n, _ := strconv.Atoi(strings.TrimSpace(size)); n > MaxShow {
+		return nil, ErrTooBig
+	}
+	out, err := git(ctx, mirror, "cat-file", "blob", obj)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(out), nil
 }
 
 func (g Git) Release(ctx context.Context, pr model.PR, ws Workspace) {

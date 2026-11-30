@@ -112,6 +112,22 @@ func (c Checkout) Prepare(_ context.Context, pr model.PR) (repo.Workspace, strin
 
 func (Checkout) Release(context.Context, model.PR, repo.Workspace) {}
 
+var _ repo.Shower = Checkout{}
+
+// Show returns a sample pull request's file at its head, for the files the
+// demo has whole: fixtures/files/<number>/<path>. Other files have only
+// their diff.
+func (Checkout) Show(_ context.Context, pr model.PR, _, path string) ([]byte, error) {
+	if pr.HeadSHA == commitRefundFix || strings.Contains(path, "..") {
+		return nil, fmt.Errorf("the demo has only the diff of %s", path)
+	}
+	b, err := fixtures.ReadFile(fmt.Sprintf("fixtures/files/%d/%s", pr.Number, path))
+	if err != nil {
+		return nil, fmt.Errorf("the demo has only the diff of %s", path)
+	}
+	return b, nil
+}
+
 // fixedFixture is the diff or brief of a demo pull request after the
 // scripted agent fixed its self-review findings, or "" when head is not that.
 func fixedFixture(number int, head, ext string) string {

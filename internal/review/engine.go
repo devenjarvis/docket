@@ -644,12 +644,68 @@ func (e *Engine) List() Status {
 	return st
 }
 
+// FileText is one changed file in full: every hunk of its diff, and its text
+// at the commit that was read. With both, a diff can show any line between
+// the ones a brief points at, changed or not.
+type FileText struct {
+	FileDiff
+	// Lines is the file at the head that was read, or nil when it has none
+	// there (it was deleted) or it cannot be read; Missing says why.
+	Lines   []string `json:"lines"`
+	Missing string   `json:"missing,omitempty"`
+}
+
+// File returns one file of a review's diff in full. Only a path in the diff
+// is served, so this reads nothing the pull request did not change.
+func (e *Engine) File(ctx context.Context, key, path string) (*FileText, error) {
+	r, ok := e.get(key)
+	if !ok {
+		return nil, fmt.Errorf("no such review")
+	}
+	f, ok := diff.Find(e.files(r), path)
+	if !ok || f.Path != path {
+		return nil, fmt.Errorf("%s is not in this pull request's diff", path)
+	}
+	out := &FileText{FileDiff: fileDiff(f, f.Hunks)}
+	sh, ok := e.Prep.(repo.Shower)
+	switch {
+	case f.Binary:
+		out.Missing = "It is a binary file."
+	case f.Status == "deleted":
+		out.Missing = "The pull request deletes it."
+	case !ok:
+		out.Missing = "Docket cannot read files here."
+	default:
+		b, err := sh.Show(ctx, r.PR, r.ReadSHA, f.Path)
+		switch {
+		case errors.Is(err, repo.ErrTooBig):
+			out.Missing = "It is over 2 MB."
+		case err != nil:
+			out.Missing = "Docket could not read it: " + err.Error()
+		default:
+			t := strings.TrimSuffix(string(b), "\n")
+			out.Lines = strings.Split(t, "\n")
+		}
+	}
+	return out, nil
+}
+
 // FileDiff is part of one file's diff, ready to draw.
 type FileDiff struct {
-	Path   string      `json:"path"`
-	Status string      `json:"status"`
-	Binary bool        `json:"binary,omitempty"`
-	Hunks  []diff.Hunk `json:"hunks"`
+	Path    string `json:"path"`
+	OldPath string `json:"oldPath,omitempty"`
+	Status  string `json:"status"`
+	Binary  bool   `json:"binary,omitempty"`
+	// Additions and Deletions count the whole file's change, not the part
+	// drawn.
+	Additions int         `json:"additions"`
+	Deletions int         `json:"deletions"`
+	Hunks     []diff.Hunk `json:"hunks"`
+}
+
+func fileDiff(f diff.File, hunks []diff.Hunk) FileDiff {
+	return FileDiff{Path: f.Path, OldPath: f.OldPath, Status: f.Status, Binary: f.Binary,
+		Additions: f.Additions, Deletions: f.Deletions, Hunks: hunks}
 }
 
 // View is one review with its diffs cut to what each section and decision
@@ -660,10 +716,17 @@ type View struct {
 	Summary  Summary               `json:"summary"`
 	Sections map[string][]FileDiff `json:"sectionDiffs"`
 	Hot      map[string][]FileDiff `json:"hotDiffs"`
-	Rules    map[string]model.Rule `json:"rules"`
+	// Loose is every changed line no part of the brief prints, even as
+	// context, with a few lines around it. The validator makes sure every
+	// file is in a part, not every line, so without this a line could
+	// appear nowhere.
+	Loose []FileDiff            `json:"looseDiffs"`
+	Rules map[string]model.Rule `json:"rules"`
 	// Areas is how well the reviewer knows each part this PR touches.
 	Areas  []AreaSeen `json:"areas"`
 	OutDir string     `json:"outDir"`
+	// FullText says whether File can show the lines around a change.
+	FullText bool `json:"fullText"`
 }
 
 type AreaSeen struct {
@@ -720,6 +783,7 @@ func (e *Engine) Get(key string) (*View, bool) {
 		pr.HeadSHA = r.ReadSHA
 	}
 	v.OutDir = repo.Layout(e.Home, pr).Out
+	_, v.FullText = e.Prep.(repo.Shower)
 	files := e.files(r)
 	var touched []string
 	for _, f := range files {
@@ -729,14 +793,27 @@ func (e *Engine) Get(key string) (*View, bool) {
 		for _, s := range b.Sections {
 			for _, fr := range s.Files {
 				if f, ok := diff.Find(files, fr.Path); ok {
-					v.Sections[s.ID] = append(v.Sections[s.ID], FileDiff{Path: f.Path, Status: f.Status, Binary: f.Binary, Hunks: diff.Slice(f, fr.Ranges, 3)})
+					v.Sections[s.ID] = append(v.Sections[s.ID], fileDiff(f, diff.Slice(f, fr.Ranges, 3)))
 				}
+			}
+		}
+		for _, f := range files {
+			var shown [][]diff.Hunk
+			for _, s := range b.Sections {
+				for _, fd := range v.Sections[s.ID] {
+					if fd.Path == f.Path {
+						shown = append(shown, fd.Hunks)
+					}
+				}
+			}
+			if hs := diff.Uncovered(f, shown, 3); hs != nil && !f.Binary {
+				v.Loose = append(v.Loose, fileDiff(f, hs))
 			}
 		}
 		for _, d := range b.Decisions {
 			for _, fr := range d.Hot {
 				if f, ok := diff.Find(files, fr.Path); ok {
-					v.Hot[d.ID] = append(v.Hot[d.ID], FileDiff{Path: f.Path, Status: f.Status, Hunks: diff.Mark(diff.Slice(f, fr.Ranges, 4), fr.Ranges)})
+					v.Hot[d.ID] = append(v.Hot[d.ID], fileDiff(f, diff.Mark(diff.Slice(f, fr.Ranges, 4), fr.Ranges)))
 				}
 			}
 			if d.Rule != "" {
