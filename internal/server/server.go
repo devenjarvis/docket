@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -40,6 +41,10 @@ type Server struct {
 	// of readers the engine was started with; a change takes effect at the
 	// next start.
 	StartedPoll, StartedWorkers int
+
+	// resyncs counts the background syncs a settings change started, so
+	// Wait can let them finish before the home directory goes away.
+	resyncs sync.WaitGroup
 
 	mux *http.ServeMux
 }
@@ -530,8 +535,8 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	}
 	if in.Instructions != nil {
 		v := strings.TrimSpace(*in.Instructions)
-		if len(v) > config.MaxInstructions {
-			fail(w, 400, fmt.Errorf("keep standing instructions under %d characters; these are %d", config.MaxInstructions, len(v)))
+		if n := utf8.RuneCountInString(v); n > config.MaxInstructions {
+			fail(w, 400, fmt.Errorf("keep standing instructions under %d characters; these are %d", config.MaxInstructions, n))
 			return
 		}
 		c.Instructions = v
@@ -561,12 +566,18 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 // resync looks at GitHub again in the background, so a setting that changes
 // what Docket reads takes effect now, not at the next poll.
 func (s *Server) resync() {
+	s.resyncs.Add(1)
 	go func() {
+		defer s.resyncs.Done()
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		_ = s.Eng.Sync(ctx)
 	}()
 }
+
+// Wait blocks until the background syncs started by settings changes have
+// returned.
+func (s *Server) Wait() { s.resyncs.Wait() }
 
 // out serves a file the agent saved for a review (a screenshot, a probe).
 func (s *Server) out(w http.ResponseWriter, r *http.Request) {

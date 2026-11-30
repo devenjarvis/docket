@@ -41,6 +41,16 @@ func (e *Engine) setActivity(key, text string) {
 	e.Hub.Send(Event{Type: "activity", Key: key, Text: text})
 }
 
+// runsCode returns p with no command roots when run-code is off for the
+// repository, so the agent's own terminal requests are refused as well as its
+// permission prompts.
+func runsCode(p *acp.Policy, runCode bool) *acp.Policy {
+	if !runCode {
+		p.Exec = nil
+	}
+	return p
+}
+
 func (e *Engine) fail(key string, err error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -203,7 +213,7 @@ func (e *Engine) read(parent context.Context, key string) {
 		e.fail(key, fmt.Errorf("%s would not open a session: %w%s", agentName, err, tail(stderr.String())))
 		return
 	}
-	client.SetPolicy(session, acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out))
+	client.SetPolicy(session, runsCode(acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
 	h := &handler{runCode: runCode, onActivity: func(s string) { e.setActivity(key, s) }}
 
 	strategy := e.strategyIn(repoName)
@@ -546,9 +556,9 @@ func (e *Engine) askAgent(ctx context.Context, command string, ws repo.Workspace
 	if err != nil {
 		return "", err
 	}
-	client.SetPolicy(session, acp.AskPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out))
 	repoName := repoOf(key)
 	runCode := e.runsIn(repoName)
+	client.SetPolicy(session, runsCode(acp.AskPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
 	h := &handler{runCode: runCode, onText: func(t string) {
 		e.Hub.Send(Event{Type: "ask", Key: key, ID: id, Text: t})
 	}}

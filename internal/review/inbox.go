@@ -286,7 +286,8 @@ func mineItem(viewer string, m model.Mine, self *Summary, now time.Time) Item {
 		if heldWhy != "" {
 			it.Why += " " + sentence(heldWhy)
 		}
-	case m.Lane == model.LaneReady:
+	case m.Lane == model.LaneReady && !(sr.open > 0 && selfFirst(first)):
+		// Open self-review findings come first: merging would skip them.
 		it.Band, it.Action, it.Minutes, it.tier = BandQuick, "Merge", 1, 0
 		it.Why = "Approved, and every check passes."
 		if m.State.AutoMerge != "" {

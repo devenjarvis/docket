@@ -75,7 +75,8 @@ func triggers(viewer string, m *model.Mine) []string {
 
 // maybeTendLocked decides whether next, just read, needs a run, and records
 // what it saw. prev is what was known before; nil means Docket just met the
-// pull request, and a run then waits for the user to ask. The caller holds
+// pull request, and a run then waits for the user to ask. Docket starts runs
+// on its own only once the user has started a first one. The caller holds
 // e.mu and starts the run with the key it returns, if any.
 func (e *Engine) maybeTendLocked(viewer string, prev, next *model.Mine) bool {
 	items := triggers(viewer, next)
@@ -86,6 +87,10 @@ func (e *Engine) maybeTendLocked(viewer string, prev, next *model.Mine) bool {
 	// An item counts as seen only once a run has covered it, so one that
 	// arrives while no run can start still starts one later.
 	next.Tend, next.AutoRuns, next.Seen = prev.Tend, prev.AutoRuns, prev.Seen
+	if next.Tend == nil {
+		// No run yet: the first one is the user's to start.
+		return false
+	}
 	seen := map[string]bool{}
 	for _, s := range strings.Split(prev.Seen, "\n") {
 		seen[s] = true

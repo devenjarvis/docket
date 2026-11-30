@@ -100,18 +100,28 @@ func match(pattern, p string) bool {
 		}
 		return false
 	}
-	return globSegs(strings.Split(pattern, "/"), strings.Split(p, "/"), dir)
+	pat := strings.Split(pattern, "/")
+	// "dir/*" and "dir/*.md" hold files directly in dir, not those in its
+	// subdirectories: a last segment with a wildcard must match the whole
+	// path. A plain last segment ("apps/web") may still name a directory.
+	last := pat[len(pat)-1]
+	whole := !dir && last != "**" && strings.ContainsAny(last, "*?[")
+	return globSegs(pat, strings.Split(p, "/"), dir, whole)
 }
 
-func globSegs(pat, segs []string, dirOnly bool) bool {
+func globSegs(pat, segs []string, dirOnly, whole bool) bool {
 	if len(pat) == 0 {
-		// The pattern is used up: it matched a directory prefix (fine) or the
-		// whole path (fine unless the pattern names a directory).
-		return len(segs) > 0 || !dirOnly
+		// The pattern is used up: it matched a directory prefix (fine unless
+		// it must match the whole path) or the whole path (fine unless the
+		// pattern names a directory).
+		if len(segs) > 0 {
+			return !whole
+		}
+		return !dirOnly
 	}
 	if pat[0] == "**" {
 		for i := 0; i <= len(segs); i++ {
-			if globSegs(pat[1:], segs[i:], dirOnly) {
+			if globSegs(pat[1:], segs[i:], dirOnly, whole) {
 				return true
 			}
 		}
@@ -123,5 +133,5 @@ func globSegs(pat, segs []string, dirOnly bool) bool {
 	if ok, _ := path.Match(pat[0], segs[0]); !ok {
 		return false
 	}
-	return globSegs(pat[1:], segs[1:], dirOnly)
+	return globSegs(pat[1:], segs[1:], dirOnly, whole)
 }

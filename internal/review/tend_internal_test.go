@@ -77,6 +77,11 @@ func TestWhenARunStartsOnItsOwn(t *testing.T) {
 	if e.maybeTendLocked("me", nil, first) {
 		t.Error("a pull request seen for the first time started a run")
 	}
+	if e.maybeTendLocked("me", first, mine(thread("T1", "sam"), thread("T9", "lee"))) {
+		t.Error("a new thread started a run before the user started one")
+	}
+	// From here on the user has started a run, so Docket may start more.
+	first.Tend = &model.Tend{Status: "done"}
 	same := mine(thread("T1", "sam"))
 	if e.maybeTendLocked("me", first, same) {
 		t.Error("nothing new started a run")

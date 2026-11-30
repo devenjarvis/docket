@@ -102,3 +102,23 @@ func TestClassify(t *testing.T) {
 		})
 	}
 }
+
+func TestTestCaseRe(t *testing.T) {
+	for line, want := range map[string]bool{
+		"func TestRound(t *testing.T) {":        true,
+		"it('rounds down', () =>":               true,
+		"  test(\"adds\", async () => {":        true,
+		"describe('money', () => {":             true,
+		"  it.only('x', () => {})":              true,
+		"def test_rounds():":                    true,
+		"    async def test_fetch(client):":     true,
+		"const result = digit(3)":               false,
+		"expect(test).toBe(1)":                  false,
+		"def helper_test_data():":               false,
+		"// it('was a comment once', () => {})": false,
+	} {
+		if got := testCaseRe.MatchString(line); got != want {
+			t.Errorf("testCaseRe(%q) = %v, want %v", line, got, want)
+		}
+	}
+}

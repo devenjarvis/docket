@@ -163,6 +163,14 @@ func TestSnoozeWakes(t *testing.T) {
 	if tomorrow.Awake(pr, until.Add(-time.Minute)) || !tomorrow.Awake(pr, until) {
 		t.Error("a tomorrow snooze ends at 8 the next morning")
 	}
+	early := time.Date(2026, 11, 27, 7, 59, 0, 0, time.UTC)
+	if got := tomorrowMorning(early); !got.Equal(time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC)) {
+		t.Errorf("tomorrow morning before 8 = %v, want 8 the same day", got)
+	}
+	eight := time.Date(2026, 11, 27, 8, 0, 0, 0, time.UTC)
+	if got := tomorrowMorning(eight); !got.Equal(time.Date(2026, 11, 28, 8, 0, 0, 0, time.UTC)) {
+		t.Errorf("tomorrow morning at 8 = %v, want 8 the next day", got)
+	}
 }
 
 func TestInboxSnoozedRowsWait(t *testing.T) {
