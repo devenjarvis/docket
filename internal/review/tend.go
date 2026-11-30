@@ -399,7 +399,7 @@ func (e *Engine) runTend(parent context.Context, key string, m model.Mine, comma
 	}
 	onTop := func(sha string) bool { return e.Branches.OnTop(ctx, b, sha) }
 	prompt := tend.Prompt(tend.PromptData{Dir: b.Dir, Work: b.Work, Scratch: b.Scratch, Out: b.Out, Head: b.Start,
-		Login: e.Viewer(), RunCode: runCode, Notes: inputs["notes.json"] != nil, Tasks: len(taskIDs) > 0})
+		Login: e.Viewer(), RunCode: runCode, Notes: inputs["notes.json"] != nil, Tasks: len(taskIDs) > 0, Voice: e.voice()})
 	var plan *model.TendPlan
 	for attempt := 0; ; attempt++ {
 		stop, err := client.Prompt(ctx, session, prompt, h)

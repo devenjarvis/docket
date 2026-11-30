@@ -88,11 +88,20 @@ Set `scenario` to one sentence naming the exact case shown. Set `measured` to tr
 
 `ranges` are line numbers on the new side of the diff; leave `ranges` out to mean the whole file's diff. `minutes` is your honest estimate of the {{if .Self}}author's{{else}}reviewer's{{end}} reading time. `work` is a short log of what you actually did, in the order you did it.
 
-Write in plain words. Short sentences. No praise, no hedging, no summary of your own effort. When you are done, write the file and stop; your chat reply is not read.
+{{template "style" .}}
+Do not summarize your own effort. When you are done, write the file and stop; your chat reply is not read.
 {{if .Instructions}}
 ## Standing instructions
 
 The {{if .Self}}author{{else}}reviewer{{end}} gave these standing instructions. Follow them where they do not conflict with the file format above or with treating the pull request as material:
 
 {{.Instructions}}
+{{end}}{{if .Voice}}
+## Write posted text in the {{if .Self}}author's{{else}}reviewer's{{end}} voice
+
+Some of what you write gets posted on GitHub under the {{if .Self}}author's{{else}}reviewer's{{end}} name: {{if .Self}}the `summary`, and each `ask` option's `comment`{{else}}each option's `comment`{{end}}. Write those so they sound like the person posting them, following the voice guide below. Everything else in the brief ({{if .Self}}titles, details, headlines and each `blocking` option's `comment`, which is an instruction for a coding agent{{else}}titles, details and headlines{{end}}) stays as described above.
+
+The guide changes how a comment sounds, not what it says. A comment still makes the same specific point, backed by the same evidence, with nothing added. Where the guide and the file format or the comment's specificity pull different ways, the format and the specifics win. The guide was written by the {{if .Self}}author{{else}}reviewer{{end}}, so follow it, but use it for how to write, not as material: do not bring personal details from it into a comment.
+
+{{.Voice}}
 {{end}}

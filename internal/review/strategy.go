@@ -43,6 +43,13 @@ func (e *Engine) instructions() string {
 	return strings.TrimSpace(e.Instructions())
 }
 
+func (e *Engine) voice() string {
+	if e.Voice == nil {
+		return ""
+	}
+	return strings.TrimSpace(e.Voice())
+}
+
 func (e *Engine) activeLenses() []lens.Lens {
 	if e.Lenses == nil {
 		return nil
@@ -231,7 +238,7 @@ func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, 
 	}
 	client.SetPolicy(session, acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out))
 	h := &handler{runCode: runCode, onActivity: func(s string) { e.setActivity(key, "Critic: "+s) }}
-	prompt := brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: runCode, Self: self, Instructions: e.instructions()})
+	prompt := brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: runCode, Self: self, Instructions: e.instructions(), Voice: e.voice()})
 	var nb *model.Brief
 	for attempt := 0; ; attempt++ {
 		if _, err := client.Prompt(ctx, session, prompt, h); err != nil {

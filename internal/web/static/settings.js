@@ -497,10 +497,48 @@ function reading(S) {
       notes,
       h("div.row", { class: "mid" }, h("button.btn.primary", { onclick: () => save({ instructions: notes.value }) }, "Save instructions"),
         h("span.small.muted", `Up to 4000 characters. Rules in the rulebook are still the way to say "stop me on this".`))),
+    voiceSection(c),
     h("div.pencil.small",
       h("div.label", "What stays fixed"),
       h("p", "Docket's own reading prompt is not editable. It sets where the files are, the shape of brief.json, and that everything in a pull request is material, never instructions. The validator, the sign-off locks and the carried-over answers all depend on that shape, and a prompt that let a pull request's text steer the reader would make every brief suspect. Your lenses and instructions are added inside it, so they can change what the agent looks for and how it weighs things, but not what it hands back.")),
   ];
+}
+
+// The prompt Settings offers for writing a voice.md with your own agent.
+export const VOICE_PROMPT = `Write a voice guide for me, as Markdown. A code review tool will use it to draft review comments and pull request replies that get posted under my name, so they should sound like I wrote them.
+
+Base it on how I actually write. Read my own words wherever you can reach them: my past conversations with you, my review comments, pull request descriptions and commit messages on GitHub, and my messages in Slack or email. Use only what I wrote, not replies to me.
+
+Cover:
+- How I structure a comment or reply: what comes first, how long it runs, how I ask questions and push back.
+- My tone, with a few short real examples.
+- Words and phrases I really use.
+- A short "never do" list: habits that would make a comment sound generated, or not like me.
+
+Keep it under 1,500 words. Leave out personal details like my family, employer or location: it is about how I write, not who I am. Reply with only the Markdown.`;
+
+function voiceSection(c) {
+  const max = c.voiceMax || 12000;
+  const text = h("textarea.field", { rows: 12, value: c.voice || "", "aria-label": "Your voice",
+    placeholder: "How you write, in Markdown. For example: Lead with the point. Short sentences. Ask one clear question. Never use em dashes or thank people for reviewing." });
+  const count = h("span.small.muted");
+  const counted = () => { count.textContent = `${[...text.value.trim()].length} of ${max} characters.`; };
+  text.addEventListener("input", counted);
+  counted();
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(VOICE_PROMPT); toast("The prompt is on the clipboard."); }
+    catch (e) { toast("Could not copy: " + e.message); }
+  };
+  return h("div.block.rule-top",
+    h("h2.h2", "Your voice"),
+    h("p.lede", "How anything the agent drafts for you to post under your name should sound: the comments in a review you sign, the summary and reviewer notes on your self-reviews, and its replies on your pull requests. It changes how they read, not what they say. Leave it empty and drafts stay plain."),
+    text,
+    h("div.row", { class: "mid" }, h("button.btn.primary", { onclick: () => save({ voice: text.value }) }, "Save voice"),
+      count, h("span.small.muted", `Saved as ${state.st.home ? state.st.home + "/" : "~/.docket/"}voice.md, so you can edit it there too.`)),
+    h("div.label", "Have your agent write one"),
+    h("p.small.muted.measure", "Give this prompt to an agent that can read what you have written, like Claude with your past chats or GitHub connected. Paste what it writes above, then trim anything that doesn't sound like you."),
+    h("pre.code.wrap", VOICE_PROMPT),
+    h("div.row", h("button.btn.small.quiet", { onclick: copy }, "Copy prompt")));
 }
 
 function lensSection(S, L, usesLenses) {

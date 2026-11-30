@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/devenjarvis/docket/internal/agents"
 	"github.com/devenjarvis/docket/internal/config"
@@ -152,6 +153,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 		}
 	}
 	queue, mine := s.Eng.List(), s.Eng.Mine()
+	voice, _ := config.ReadVoice()
 	writeJSON(w, map[string]any{
 		"queue":  queue,
 		"inbox":  s.Eng.Unified(time.Now()),
@@ -162,6 +164,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 			"theme": c.Theme, "receipt": c.Receipt(), "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
 			"agentPath": nonNil(c.AgentPath), "concurrency": c.Workers(), "notifyOff": nonNil(c.NotifyOff),
 			"prices": c.Prices, "strategy": c.StrategyMode(), "instructions": c.Instructions,
+			"voice": voice, "voiceMax": config.MaxVoice,
 		},
 		"strategies":  config.Strategies,
 		"notifyKinds": config.NotifyKinds,
@@ -436,6 +439,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		SelfReview   *string                  `json:"selfReview"`
 		Strategy     *string                  `json:"strategy"`
 		Instructions *string                  `json:"instructions"`
+		Voice        *string                  `json:"voice"`
 		AgentPath    *[]string                `json:"agentPath"`
 		Concurrency  *int                     `json:"concurrency"`
 		NotifyOff    *[]string                `json:"notifyOff"`
@@ -532,9 +536,21 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Instructions = v
 	}
+	if in.Voice != nil {
+		if n := utf8.RuneCountInString(strings.TrimSpace(*in.Voice)); n > config.MaxVoice {
+			fail(w, 400, fmt.Errorf("keep your voice under %d characters; this is %d", config.MaxVoice, n))
+			return
+		}
+	}
 	if err := config.Write(c); err != nil {
 		fail(w, 500, err)
 		return
+	}
+	if in.Voice != nil {
+		if err := config.WriteVoice(*in.Voice); err != nil {
+			fail(w, 500, err)
+			return
+		}
 	}
 	if in.SelfReview != nil {
 		s.resync()

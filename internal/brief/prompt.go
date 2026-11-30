@@ -7,6 +7,7 @@ import (
 	"text/template"
 
 	"github.com/devenjarvis/docket/internal/repo"
+	"github.com/devenjarvis/docket/internal/style"
 )
 
 //go:embed prompt.md
@@ -19,9 +20,9 @@ var lensText string
 var criticText string
 
 var (
-	promptTmpl = template.Must(template.New("prompt").Parse(promptText))
+	promptTmpl = style.Define(template.Must(template.New("prompt").Parse(promptText)))
 	lensTmpl   = template.Must(template.New("lens").Parse(lensText))
-	criticTmpl = template.Must(template.New("critic").Parse(criticText))
+	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
 )
 
 // PromptData fills the reading prompt.
@@ -37,6 +38,9 @@ type PromptData struct {
 	Lenses bool
 	// Instructions are the user's standing instructions.
 	Instructions string
+	// Voice is the user's writing voice, for the text the user posts under
+	// their own name: option comments and, on a self-review, the summary.
+	Voice string
 }
 
 // SelfPrefix starts every self-review prompt, so a scripted agent can tell
@@ -84,7 +88,9 @@ type CriticData struct {
 	repo.Workspace
 	RunCode, Self bool
 	Instructions  string
-	Prefix        string
+	// Voice is the user's writing voice; the critic keeps posted text in it.
+	Voice  string
+	Prefix string
 }
 
 // CriticPrompt is the instruction for the session that checks a brief.
@@ -122,6 +128,7 @@ func AskPrompt(ws repo.Workspace, about, question string, runCode bool) string {
 	if about != "" {
 		fmt.Fprintf(&b, "The question is about this finding: %s\n\n", about)
 	}
-	fmt.Fprintf(&b, "The question: %s\n", question)
+	fmt.Fprintf(&b, "The question: %s\n\n", question)
+	b.WriteString(style.Text)
 	return b.String()
 }

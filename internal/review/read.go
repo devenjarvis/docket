@@ -236,7 +236,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	e.setActivity(key, "Reading the change")
 
 	prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Slice: slice != nil, Previous: previous != nil, Self: self,
-		Lenses: len(lensIDs) > 0, Instructions: e.instructions()})
+		Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice()})
 	var b *model.Brief
 	for attempt := 0; ; attempt++ {
 		entry.Tries = attempt + 1

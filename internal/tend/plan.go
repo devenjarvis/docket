@@ -11,12 +11,13 @@ import (
 	"text/template"
 
 	"github.com/devenjarvis/docket/internal/model"
+	"github.com/devenjarvis/docket/internal/style"
 )
 
 //go:embed prompt.md
 var promptText string
 
-var promptTmpl = template.Must(template.New("tend").Parse(promptText))
+var promptTmpl = style.Define(template.Must(template.New("tend").Parse(promptText)))
 
 // PromptPrefix starts every tend prompt, so a scripted agent can tell it
 // from the reading and asking prompts.
@@ -37,6 +38,9 @@ type PromptData struct {
 	// Tasks is set when the author handed over self-review findings, in
 	// tasks.json.
 	Tasks bool
+	// Voice is the author's writing voice, for the replies posted under
+	// their name.
+	Voice string
 }
 
 // Prompt is the instruction for one tend run.

@@ -121,6 +121,7 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		c, _ := config.Read()
 		return c.Instructions
 	}
+	eng.Voice = config.Voice
 	c, _ := config.Read()
 	srv.StartedPoll, srv.StartedWorkers = c.Poll(), c.Workers()
 	eng.Start(ctx, c.Workers(), time.Duration(c.Poll())*time.Second)
