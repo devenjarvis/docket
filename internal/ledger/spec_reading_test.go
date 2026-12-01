@@ -370,7 +370,7 @@ func TestREAD_050(t *testing.T) {
 		return ledger.Entry{At: day, Kind: ledger.KindRead, Repo: "acme/web", Number: number, Strategy: strategy,
 			Seconds: seconds, Tries: 1, Decisions: decisions, Usage: usage}
 	}
-	brine.Scenario(t, specs.READ_050, "b554", brine.NewSteps().
+	brine.Scenario(t, specs.READ_050, "9628", brine.NewSteps().
 		Given("a read with no strategy taking {seconds} seconds with {decisions} decisions and costing {amount}", func(s *brine.Step) {
 			all = append(all, read(1, "", s.Int("seconds"), s.Int("decisions"), costUSD("Reader", dollars(s.Money("amount")))))
 		}).
@@ -432,7 +432,7 @@ func TestREAD_050(t *testing.T) {
 func TestREAD_051(t *testing.T) {
 	var all []ledger.Entry
 	var r ledger.Report
-	brine.Scenario(t, specs.READ_051, "40f3", brine.NewSteps().
+	brine.Scenario(t, specs.READ_051, "0088", brine.NewSteps().
 		Given("a {strategy} read whose lens {l1} named {name1} gave {leads1} leads and was kept {kept1} time, lens {l2} gave {leads2} leads and was kept {kept2} times, and lens {l3} failed", func(s *brine.Step) {
 			e := ledger.Entry{At: day, Kind: ledger.KindRead, Repo: "acme/web", Number: 1, Strategy: s.Str("strategy"), Seconds: 120, Tries: 1, Decisions: 3}
 			e.Lenses = append(e.Lenses,
@@ -473,5 +473,43 @@ func TestREAD_051(t *testing.T) {
 			row := lensRow(r, s.Str("id"))
 			s.Equal(row.Runs, s.Int("runs"))
 			s.Equal(row.Failed, s.Int("failed"))
+		}))
+}
+
+// READ-059: The pair side by side
+func TestREAD_059(t *testing.T) {
+	var all []ledger.Entry
+	var r ledger.Report
+	brine.Scenario(t, specs.READ_059, "f85e", brine.NewSteps().
+		Given("a {strategy} read whose merged brief had {blind} decision found only blind, {sighted} found only sighted and {both} found by both", func(s *brine.Step) {
+			blind, sighted, both := s.Int("blind"), s.Int("sighted"), s.Int("both")
+			all = append(all, ledger.Entry{At: day, Kind: ledger.KindRead, Repo: "acme/web", Number: 1, Strategy: s.Str("strategy"),
+				Seconds: 120, Tries: 1, Readers: 2, Decisions: blind + sighted + both,
+				OnlyBlind: blind, OnlySighted: sighted, Both: both})
+		}).
+		And("a {strategy} read with one reader and {decisions} decision", func(s *brine.Step) {
+			all = append(all, ledger.Entry{At: day, Kind: ledger.KindRead, Repo: "acme/web", Number: 2, Strategy: s.Str("strategy"),
+				Seconds: 60, Tries: 1, Readers: 1, Decisions: s.Int("decisions")})
+		}).
+		When("the report is built", func(s *brine.Step) {
+			r = report(all, nil)
+		}).
+		Then("the strategies are {strategies}", func(s *brine.Step) {
+			var got []string
+			for _, row := range r.Strategies {
+				got = append(got, row.Strategy)
+			}
+			s.Equal(strings.Join(got, ", "), s.Str("strategies"))
+		}).
+		And("{strategy} has {reads} reads, {one} of them with one reader", func(s *brine.Step) {
+			row := strategy(r, s.Str("strategy"))
+			s.Equal(row.Reads, s.Int("reads"))
+			s.Equal(row.OneReader, s.Int("one"))
+		}).
+		And("{strategy} has {blind} found only blind, {sighted} found only sighted and {both} found by both", func(s *brine.Step) {
+			row := strategy(r, s.Str("strategy"))
+			s.Equal(row.OnlyBlind, s.Int("blind"))
+			s.Equal(row.OnlySighted, s.Int("sighted"))
+			s.Equal(row.Both, s.Int("both"))
 		}))
 }
