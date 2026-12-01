@@ -426,7 +426,7 @@ var READ_014 = &brine.ExampleSpec{
 // READ_015 is READ-015: Instructions in each prompt
 var READ_015 = &brine.ExampleSpec{
 	ID:      "READ-015",
-	Hash:    "5a27",
+	Hash:    "871b",
 	Feature: "READ",
 	Spec:    "specs/reading.feature",
 	Rule:    brine.RuleSpec{ID: "R10", Text: "Standing instructions go to every reading session in every strategy, under \"## Standing instructions\""},
@@ -465,6 +465,16 @@ var READ_015 = &brine.ExampleSpec{
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the standing instructions \"Flag every new SQL query.\"", Values: []brine.Value{brine.String("Flag every new SQL query.")}, Pattern: "the standing instructions {}", Slots: []brine.SlotSpec{{Value: brine.String("Flag every new SQL query."), Reads: []int{0}}}},
 				{Keyword: brine.When, Text: "the \"critic\" prompt is written", Values: []brine.Value{brine.String("critic")}, Pattern: "the {} prompt is written", Slots: []brine.SlotSpec{{Value: brine.String("critic"), Reads: []int{0}}}},
+				{Keyword: brine.Then, Text: "it contains \"## Standing instructions\"", Values: []brine.Value{brine.String("## Standing instructions")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("## Standing instructions"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "it contains \"Flag every new SQL query.\"", Values: []brine.Value{brine.String("Flag every new SQL query.")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("Flag every new SQL query."), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "d",
+			Values: []brine.Cell{{Column: "prompt", Value: brine.String("merge")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the standing instructions \"Flag every new SQL query.\"", Values: []brine.Value{brine.String("Flag every new SQL query.")}, Pattern: "the standing instructions {}", Slots: []brine.SlotSpec{{Value: brine.String("Flag every new SQL query."), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "the \"merge\" prompt is written", Values: []brine.Value{brine.String("merge")}, Pattern: "the {} prompt is written", Slots: []brine.SlotSpec{{Value: brine.String("merge"), Reads: []int{0}}}},
 				{Keyword: brine.Then, Text: "it contains \"## Standing instructions\"", Values: []brine.Value{brine.String("## Standing instructions")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("## Standing instructions"), Reads: []int{0}}}},
 				{Keyword: brine.And, Text: "it contains \"Flag every new SQL query.\"", Values: []brine.Value{brine.String("Flag every new SQL query.")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("Flag every new SQL query."), Reads: []int{0}}}},
 			},
@@ -1477,7 +1487,7 @@ var READ_049 = &brine.ExampleSpec{
 // READ_050 is READ-050: Strategies side by side
 var READ_050 = &brine.ExampleSpec{
 	ID:      "READ-050",
-	Hash:    "b554",
+	Hash:    "9628",
 	Feature: "READ",
 	Spec:    "specs/reading.feature",
 	Rule:    brine.RuleSpec{ID: "R25", Text: "Metrics compares each strategy and each lens over the period"},
@@ -1499,7 +1509,7 @@ var READ_050 = &brine.ExampleSpec{
 // READ_051 is READ-051: Lenses side by side
 var READ_051 = &brine.ExampleSpec{
 	ID:      "READ-051",
-	Hash:    "40f3",
+	Hash:    "0088",
 	Feature: "READ",
 	Spec:    "specs/reading.feature",
 	Rule:    brine.RuleSpec{ID: "R25", Text: "Metrics compares each strategy and each lens over the period"},
@@ -1575,5 +1585,280 @@ var READ_052 = &brine.ExampleSpec{
 	},
 }
 
+// READ_053 is READ-053: Two readers and a merge
+var READ_053 = &brine.ExampleSpec{
+	ID:      "READ-053",
+	Hash:    "d00f",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R27", Text: "Under \"pair\", a change of at least the pair's line limit is read by the blind and the sighted reader at once on the smallest model, then the merge on the agent's own model writes the brief from their two briefs"},
+	Title:   "Two readers and a merge",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the pair's line limit is 100", Values: []brine.Value{brine.Number(100.0)}, Pattern: "the pair's line limit is {}", Slots: []brine.SlotSpec{{Value: brine.Number(100.0), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "the review's strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the review's strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "it has 2 pair readers", Values: []brine.Value{brine.Number(2.0)}, Pattern: "it has {} pair readers", Slots: []brine.SlotSpec{{Value: brine.Number(2.0), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "every pair reader's model is the agent's smallest model \"Scripted small model (mini)\"", Values: []brine.Value{brine.String("Scripted small model (mini)")}, Pattern: "every pair reader's model is the agent's smallest model {}", Slots: []brine.SlotSpec{{Value: brine.String("Scripted small model (mini)"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the review's model is not \"Scripted small model (mini)\"", Values: []brine.Value{brine.String("Scripted small model (mini)")}, Pattern: "the review's model is not {}", Slots: []brine.SlotSpec{{Value: brine.String("Scripted small model (mini)"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "it has 0 lens runs", Values: []brine.Value{brine.Number(0.0)}, Pattern: "it has {} lens runs", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the review's out directory holds \"blind-brief.json\" and \"sighted-brief.json\"", Values: []brine.Value{brine.String("blind-brief.json"), brine.String("sighted-brief.json")}, Pattern: "the review's out directory holds {} and {}", Slots: []brine.SlotSpec{{Value: brine.String("blind-brief.json"), Reads: []int{0}}, {Value: brine.String("sighted-brief.json"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "the ledger's read entry has strategy \"pair\" and 2 readers", Values: []brine.Value{brine.String("pair"), brine.Number(2.0)}, Pattern: "the ledger's read entry has strategy {} and {} readers", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}, {Value: brine.Number(2.0), Reads: []int{1}}}},
+	},
+}
+
+// READ_054 is READ-054: Only the sighted reader gets the description
+var READ_054 = &brine.ExampleSpec{
+	ID:      "READ-054",
+	Hash:    "0354",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R27", Text: "Under \"pair\", a change of at least the pair's line limit is read by the blind and the sighted reader at once on the smallest model, then the merge on the agent's own model writes the brief from their two briefs"},
+	Title:   "Only the sighted reader gets the description",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines and the description \"Adds retry to webhook delivery.\"", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0), brine.String("Adds retry to webhook delivery.")}, Pattern: "pull request {} has {} changed lines and the description {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}, {Value: brine.String("Adds retry to webhook delivery."), Reads: []int{2}}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "the blind reader's pr.json has the description \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the blind reader's pr.json has the description {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the sighted reader's pr.json has the description \"Adds retry to webhook delivery.\"", Values: []brine.Value{brine.String("Adds retry to webhook delivery.")}, Pattern: "the sighted reader's pr.json has the description {}", Slots: []brine.SlotSpec{{Value: brine.String("Adds retry to webhook delivery."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the two readers' head checkouts are \"different\"", Values: []brine.Value{brine.String("different")}, Pattern: "the two readers' head checkouts are {}", Slots: []brine.SlotSpec{{Value: brine.String("different"), Reads: []int{0}}}},
+	},
+}
+
+// READ_055 is READ-055: The line limit
+var READ_055 = &brine.ExampleSpec{
+	ID:      "READ-055",
+	Hash:    "dea4",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R28", Text: "A change under the pair's line limit gets one sighted reader on the smallest model and no merge, and is still recorded as \"pair\"; a limit of 0 pairs every change"},
+	Title:   "The line limit",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the pair's line limit is <limit>", Pattern: "the pair's line limit is {}", Slots: []brine.SlotSpec{{Value: brine.String("<limit>")}}},
+		{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has <lines> changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127")}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.String("<lines>")}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "the review's strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the review's strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "it has <readers> pair readers", Pattern: "it has {} pair readers", Slots: []brine.SlotSpec{{Value: brine.String("<readers>")}}},
+		{Keyword: brine.And, Text: "the merge is <merge>", Pattern: "the merge is {}", Slots: []brine.SlotSpec{{Value: brine.String("<merge>")}}},
+		{Keyword: brine.And, Text: "the review's model is the smallest model: <small>", Pattern: "the review's model is the smallest model: {}", Slots: []brine.SlotSpec{{Value: brine.String("<small>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "limit", Value: brine.Number(100.0)}, {Column: "lines", Value: brine.Number(99.0)}, {Column: "readers", Value: brine.Number(1.0)}, {Column: "merge", Value: brine.String("absent")}, {Column: "small", Value: brine.String("true")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the pair's line limit is 100", Values: []brine.Value{brine.Number(100.0)}, Pattern: "the pair's line limit is {}", Slots: []brine.SlotSpec{{Value: brine.Number(100.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 99 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(99.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(99.0), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review's strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the review's strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "it has 1 pair readers", Values: []brine.Value{brine.Number(1.0)}, Pattern: "it has {} pair readers", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge is \"absent\"", Values: []brine.Value{brine.String("absent")}, Pattern: "the merge is {}", Slots: []brine.SlotSpec{{Value: brine.String("absent"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the review's model is the smallest model: \"true\"", Values: []brine.Value{brine.String("true")}, Pattern: "the review's model is the smallest model: {}", Slots: []brine.SlotSpec{{Value: brine.String("true"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "limit", Value: brine.Number(100.0)}, {Column: "lines", Value: brine.Number(100.0)}, {Column: "readers", Value: brine.Number(2.0)}, {Column: "merge", Value: brine.String("ran")}, {Column: "small", Value: brine.String("false")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the pair's line limit is 100", Values: []brine.Value{brine.Number(100.0)}, Pattern: "the pair's line limit is {}", Slots: []brine.SlotSpec{{Value: brine.Number(100.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 100 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(100.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(100.0), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review's strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the review's strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "it has 2 pair readers", Values: []brine.Value{brine.Number(2.0)}, Pattern: "it has {} pair readers", Slots: []brine.SlotSpec{{Value: brine.Number(2.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge is \"ran\"", Values: []brine.Value{brine.String("ran")}, Pattern: "the merge is {}", Slots: []brine.SlotSpec{{Value: brine.String("ran"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the review's model is the smallest model: \"false\"", Values: []brine.Value{brine.String("false")}, Pattern: "the review's model is the smallest model: {}", Slots: []brine.SlotSpec{{Value: brine.String("false"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "limit", Value: brine.Number(100.0)}, {Column: "lines", Value: brine.Number(101.0)}, {Column: "readers", Value: brine.Number(2.0)}, {Column: "merge", Value: brine.String("ran")}, {Column: "small", Value: brine.String("false")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the pair's line limit is 100", Values: []brine.Value{brine.Number(100.0)}, Pattern: "the pair's line limit is {}", Slots: []brine.SlotSpec{{Value: brine.Number(100.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 101 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(101.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(101.0), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review's strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the review's strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "it has 2 pair readers", Values: []brine.Value{brine.Number(2.0)}, Pattern: "it has {} pair readers", Slots: []brine.SlotSpec{{Value: brine.Number(2.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge is \"ran\"", Values: []brine.Value{brine.String("ran")}, Pattern: "the merge is {}", Slots: []brine.SlotSpec{{Value: brine.String("ran"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the review's model is the smallest model: \"false\"", Values: []brine.Value{brine.String("false")}, Pattern: "the review's model is the smallest model: {}", Slots: []brine.SlotSpec{{Value: brine.String("false"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "d",
+			Values: []brine.Cell{{Column: "limit", Value: brine.Number(0.0)}, {Column: "lines", Value: brine.Number(1.0)}, {Column: "readers", Value: brine.Number(2.0)}, {Column: "merge", Value: brine.String("ran")}, {Column: "small", Value: brine.String("false")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the pair's line limit is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the pair's line limit is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 1 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(1.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review's strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the review's strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "it has 2 pair readers", Values: []brine.Value{brine.Number(2.0)}, Pattern: "it has {} pair readers", Slots: []brine.SlotSpec{{Value: brine.Number(2.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge is \"ran\"", Values: []brine.Value{brine.String("ran")}, Pattern: "the merge is {}", Slots: []brine.SlotSpec{{Value: brine.String("ran"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the review's model is the smallest model: \"false\"", Values: []brine.Value{brine.String("false")}, Pattern: "the review's model is the smallest model: {}", Slots: []brine.SlotSpec{{Value: brine.String("false"), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
+// READ_056 is READ-056: Counting who found what
+var READ_056 = &brine.ExampleSpec{
+	ID:      "READ-056",
+	Hash:    "e986",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R29", Text: "Each decision in the merged brief names the readers that raised it, \"blind\", \"sighted\" or both, and the ledger counts decisions found only by the blind reader, only by the sighted reader and by both"},
+	Title:   "Counting who found what",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the merge's brief has decision \"d1\" from \"blind\", \"d2\" from \"sighted\", \"d3\" from \"blind, sighted\" and \"d4\" from no reader", Values: []brine.Value{brine.String("d1"), brine.String("blind"), brine.String("d2"), brine.String("sighted"), brine.String("d3"), brine.String("blind, sighted"), brine.String("d4")}, Pattern: "the merge's brief has decision {} from {}, {} from {}, {} from {} and {} from no reader", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("blind"), Reads: []int{1}}, {Value: brine.String("d2"), Reads: []int{2}}, {Value: brine.String("sighted"), Reads: []int{3}}, {Value: brine.String("d3"), Reads: []int{4}}, {Value: brine.String("blind, sighted"), Reads: []int{5}}, {Value: brine.String("d4"), Reads: []int{6}}}},
+		{Keyword: brine.When, Text: "pull request \"acme/payments-api#4127\" is read", Values: []brine.Value{brine.String("acme/payments-api#4127")}, Pattern: "pull request {} is read", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the ledger's read entry counts 1 found only blind, 1 found only sighted and 1 found by both", Values: []brine.Value{brine.Number(1.0), brine.Number(1.0), brine.Number(1.0)}, Pattern: "the ledger's read entry counts {} found only blind, {} found only sighted and {} found by both", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.Number(1.0), Reads: []int{2}}}},
+	},
+}
+
+// READ_057 is READ-057: A decision naming a reader that does not exist
+var READ_057 = &brine.ExampleSpec{
+	ID:      "READ-057",
+	Hash:    "63cd",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R29", Text: "Each decision in the merged brief names the readers that raised it, \"blind\", \"sighted\" or both, and the ledger counts decisions found only by the blind reader, only by the sighted reader and by both"},
+	Title:   "A decision naming a reader that does not exist",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a merged brief with decision \"d1\" from \"blind\" and \"d2\" from \"critic\"", Values: []brine.Value{brine.String("d1"), brine.String("blind"), brine.String("d2"), brine.String("critic")}, Pattern: "a merged brief with decision {} from {} and {} from {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("blind"), Reads: []int{1}}, {Value: brine.String("d2"), Reads: []int{2}}, {Value: brine.String("critic"), Reads: []int{3}}}},
+		{Keyword: brine.When, Text: "the brief's readers are checked", Pattern: "the brief's readers are checked"},
+		{Keyword: brine.Then, Text: "there is 1 problem", Values: []brine.Value{brine.Number(1.0)}, Pattern: "there is {} problem", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "it names the decision \"d2\" and the reader \"critic\"", Values: []brine.Value{brine.String("d2"), brine.String("critic")}, Pattern: "it names the decision {} and the reader {}", Slots: []brine.SlotSpec{{Value: brine.String("d2"), Reads: []int{0}}, {Value: brine.String("critic"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "it ends \"is not one of the readers (blind, sighted)\"", Values: []brine.Value{brine.String("is not one of the readers (blind, sighted)")}, Pattern: "it ends {}", Slots: []brine.SlotSpec{{Value: brine.String("is not one of the readers (blind, sighted)"), Reads: []int{0}}}},
+	},
+}
+
+// READ_058 is READ-058: Failures in a pair
+var READ_058 = &brine.ExampleSpec{
+	ID:      "READ-058",
+	Hash:    "c705",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R30", Text: "When a reader fails the merge reads the brief that finished, when both fail the read fails, and when the merge fails the sighted reader's brief stands, or the blind reader's when it alone finished"},
+	Title:   "Failures in a pair",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "the blind reader <blind>", Pattern: "the blind reader {}", Slots: []brine.SlotSpec{{Value: brine.String("<blind>")}}},
+		{Keyword: brine.And, Text: "the sighted reader <sighted>", Pattern: "the sighted reader {}", Slots: []brine.SlotSpec{{Value: brine.String("<sighted>")}}},
+		{Keyword: brine.And, Text: "the merge <merge>", Pattern: "the merge {}", Slots: []brine.SlotSpec{{Value: brine.String("<merge>")}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "the review is <status>", Pattern: "the review is {}", Slots: []brine.SlotSpec{{Value: brine.String("<status>")}}},
+		{Keyword: brine.And, Text: "its brief is <brief>", Pattern: "its brief is {}", Slots: []brine.SlotSpec{{Value: brine.String("<brief>")}}},
+		{Keyword: brine.And, Text: "its error starts with <error>", Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String("<error>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "blind", Value: brine.String("fails")}, {Column: "sighted", Value: brine.String("finishes")}, {Column: "merge", Value: brine.String("finishes")}, {Column: "status", Value: brine.String("ready")}, {Column: "brief", Value: brine.String("merged")}, {Column: "error", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "the blind reader \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the blind reader {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the sighted reader \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the sighted reader {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the merge {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review is \"ready\"", Values: []brine.Value{brine.String("ready")}, Pattern: "the review is {}", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its brief is \"merged\"", Values: []brine.Value{brine.String("merged")}, Pattern: "its brief is {}", Slots: []brine.SlotSpec{{Value: brine.String("merged"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its error starts with \"\"", Values: []brine.Value{brine.String("")}, Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "blind", Value: brine.String("finishes")}, {Column: "sighted", Value: brine.String("fails")}, {Column: "merge", Value: brine.String("finishes")}, {Column: "status", Value: brine.String("ready")}, {Column: "brief", Value: brine.String("merged")}, {Column: "error", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "the blind reader \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the blind reader {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the sighted reader \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the sighted reader {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the merge {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review is \"ready\"", Values: []brine.Value{brine.String("ready")}, Pattern: "the review is {}", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its brief is \"merged\"", Values: []brine.Value{brine.String("merged")}, Pattern: "its brief is {}", Slots: []brine.SlotSpec{{Value: brine.String("merged"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its error starts with \"\"", Values: []brine.Value{brine.String("")}, Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "blind", Value: brine.String("fails")}, {Column: "sighted", Value: brine.String("fails")}, {Column: "merge", Value: brine.String("finishes")}, {Column: "status", Value: brine.String("failed")}, {Column: "brief", Value: brine.String("none")}, {Column: "error", Value: brine.String("neither reader finished")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "the blind reader \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the blind reader {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the sighted reader \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the sighted reader {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the merge {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review is \"failed\"", Values: []brine.Value{brine.String("failed")}, Pattern: "the review is {}", Slots: []brine.SlotSpec{{Value: brine.String("failed"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its brief is \"none\"", Values: []brine.Value{brine.String("none")}, Pattern: "its brief is {}", Slots: []brine.SlotSpec{{Value: brine.String("none"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its error starts with \"neither reader finished\"", Values: []brine.Value{brine.String("neither reader finished")}, Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String("neither reader finished"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "d",
+			Values: []brine.Cell{{Column: "blind", Value: brine.String("finishes")}, {Column: "sighted", Value: brine.String("finishes")}, {Column: "merge", Value: brine.String("fails")}, {Column: "status", Value: brine.String("ready")}, {Column: "brief", Value: brine.String("sighted")}, {Column: "error", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "the blind reader \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the blind reader {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the sighted reader \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the sighted reader {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the merge {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review is \"ready\"", Values: []brine.Value{brine.String("ready")}, Pattern: "the review is {}", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its brief is \"sighted\"", Values: []brine.Value{brine.String("sighted")}, Pattern: "its brief is {}", Slots: []brine.SlotSpec{{Value: brine.String("sighted"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its error starts with \"\"", Values: []brine.Value{brine.String("")}, Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "e",
+			Values: []brine.Cell{{Column: "blind", Value: brine.String("finishes")}, {Column: "sighted", Value: brine.String("fails")}, {Column: "merge", Value: brine.String("fails")}, {Column: "status", Value: brine.String("ready")}, {Column: "brief", Value: brine.String("blind")}, {Column: "error", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the reading strategy is \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the reading strategy is {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "pull request \"acme/payments-api#4127\" has 250 changed lines", Values: []brine.Value{brine.String("acme/payments-api#4127"), brine.Number(250.0)}, Pattern: "pull request {} has {} changed lines", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4127"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "the blind reader \"finishes\"", Values: []brine.Value{brine.String("finishes")}, Pattern: "the blind reader {}", Slots: []brine.SlotSpec{{Value: brine.String("finishes"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the sighted reader \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the sighted reader {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the merge \"fails\"", Values: []brine.Value{brine.String("fails")}, Pattern: "the merge {}", Slots: []brine.SlotSpec{{Value: brine.String("fails"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review is \"ready\"", Values: []brine.Value{brine.String("ready")}, Pattern: "the review is {}", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its brief is \"blind\"", Values: []brine.Value{brine.String("blind")}, Pattern: "its brief is {}", Slots: []brine.SlotSpec{{Value: brine.String("blind"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its error starts with \"\"", Values: []brine.Value{brine.String("")}, Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
+// READ_059 is READ-059: The pair side by side
+var READ_059 = &brine.ExampleSpec{
+	ID:      "READ-059",
+	Hash:    "f85e",
+	Feature: "READ",
+	Spec:    "specs/reading.feature",
+	Rule:    brine.RuleSpec{ID: "R31", Text: "Metrics shows the pair beside the other strategies with who found what"},
+	Title:   "The pair side by side",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a \"pair\" read whose merged brief had 1 decision found only blind, 2 found only sighted and 3 found by both", Values: []brine.Value{brine.String("pair"), brine.Number(1.0), brine.Number(2.0), brine.Number(3.0)}, Pattern: "a {} read whose merged brief had {} decision found only blind, {} found only sighted and {} found by both", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(3.0), Reads: []int{3}}}},
+		{Keyword: brine.And, Text: "a \"pair\" read with one reader and 1 decision", Values: []brine.Value{brine.String("pair"), brine.Number(1.0)}, Pattern: "a {} read with one reader and {} decision", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the report is built", Pattern: "the report is built"},
+		{Keyword: brine.Then, Text: "the strategies are \"pair\"", Values: []brine.Value{brine.String("pair")}, Pattern: "the strategies are {}", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "\"pair\" has 2 reads, 1 of them with one reader", Values: []brine.Value{brine.String("pair"), brine.Number(2.0), brine.Number(1.0)}, Pattern: "{} has {} reads, {} of them with one reader", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}, {Value: brine.Number(2.0), Reads: []int{1}}, {Value: brine.Number(1.0), Reads: []int{2}}}},
+		{Keyword: brine.And, Text: "\"pair\" has 1 found only blind, 2 found only sighted and 3 found by both", Values: []brine.Value{brine.String("pair"), brine.Number(1.0), brine.Number(2.0), brine.Number(3.0)}, Pattern: "{} has {} found only blind, {} found only sighted and {} found by both", Slots: []brine.SlotSpec{{Value: brine.String("pair"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(3.0), Reads: []int{3}}}},
+	},
+}
+
 // READ_EXAMPLES is every example in specs/reading.feature.
-var READ_EXAMPLES = []*brine.ExampleSpec{READ_001, READ_002, READ_003, READ_004, READ_005, READ_006, READ_007, READ_008, READ_009, READ_010, READ_011, READ_012, READ_013, READ_014, READ_015, READ_016, READ_017, READ_018, READ_019, READ_020, READ_021, READ_022, READ_023, READ_024, READ_025, READ_026, READ_027, READ_028, READ_029, READ_030, READ_031, READ_032, READ_033, READ_034, READ_035, READ_036, READ_037, READ_038, READ_039, READ_040, READ_041, READ_042, READ_043, READ_044, READ_045, READ_046, READ_047, READ_048, READ_049, READ_050, READ_051, READ_052}
+var READ_EXAMPLES = []*brine.ExampleSpec{READ_001, READ_002, READ_003, READ_004, READ_005, READ_006, READ_007, READ_008, READ_009, READ_010, READ_011, READ_012, READ_013, READ_014, READ_015, READ_016, READ_017, READ_018, READ_019, READ_020, READ_021, READ_022, READ_023, READ_024, READ_025, READ_026, READ_027, READ_028, READ_029, READ_030, READ_031, READ_032, READ_033, READ_034, READ_035, READ_036, READ_037, READ_038, READ_039, READ_040, READ_041, READ_042, READ_043, READ_044, READ_045, READ_046, READ_047, READ_048, READ_049, READ_050, READ_051, READ_052, READ_053, READ_054, READ_055, READ_056, READ_057, READ_058, READ_059}

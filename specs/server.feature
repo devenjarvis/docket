@@ -110,12 +110,13 @@ Feature: Docket's local HTTP server and settings
         | f   | "selfReview"   | "auto"   |
         | g   | "strategy"     | "single" |
         | h   | "instructions" | ""       |
+        | i   | "pairLines"    | "100"    |
 
     @API-008 @api
     Example: The choices the Settings page offers
       Given the server with no saved settings
       When the state is fetched
-      Then its "strategies" are "single, panel, swarm, critic"
+      Then its "strategies" are "single, panel, swarm, critic, pair"
       And its "notifyKinds" are "read, lane, activity, tend"
 
   Rule: R6 Docket checks GitHub at most every 30 seconds
@@ -177,8 +178,8 @@ Feature: Docket's local HTTP server and settings
       And the state is fetched
       Then the config field "tend" is "ask"
 
-  Rule: R9 The reading strategy is one of single, panel, swarm or critic
-    Always: any other is refused with status 400 and the error "strategy must be one of single, panel, swarm, critic"
+  Rule: R9 The reading strategy is one of single, panel, swarm, critic or pair
+    Always: any other is refused with status 400 and the error "strategy must be one of single, panel, swarm, critic, pair"
 
     @API-014 @api
     Scenario Outline: Reading strategies
@@ -191,7 +192,8 @@ Feature: Docket's local HTTP server and settings
         | b   | "panel"  | 200    |
         | c   | "swarm"  | 200    |
         | d   | "critic" | 200    |
-        | e   | "mob"    | 400    |
+        | e   | "pair"   | 200    |
+        | f   | "mob"    | 400    |
 
   Rule: R10 Standing instructions are saved without surrounding space, and are kept to 4000 characters
     Always: longer instructions are refused with status 400 and the error "keep standing instructions under 4000 characters; these are " followed by their length
@@ -264,11 +266,11 @@ Feature: Docket's local HTTP server and settings
       Then the status is 400
       And the error is <error>
       Examples:
-        | row | field      | value       | error                                                             |
-        | a   | "runCode"  | "maybe"     | "runCode must be default, on or off"                              |
-        | b   | "tend"     | "sometimes" | "tend must be default, auto, ask or off"                          |
-        | c   | "self"     | "maybe"     | "self must be default, auto, ask or off"                          |
-        | d   | "strategy" | "mob"       | "strategy must be default or one of single, panel, swarm, critic" |
+        | row | field      | value       | error                                                                   |
+        | a   | "runCode"  | "maybe"     | "runCode must be default, on or off"                                    |
+        | b   | "tend"     | "sometimes" | "tend must be default, auto, ask or off"                                |
+        | c   | "self"     | "maybe"     | "self must be default, auto, ask or off"                                |
+        | d   | "strategy" | "mob"       | "strategy must be default or one of single, panel, swarm, critic, pair" |
 
     @API-022 @api
     Example: Overrides show in the repository list
@@ -453,3 +455,25 @@ Feature: Docket's local HTTP server and settings
         | a   | "/api/review?key=acme%2Fnone%231"        | 404    | "no such review"                |
         | b   | "/api/mine/pr?key=acme%2Fnone%231"       | 404    | "no such pull request of yours" |
         | c   | "/api/log?key=acme%2Fledger%23318&job=x" | 400    | "bad job id"                    |
+
+  Rule: R20 The pair's line limit is a whole number of changed lines, 0 or more
+    Always: a negative limit is refused with status 400 and the error "the pair's line limit is 0 or more"
+
+    @API-040 @api
+    Scenario Outline: The pair's line limit
+      Given the server
+      When "pairLines" <n> is posted to "/api/settings"
+      Then the status is <status>
+      And the error is <error>
+      Examples:
+        | row | n   | status | error                                |
+        | a   | -1  | 400    | "the pair's line limit is 0 or more" |
+        | b   | 0   | 200    | ""                                   |
+        | c   | 250 | 200    | ""                                   |
+
+    @API-041 @api
+    Example: A saved limit of 0 is what the state shows
+      Given the server
+      When "pairLines" 0 is posted to "/api/settings"
+      And the state is fetched
+      Then the config field "pairLines" is "0"

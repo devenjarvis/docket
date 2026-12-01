@@ -1,10 +1,10 @@
 Feature: How a pull request is read, and what Docket learns from it
   Prefix: READ
-  Docket reads each pull request with one of four strategies: one reader, a lens panel then one reader, a lens swarm on the smallest model, or one reader then a critic.
+  Docket reads each pull request with one of five strategies: one reader, a lens panel then one reader, a lens swarm on the smallest model, one reader then a critic, or a pair of small readers then a merge.
   Every strategy ends in one brief. Lenses, the rulebook, CODEOWNERS and the familiarity map shape what the reader is given, and the ledger keeps what each read, question and posted review did and cost, for Metrics.
 
   Terms:
-    strategy: how a pull request is read: "single", "panel", "swarm" or "critic"
+    strategy: how a pull request is read: "single", "panel", "swarm", "critic" or "pair"
     lens: a focused, read-only reviewer: a Markdown file under lenses/ with a name, an on switch and a focus
     lead: one finding a lens hands to the lead reader
     lead reader: the session that writes the brief
@@ -13,6 +13,11 @@ Feature: How a pull request is read, and what Docket learns from it
     area: the part of a repository a file belongs to, used by the familiarity map
     ledger: ledger.jsonl, one line per finished read, question, posted review, run and step
     report: what Metrics shows for one period, built from the ledger
+    changed lines: a pull request's added lines plus its removed lines
+    pair's line limit: the global setting under which a change gets one reader instead of a pair; 100 unless the user sets it
+    blind reader: the pair's reader whose pr.json has no description
+    sighted reader: the pair's reader whose pr.json has the description
+    merge: the session on the agent's own model that writes one brief from the readers' briefs
 
   Rule: R1 A repository's own valid strategy wins, then the global strategy, and anything else reads as "single"
     Not: an unknown strategy name stops a read
@@ -193,6 +198,7 @@ Feature: How a pull request is read, and what Docket learns from it
         | a   | "reader" |
         | b   | "lens"   |
         | c   | "critic" |
+        | d   | "merge"  |
 
     @READ-016 @unit
     Example: No instructions, no section
@@ -558,7 +564,8 @@ Feature: How a pull request is read, and what Docket learns from it
 
   Rule: R25 Metrics compares each strategy and each lens over the period
     Always: a read with no strategy counts as "single"
-    Always: strategies are listed in the order "single", "panel", "swarm", "critic", and only those that read
+    Always: strategies are listed in the order "single", "panel", "swarm", "critic", "pair", and only those that read
+    Always: "pair" also counts the decisions found only by the blind reader, only by the sighted reader and by both, and its reads that had one reader
     Always: a failed read counts toward reads and failed, but not toward decisions or the median read time
     Always: lenses are listed by most kept first, then by id
 
@@ -599,3 +606,105 @@ Feature: How a pull request is read, and what Docket learns from it
         | b   | "on"    | "reading"            | "yes" |
         | c   | "off"   | "follow-up question" | "no"  |
         | d   | "on"    | "follow-up question" | "yes" |
+
+  Rule: R27 Under "pair", a change of at least the pair's line limit is read by the blind and the sighted reader at once on the smallest model, then the merge on the agent's own model writes the brief from their two briefs
+    Always: each reader has its own head and base checkouts, with run-code as set for the repository
+    Always: the readers' briefs are kept beside the brief as "blind-brief.json" and "sighted-brief.json"
+    Always: the pair run records each reader's model, whether it failed and how many decisions its brief had
+    Always: with no smallest model, the readers run on the agent's own model
+    Not: a lens runs under "pair"
+
+    @READ-053 @unit
+    Example: Two readers and a merge
+      Given the reading strategy is "pair"
+      And the pair's line limit is 100
+      And pull request "acme/payments-api#4127" has 250 changed lines
+      When the pull request is read
+      Then the review's strategy is "pair"
+      And it has 2 pair readers
+      And every pair reader's model is the agent's smallest model "Scripted small model (mini)"
+      And the review's model is not "Scripted small model (mini)"
+      And it has 0 lens runs
+      And the review's out directory holds "blind-brief.json" and "sighted-brief.json"
+      And the ledger's read entry has strategy "pair" and 2 readers
+
+    @READ-054 @unit
+    Example: Only the sighted reader gets the description
+      Given the reading strategy is "pair"
+      And pull request "acme/payments-api#4127" has 250 changed lines and the description "Adds retry to webhook delivery."
+      When the pull request is read
+      Then the blind reader's pr.json has the description ""
+      And the sighted reader's pr.json has the description "Adds retry to webhook delivery."
+      And the two readers' head checkouts are "different"
+
+  Rule: R28 A change under the pair's line limit gets one sighted reader on the smallest model and no merge, and is still recorded as "pair"; a limit of 0 pairs every change
+    Always: a pair run with one reader says so, and Metrics count it as a one-reader read
+
+    @READ-055 @unit
+    Scenario Outline: The line limit
+      Given the reading strategy is "pair"
+      And the pair's line limit is <limit>
+      And pull request "acme/payments-api#4127" has <lines> changed lines
+      When the pull request is read
+      Then the review's strategy is "pair"
+      And it has <readers> pair readers
+      And the merge is <merge>
+      And the review's model is the smallest model: <small>
+      Examples:
+        | row | limit | lines | readers | merge    | small   |
+        | a   | 100   | 99    | 1       | "absent" | "true"  |
+        | b   | 100   | 100   | 2       | "ran"    | "false" |
+        | c   | 100   | 101   | 2       | "ran"    | "false" |
+        | d   | 0     | 1     | 2       | "ran"    | "false" |
+
+  Rule: R29 Each decision in the merged brief names the readers that raised it, "blind", "sighted" or both, and the ledger counts decisions found only by the blind reader, only by the sighted reader and by both
+    Always: a decision naming any other reader sends the brief back
+    Not: a decision naming no reader is a problem; it is the merge's own and counts toward none
+
+    @READ-056 @unit
+    Example: Counting who found what
+      Given the reading strategy is "pair"
+      And the merge's brief has decision "d1" from "blind", "d2" from "sighted", "d3" from "blind, sighted" and "d4" from no reader
+      When pull request "acme/payments-api#4127" is read
+      Then the ledger's read entry counts 1 found only blind, 1 found only sighted and 1 found by both
+
+    @READ-057 @unit
+    Example: A decision naming a reader that does not exist
+      Given a merged brief with decision "d1" from "blind" and "d2" from "critic"
+      When the brief's readers are checked
+      Then there is 1 problem
+      And it names the decision "d2" and the reader "critic"
+      And it ends "is not one of the readers (blind, sighted)"
+
+  Rule: R30 When a reader fails the merge reads the brief that finished, when both fail the read fails, and when the merge fails the sighted reader's brief stands, or the blind reader's when it alone finished
+    Always: the pair run says which reader or the merge failed, and why
+
+    @READ-058 @unit
+    Scenario Outline: Failures in a pair
+      Given the reading strategy is "pair"
+      And pull request "acme/payments-api#4127" has 250 changed lines
+      And the blind reader <blind>
+      And the sighted reader <sighted>
+      And the merge <merge>
+      When the pull request is read
+      Then the review is <status>
+      And its brief is <brief>
+      And its error starts with <error>
+      Examples:
+        | row | blind      | sighted    | merge      | status   | brief     | error                     |
+        | a   | "fails"    | "finishes" | "finishes" | "ready"  | "merged"  | ""                        |
+        | b   | "finishes" | "fails"    | "finishes" | "ready"  | "merged"  | ""                        |
+        | c   | "fails"    | "fails"    | "finishes" | "failed" | "none"    | "neither reader finished" |
+        | d   | "finishes" | "finishes" | "fails"    | "ready"  | "sighted" | ""                        |
+        | e   | "finishes" | "fails"    | "fails"    | "ready"  | "blind"   | ""                        |
+
+  Rule: R31 Metrics shows the pair beside the other strategies with who found what
+
+    @READ-059 @unit
+    Example: The pair side by side
+      Given a "pair" read whose merged brief had 1 decision found only blind, 2 found only sighted and 3 found by both
+      And a "pair" read with one reader and 1 decision
+      When the report is built
+      Then the strategies are "pair"
+      And "pair" has 2 reads, 1 of them with one reader
+      And "pair" has 1 found only blind, 2 found only sighted and 3 found by both

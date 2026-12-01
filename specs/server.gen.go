@@ -312,7 +312,7 @@ var API_006 = &brine.ExampleSpec{
 // API_007 is API-007: Defaults in the state
 var API_007 = &brine.ExampleSpec{
 	ID:      "API-007",
-	Hash:    "deac",
+	Hash:    "d92e",
 	Feature: "API",
 	Spec:    "specs/server.feature",
 	Rule:    brine.RuleSpec{ID: "R5", Text: "With nothing saved, the settings in effect are Docket's defaults"},
@@ -396,13 +396,22 @@ var API_007 = &brine.ExampleSpec{
 				{Keyword: brine.Then, Text: "the config field \"instructions\" is \"\"", Values: []brine.Value{brine.String("instructions"), brine.String("")}, Pattern: "the config field {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("instructions"), Reads: []int{0}}, {Value: brine.String(""), Reads: []int{1}}}},
 			},
 		},
+		{
+			ID:     "i",
+			Values: []brine.Cell{{Column: "field", Value: brine.String("pairLines")}, {Column: "value", Value: brine.String("100")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the server with no saved settings", Pattern: "the server with no saved settings"},
+				{Keyword: brine.When, Text: "the state is fetched", Pattern: "the state is fetched"},
+				{Keyword: brine.Then, Text: "the config field \"pairLines\" is \"100\"", Values: []brine.Value{brine.String("pairLines"), brine.String("100")}, Pattern: "the config field {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.String("100"), Reads: []int{1}}}},
+			},
+		},
 	},
 }
 
 // API_008 is API-008: The choices the Settings page offers
 var API_008 = &brine.ExampleSpec{
 	ID:      "API-008",
-	Hash:    "b351",
+	Hash:    "74f0",
 	Feature: "API",
 	Spec:    "specs/server.feature",
 	Rule:    brine.RuleSpec{ID: "R5", Text: "With nothing saved, the settings in effect are Docket's defaults"},
@@ -411,7 +420,7 @@ var API_008 = &brine.ExampleSpec{
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the server with no saved settings", Pattern: "the server with no saved settings"},
 		{Keyword: brine.When, Text: "the state is fetched", Pattern: "the state is fetched"},
-		{Keyword: brine.Then, Text: "its \"strategies\" are \"single, panel, swarm, critic\"", Values: []brine.Value{brine.String("strategies"), brine.String("single, panel, swarm, critic")}, Pattern: "its {} are {}", Slots: []brine.SlotSpec{{Value: brine.String("strategies"), Reads: []int{0}}, {Value: brine.String("single, panel, swarm, critic"), Reads: []int{1}}}},
+		{Keyword: brine.Then, Text: "its \"strategies\" are \"single, panel, swarm, critic, pair\"", Values: []brine.Value{brine.String("strategies"), brine.String("single, panel, swarm, critic, pair")}, Pattern: "its {} are {}", Slots: []brine.SlotSpec{{Value: brine.String("strategies"), Reads: []int{0}}, {Value: brine.String("single, panel, swarm, critic, pair"), Reads: []int{1}}}},
 		{Keyword: brine.And, Text: "its \"notifyKinds\" are \"read, lane, activity, tend\"", Values: []brine.Value{brine.String("notifyKinds"), brine.String("read, lane, activity, tend")}, Pattern: "its {} are {}", Slots: []brine.SlotSpec{{Value: brine.String("notifyKinds"), Reads: []int{0}}, {Value: brine.String("read, lane, activity, tend"), Reads: []int{1}}}},
 	},
 }
@@ -621,10 +630,10 @@ var API_013 = &brine.ExampleSpec{
 // API_014 is API-014: Reading strategies
 var API_014 = &brine.ExampleSpec{
 	ID:      "API-014",
-	Hash:    "0826",
+	Hash:    "a997",
 	Feature: "API",
 	Spec:    "specs/server.feature",
-	Rule:    brine.RuleSpec{ID: "R9", Text: "The reading strategy is one of single, panel, swarm or critic"},
+	Rule:    brine.RuleSpec{ID: "R9", Text: "The reading strategy is one of single, panel, swarm, critic or pair"},
 	Title:   "Reading strategies",
 	Layers:  []string{"api"},
 	Steps: []brine.StepSpec{
@@ -671,6 +680,15 @@ var API_014 = &brine.ExampleSpec{
 		},
 		{
 			ID:     "e",
+			Values: []brine.Cell{{Column: "strategy", Value: brine.String("pair")}, {Column: "status", Value: brine.Number(200.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
+				{Keyword: brine.When, Text: "\"strategy\" \"pair\" is posted to \"/api/settings\"", Values: []brine.Value{brine.String("strategy"), brine.String("pair"), brine.String("/api/settings")}, Pattern: "{} {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("strategy"), Reads: []int{0}}, {Value: brine.String("pair"), Reads: []int{1}}, {Value: brine.String("/api/settings"), Reads: []int{2}}}},
+				{Keyword: brine.Then, Text: "the status is 200", Values: []brine.Value{brine.Number(200.0)}, Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.Number(200.0), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "f",
 			Values: []brine.Cell{{Column: "strategy", Value: brine.String("mob")}, {Column: "status", Value: brine.Number(400.0)}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
@@ -853,7 +871,7 @@ var API_020 = &brine.ExampleSpec{
 // API_021 is API-021: Invalid overrides
 var API_021 = &brine.ExampleSpec{
 	ID:      "API-021",
-	Hash:    "0631",
+	Hash:    "41a5",
 	Feature: "API",
 	Spec:    "specs/server.feature",
 	Rule:    brine.RuleSpec{ID: "R13", Text: "Each repository can override run-code, tend, self-review and the reading strategy, and \"default\" clears an override"},
@@ -898,12 +916,12 @@ var API_021 = &brine.ExampleSpec{
 		},
 		{
 			ID:     "d",
-			Values: []brine.Cell{{Column: "field", Value: brine.String("strategy")}, {Column: "value", Value: brine.String("mob")}, {Column: "error", Value: brine.String("strategy must be default or one of single, panel, swarm, critic")}},
+			Values: []brine.Cell{{Column: "field", Value: brine.String("strategy")}, {Column: "value", Value: brine.String("mob")}, {Column: "error", Value: brine.String("strategy must be default or one of single, panel, swarm, critic, pair")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
 				{Keyword: brine.When, Text: "\"strategy\" \"mob\" is posted to \"/api/repo\" for repository \"acme/ledger\"", Values: []brine.Value{brine.String("strategy"), brine.String("mob"), brine.String("/api/repo"), brine.String("acme/ledger")}, Pattern: "{} {} is posted to {} for repository {}", Slots: []brine.SlotSpec{{Value: brine.String("strategy"), Reads: []int{0}}, {Value: brine.String("mob"), Reads: []int{1}}, {Value: brine.String("/api/repo"), Reads: []int{2}}, {Value: brine.String("acme/ledger"), Reads: []int{3}}}},
 				{Keyword: brine.Then, Text: "the status is 400", Values: []brine.Value{brine.Number(400.0)}, Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.Number(400.0), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the error is \"strategy must be default or one of single, panel, swarm, critic\"", Values: []brine.Value{brine.String("strategy must be default or one of single, panel, swarm, critic")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("strategy must be default or one of single, panel, swarm, critic"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the error is \"strategy must be default or one of single, panel, swarm, critic, pair\"", Values: []brine.Value{brine.String("strategy must be default or one of single, panel, swarm, critic, pair")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("strategy must be default or one of single, panel, swarm, critic, pair"), Reads: []int{0}}}},
 			},
 		},
 	},
@@ -1426,5 +1444,71 @@ var API_039 = &brine.ExampleSpec{
 	},
 }
 
+// API_040 is API-040: The pair's line limit
+var API_040 = &brine.ExampleSpec{
+	ID:      "API-040",
+	Hash:    "5d6e",
+	Feature: "API",
+	Spec:    "specs/server.feature",
+	Rule:    brine.RuleSpec{ID: "R20", Text: "The pair's line limit is a whole number of changed lines, 0 or more"},
+	Title:   "The pair's line limit",
+	Layers:  []string{"api"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
+		{Keyword: brine.When, Text: "\"pairLines\" <n> is posted to \"/api/settings\"", Values: []brine.Value{brine.String("pairLines"), brine.String("/api/settings")}, Pattern: "{} {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.String("<n>")}, {Value: brine.String("/api/settings"), Reads: []int{1}}}},
+		{Keyword: brine.Then, Text: "the status is <status>", Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.String("<status>")}}},
+		{Keyword: brine.And, Text: "the error is <error>", Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("<error>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "n", Value: brine.Number(-1.0)}, {Column: "status", Value: brine.Number(400.0)}, {Column: "error", Value: brine.String("the pair's line limit is 0 or more")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
+				{Keyword: brine.When, Text: "\"pairLines\" -1 is posted to \"/api/settings\"", Values: []brine.Value{brine.String("pairLines"), brine.Number(-1.0), brine.String("/api/settings")}, Pattern: "{} {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.Number(-1.0), Reads: []int{1}}, {Value: brine.String("/api/settings"), Reads: []int{2}}}},
+				{Keyword: brine.Then, Text: "the status is 400", Values: []brine.Value{brine.Number(400.0)}, Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.Number(400.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the error is \"the pair's line limit is 0 or more\"", Values: []brine.Value{brine.String("the pair's line limit is 0 or more")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("the pair's line limit is 0 or more"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "n", Value: brine.Number(0.0)}, {Column: "status", Value: brine.Number(200.0)}, {Column: "error", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
+				{Keyword: brine.When, Text: "\"pairLines\" 0 is posted to \"/api/settings\"", Values: []brine.Value{brine.String("pairLines"), brine.Number(0.0), brine.String("/api/settings")}, Pattern: "{} {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.String("/api/settings"), Reads: []int{2}}}},
+				{Keyword: brine.Then, Text: "the status is 200", Values: []brine.Value{brine.Number(200.0)}, Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.Number(200.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the error is \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "n", Value: brine.Number(250.0)}, {Column: "status", Value: brine.Number(200.0)}, {Column: "error", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
+				{Keyword: brine.When, Text: "\"pairLines\" 250 is posted to \"/api/settings\"", Values: []brine.Value{brine.String("pairLines"), brine.Number(250.0), brine.String("/api/settings")}, Pattern: "{} {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.Number(250.0), Reads: []int{1}}, {Value: brine.String("/api/settings"), Reads: []int{2}}}},
+				{Keyword: brine.Then, Text: "the status is 200", Values: []brine.Value{brine.Number(200.0)}, Pattern: "the status is {}", Slots: []brine.SlotSpec{{Value: brine.Number(200.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the error is \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
+// API_041 is API-041: A saved limit of 0 is what the state shows
+var API_041 = &brine.ExampleSpec{
+	ID:      "API-041",
+	Hash:    "743b",
+	Feature: "API",
+	Spec:    "specs/server.feature",
+	Rule:    brine.RuleSpec{ID: "R20", Text: "The pair's line limit is a whole number of changed lines, 0 or more"},
+	Title:   "A saved limit of 0 is what the state shows",
+	Layers:  []string{"api"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the server", Pattern: "the server"},
+		{Keyword: brine.When, Text: "\"pairLines\" 0 is posted to \"/api/settings\"", Values: []brine.Value{brine.String("pairLines"), brine.Number(0.0), brine.String("/api/settings")}, Pattern: "{} {} is posted to {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.String("/api/settings"), Reads: []int{2}}}},
+		{Keyword: brine.And, Text: "the state is fetched", Pattern: "the state is fetched"},
+		{Keyword: brine.Then, Text: "the config field \"pairLines\" is \"0\"", Values: []brine.Value{brine.String("pairLines"), brine.String("0")}, Pattern: "the config field {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("pairLines"), Reads: []int{0}}, {Value: brine.String("0"), Reads: []int{1}}}},
+	},
+}
+
 // API_EXAMPLES is every example in specs/server.feature.
-var API_EXAMPLES = []*brine.ExampleSpec{API_001, API_002, API_003, API_004, API_005, API_006, API_007, API_008, API_009, API_010, API_011, API_012, API_013, API_014, API_015, API_016, API_017, API_018, API_019, API_020, API_021, API_022, API_023, API_024, API_025, API_026, API_027, API_028, API_029, API_030, API_031, API_032, API_033, API_034, API_035, API_036, API_037, API_038, API_039}
+var API_EXAMPLES = []*brine.ExampleSpec{API_001, API_002, API_003, API_004, API_005, API_006, API_007, API_008, API_009, API_010, API_011, API_012, API_013, API_014, API_015, API_016, API_017, API_018, API_019, API_020, API_021, API_022, API_023, API_024, API_025, API_026, API_027, API_028, API_029, API_030, API_031, API_032, API_033, API_034, API_035, API_036, API_037, API_038, API_039, API_040, API_041}
