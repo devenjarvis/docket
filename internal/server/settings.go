@@ -1,7 +1,6 @@
 package server
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -189,65 +188,68 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, errors.New("name a repository as owner/name"))
 		return
 	}
-	c, _ := config.Read()
-	if c.Repos == nil {
-		c.Repos = map[string]config.Repo{}
-	}
-	rc := c.Repos[repo]
-	if in.Off != nil {
-		rc.Off = *in.Off
-	}
-	if in.RunCode != nil {
-		switch *in.RunCode {
-		case "default":
-			rc.RunCode = nil
-		case "on", "off":
-			v := *in.RunCode == "on"
-			rc.RunCode = &v
-		default:
-			fail(w, 400, errors.New("runCode must be default, on or off"))
-			return
+	err := config.Update(func(c *config.Config) error {
+		if c.Repos == nil {
+			c.Repos = map[string]config.Repo{}
 		}
-	}
-	if in.Tend != nil {
-		switch *in.Tend {
-		case "default":
-			rc.Tend = ""
-		case "auto", "ask", "off":
-			rc.Tend = *in.Tend
-		default:
-			fail(w, 400, errors.New("tend must be default, auto, ask or off"))
-			return
+		rc := c.Repos[repo]
+		if in.Off != nil {
+			rc.Off = *in.Off
 		}
-	}
-	if in.Self != nil {
-		switch *in.Self {
-		case "default":
-			rc.SelfReview = ""
-		case "auto", "ask", "off":
-			rc.SelfReview = *in.Self
-		default:
-			fail(w, 400, errors.New("self must be default, auto, ask or off"))
-			return
+		if in.RunCode != nil {
+			switch *in.RunCode {
+			case "default":
+				rc.RunCode = nil
+			case "on", "off":
+				v := *in.RunCode == "on"
+				rc.RunCode = &v
+			default:
+				return badRequest{errors.New("runCode must be default, on or off")}
+			}
 		}
-	}
-	if in.Strategy != nil {
-		switch v := *in.Strategy; {
-		case v == "default":
-			rc.Strategy = ""
-		case config.ValidStrategy(v):
-			rc.Strategy = v
-		default:
-			fail(w, 400, fmt.Errorf("strategy must be default or one of %s", strings.Join(config.Strategies, ", ")))
-			return
+		if in.Tend != nil {
+			switch *in.Tend {
+			case "default":
+				rc.Tend = ""
+			case "auto", "ask", "off":
+				rc.Tend = *in.Tend
+			default:
+				return badRequest{errors.New("tend must be default, auto, ask or off")}
+			}
 		}
+		if in.Self != nil {
+			switch *in.Self {
+			case "default":
+				rc.SelfReview = ""
+			case "auto", "ask", "off":
+				rc.SelfReview = *in.Self
+			default:
+				return badRequest{errors.New("self must be default, auto, ask or off")}
+			}
+		}
+		if in.Strategy != nil {
+			switch v := *in.Strategy; {
+			case v == "default":
+				rc.Strategy = ""
+			case config.ValidStrategy(v):
+				rc.Strategy = v
+			default:
+				return badRequest{fmt.Errorf("strategy must be default or one of %s", strings.Join(config.Strategies, ", "))}
+			}
+		}
+		if rc == (config.Repo{}) {
+			delete(c.Repos, repo)
+		} else {
+			c.Repos[repo] = rc
+		}
+		return nil
+	})
+	var bad badRequest
+	if errors.As(err, &bad) {
+		fail(w, 400, bad)
+		return
 	}
-	if rc == (config.Repo{}) {
-		delete(c.Repos, repo)
-	} else {
-		c.Repos[repo] = rc
-	}
-	if err := config.Write(c); err != nil {
+	if err != nil {
 		fail(w, 500, err)
 		return
 	}
@@ -315,13 +317,19 @@ func (s *Server) logTail(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	var lines []string
-	sc := bufio.NewScanner(bytes.NewReader(b))
-	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-	for sc.Scan() {
-		lines = append(lines, sc.Text())
-		if len(lines) > n {
-			lines = lines[1:]
+	// Split by hand, not with a Scanner: one line over a Scanner's limit
+	// would end the read there and hide every line after it.
+	lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n")
+	if len(b) == 0 {
+		lines = nil
+	}
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	const maxLine = 16 << 10
+	for i, l := range lines {
+		if len(l) > maxLine {
+			lines[i] = strings.ToValidUTF8(l[:maxLine], "") + " …"
 		}
 	}
 	if lines == nil {

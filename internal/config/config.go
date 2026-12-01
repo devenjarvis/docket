@@ -4,8 +4,11 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -265,11 +268,18 @@ func WriteVoice(v string) error {
 	return os.Rename(tmp.Name(), p)
 }
 
+// MaxPollSeconds is the longest wait between checks of GitHub: one day. A
+// larger saved value is read as this, which also keeps the wait inside what a
+// time.Duration can hold.
+const MaxPollSeconds = 24 * 60 * 60
+
+// Poll is how often to ask GitHub, in seconds: PollSeconds, 120 when it is
+// unset or under 30, and never more than MaxPollSeconds.
 func (c Config) Poll() int {
 	if c.PollSeconds < 30 {
 		return 120
 	}
-	return c.PollSeconds
+	return min(c.PollSeconds, MaxPollSeconds)
 }
 
 func (c Config) Workers() int {
@@ -310,10 +320,23 @@ func path() (string, error) {
 	return filepath.Join(h, "config.json"), nil
 }
 
+// lastGood is the settings as they were the last time config.json parsed.
+var lastGood *Config
+
 // Read returns the saved settings, or zero settings when none are saved.
+//
+// When config.json cannot be read or parsed, Read returns the error together
+// with the settings as they last parsed in this process, so a file damaged
+// while Docket runs does not silently turn every setting back to its default
+// (run-code back on, a repository back on). If the file never parsed, the
+// settings are zero.
 func Read() (Config, error) {
 	mu.Lock()
 	defer mu.Unlock()
+	return read()
+}
+
+func read() (Config, error) {
 	var c Config
 	p, err := path()
 	if err != nil {
@@ -321,23 +344,69 @@ func Read() (Config, error) {
 	}
 	b, err := os.ReadFile(p)
 	if errors.Is(err, os.ErrNotExist) {
+		lastGood = nil
 		return c, nil
 	}
-	if err != nil {
-		return c, err
+	if err == nil {
+		if err = json.Unmarshal(b, &c); err != nil {
+			err = fmt.Errorf("%s does not parse (fix it, or remove it to start from the defaults): %w", p, err)
+		}
 	}
-	return c, json.Unmarshal(b, &c)
+	if err != nil {
+		if lastGood != nil {
+			return lastGood.clone(), err
+		}
+		return Config{}, err
+	}
+	good := c.clone()
+	lastGood = &good
+	return c, nil
+}
+
+// clone copies c deeply enough that changing the copy's maps leaves c alone.
+func (c Config) clone() Config {
+	if c.Repos != nil {
+		c.Repos = maps.Clone(c.Repos)
+	}
+	if c.Prices != nil {
+		c.Prices = maps.Clone(c.Prices)
+	}
+	c.AgentPath = slices.Clone(c.AgentPath)
+	c.NotifyOff = slices.Clone(c.NotifyOff)
+	return c
 }
 
 // Write saves the settings.
 func Write(c Config) error {
 	mu.Lock()
 	defer mu.Unlock()
+	return write(c)
+}
+
+func write(c Config) error {
 	p, err := path()
 	if err != nil {
 		return err
 	}
 	return WriteJSON(p, c)
+}
+
+// Update reads the settings, lets change edit them and saves the result, all
+// under one lock, so two saves at once cannot each write back the other's
+// stale copy. It saves nothing when config.json cannot be read (writing then
+// would replace the user's damaged file with near-empty settings) or when
+// change returns an error.
+func Update(change func(*Config) error) error {
+	mu.Lock()
+	defer mu.Unlock()
+	c, err := read()
+	if err != nil {
+		return err
+	}
+	if err := change(&c); err != nil {
+		return err
+	}
+	return write(c)
 }
 
 // WriteJSON writes v to path through a temporary file, so a crash never
