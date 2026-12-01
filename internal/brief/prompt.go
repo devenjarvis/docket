@@ -41,6 +41,36 @@ type PromptData struct {
 	// Voice is the user's writing voice, for the text the user posts under
 	// their own name: option comments and, on a self-review, the summary.
 	Voice string
+	// Reader is the reader's role in a pair (model.ReaderBlind,
+	// model.ReaderSighted), or empty outside a pair.
+	Reader string
+}
+
+// BlindMark and SightedMark are in the prompt of the blind and the sighted
+// reader of a pair, so a scripted agent can tell them apart.
+const (
+	BlindMark   = "You are the blind reader of a pair"
+	SightedMark = "You are the sighted reader of a pair"
+)
+
+// MergePrefix starts every merge prompt.
+const MergePrefix = "You are merging the briefs of a pair"
+
+// MergeData fills the merge's prompt.
+type MergeData struct {
+	repo.Workspace
+	// Blind and Sighted are the paths of the readers' briefs; empty for a
+	// reader that did not finish.
+	Blind, Sighted string
+	RunCode, Self  bool
+	Instructions   string
+	Voice          string
+}
+
+// MergePrompt is the instruction for the session that merges a pair's
+// briefs into one, written to Out/brief.json.
+func MergePrompt(d MergeData) string {
+	return MergePrefix // stub: the coder writes the prompt
 }
 
 // SelfPrefix starts every self-review prompt, so a scripted agent can tell

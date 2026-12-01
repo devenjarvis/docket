@@ -133,6 +133,9 @@ type Decision struct {
 	// Lens is the id of the lens whose lead this decision came from, when a
 	// panel of lenses read the change first.
 	Lens string `json:"lens,omitempty"`
+	// Readers names the readers of a pair that raised this decision
+	// (ReaderBlind, ReaderSighted); empty when the merge raised it itself.
+	Readers []string `json:"readers,omitempty"`
 }
 
 // Option effects.
@@ -326,6 +329,8 @@ type Review struct {
 	Lenses []LensRun `json:"lenses,omitempty"`
 	// Critic says what the critic pass changed, when one ran.
 	Critic *CriticRun `json:"critic,omitempty"`
+	// Pair is what the readers and the merge did under the pair strategy.
+	Pair *PairRun `json:"pair,omitempty"`
 }
 
 // LensRun is how one lens did on one read.
@@ -353,6 +358,38 @@ type CriticRun struct {
 	// Failed says the critic could not finish, so the first brief stands.
 	Failed bool   `json:"failed,omitempty"`
 	Error  string `json:"error,omitempty"`
+}
+
+// The readers of a pair.
+const (
+	ReaderBlind   = "blind"   // its pr.json has no description
+	ReaderSighted = "sighted" // its pr.json has the description
+)
+
+// PairRun is what a pair read did.
+type PairRun struct {
+	// Readers are the readers that ran: one under the pair's line limit,
+	// else the blind reader then the sighted reader.
+	Readers []PairReader `json:"readers,omitempty"`
+	// Merge is "ran", "absent" (one reader, no merge) or "failed".
+	Merge      string `json:"merge,omitempty"`
+	MergeError string `json:"mergeError,omitempty"`
+	// Stood is the brief that became the review's: "merged", "sighted" or
+	// "blind".
+	Stood string `json:"stood,omitempty"`
+}
+
+// PairReader is how one reader of a pair did.
+type PairReader struct {
+	Role      string `json:"role"` // ReaderBlind or ReaderSighted
+	Model     string `json:"model,omitempty"`
+	Failed    bool   `json:"failed,omitempty"`
+	Error     string `json:"error,omitempty"`
+	Decisions int    `json:"decisions"`
+	// Dir is the reader's own workspace directory (its pr.json is there)
+	// and Head its own checkout of the head.
+	Dir  string `json:"dir,omitempty"`
+	Head string `json:"head,omitempty"`
 }
 
 type Answer struct {

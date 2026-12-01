@@ -67,6 +67,12 @@ type Entry struct {
 	Lenses   []model.LensRun `json:"lenses,omitempty"`
 	// Dropped is how many decisions a critic pass removed.
 	Dropped int `json:"dropped,omitempty"`
+	// Readers is how many readers a pair read had. OnlyBlind, OnlySighted
+	// and Both count the merged brief's decisions by who raised them.
+	Readers     int `json:"readers,omitempty"`
+	OnlyBlind   int `json:"onlyBlind,omitempty"`
+	OnlySighted int `json:"onlySighted,omitempty"`
+	Both        int `json:"both,omitempty"`
 	// LensDecisions and LensBlocking count, per lens id, the decisions in a
 	// posted review that a lens raised, and how many of those the reviewer
 	// made blocking.

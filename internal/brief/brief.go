@@ -296,3 +296,9 @@ func ValidateLenses(b *model.Brief, ids map[string]bool) []string {
 	}
 	return errs
 }
+
+// ValidateReaders lists the problems with the readers b's decisions name:
+// each must be model.ReaderBlind or model.ReaderSighted.
+func ValidateReaders(b *model.Brief) []string {
+	return nil // stub: the coder implements it
+}

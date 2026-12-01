@@ -164,6 +164,9 @@ const (
 	// that tries to knock down each finding and claim and rewrites the brief
 	// without the ones that fall.
 	StrategyCritic = "critic"
+	// StrategyPair is two readers on the smallest model, one without the
+	// description, then a merge on the agent's own model.
+	StrategyPair = "pair"
 )
 
 // Strategies lists every strategy, in the order Settings shows them.
