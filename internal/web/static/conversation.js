@@ -103,7 +103,7 @@ export function renderConversation(key, conv, viewer, author, onChange) {
   const open = (conv.threads || []).filter((t) => !t.resolved).length;
   return h("div.block",
     h("div.row", { class: "spread base" },
-      h("h2.h2", "Conversation"),
+      h("h2.h2", { title: "The conversation: reviews, line threads and comments" }, "Letters"),
       h("span.small.muted", open ? `${open} open thread${open === 1 ? "" : "s"}` : "No open threads")),
     items.length ? items.map((i) => i.el) : h("p.muted", "Nobody has said anything yet."),
     h("div.block.rule-top",

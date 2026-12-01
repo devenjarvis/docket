@@ -114,7 +114,9 @@ export function startTend(S, key, ev) {
   return send("/api/tend", { key }, "The agent is on it.", ev);
 }
 
-export function renderTend(S) {
+// renderTend draws the agent's part of the page. elsewhere says the button
+// that starts a first run is already in Your move, so it is not repeated here.
+export function renderTend(S, elsewhere) {
   const m = S.mine, p = m.pr, key = p.owner + "/" + p.repo + "#" + p.number, t = m.tend;
   const mode = S.st.config.tend || "auto";
   const running = t && t.status === "running";
@@ -127,7 +129,7 @@ export function renderTend(S) {
   const modeLine = { auto: "It acts on its own when a step is safe, and asks you about the rest.", ask: "Every step waits for you.", off: "It is off. Turn it on in Settings." }[mode];
 
   const head = h("div.row", { class: "spread base" },
-    h("h2.h2", "The agent"), start);
+    h("h2.h2", "The agent"), !(elsewhere && !t) && start);
   if (!t) {
     return h("div.block", head,
       h("p", "The agent can fix what reviewers asked for and what broke the checks, answer threads, and bring the branch up to date. " + modeLine),

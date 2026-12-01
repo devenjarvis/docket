@@ -1,10 +1,11 @@
-// Settings: what Docket did and what it cost (Metrics), and how it works
-// (Agent, Reading, Policy, Reviews, Data). One sheet, a tab per part.
+// Settings: how Docket works (Agent, Reading, Policy, Reviews, Data), one
+// sheet with a tab per part. And The numbers, a page of its own: what Docket
+// did and what it cost.
 
 import { h, svg, get, post, toast, plural, ago } from "./dom.js";
 import { S as state, refresh } from "./app.js";
 
-export const TABS = [["metrics", "Metrics"], ["agent", "Agent"], ["reading", "Reading"], ["policy", "Policy"], ["reviews", "Reviews"], ["data", "Data"]];
+export const TABS = [["agent", "Agent"], ["reading", "Reading"], ["policy", "Policy"], ["reviews", "Reviews"], ["data", "Data"]];
 const PERIODS = [[7, "7 days"], [30, "30 days"], [90, "90 days"], [0, "All"]];
 
 // Storage can be blocked (private windows, a locked-down webview): Settings
@@ -22,7 +23,6 @@ export function period() {
 export async function loadSettings(S) {
   const tab = S.route.tab;
   S.settings = S.settings || {};
-  if (tab === "metrics") S.settings.metrics = await get("/api/metrics?days=" + period());
   if (tab === "agent") S.settings.models = await get("/api/metrics?days=0");
   if (tab === "policy") S.settings.repos = (await get("/api/repos")).repos;
   if (tab === "reading") S.settings.lenses = await get("/api/lenses");
@@ -161,16 +161,24 @@ function kv(rows) {
 // --- the page ----------------------------------------------------------------
 export function renderSettings(S) {
   const tab = S.route.tab;
-  const body = { metrics, agent, reading, policy, reviews, data }[tab] || metrics;
+  const body = { agent, reading, policy, reviews, data }[tab] || agent;
   return h("div.sheet",
     h("nav.sheets", { "aria-label": "Settings" },
       TABS.map(([id, label]) => h("a", { href: "#/settings/" + id, "aria-current": tab === id ? "page" : null }, label))),
     h("div.body", body(S)));
 }
 
+// The numbers: what Docket did and what the agent cost. It is a page of its
+// own, off the masthead, since it is read, not set.
+export async function loadNumbers(S) {
+  S.settings = S.settings || {};
+  S.settings.metrics = await get("/api/metrics?days=" + period());
+}
+export const renderNumbers = (S) => h("div.sheet", h("div.body", metrics(S)));
+
 const save = async (patch) => { try { await post("/api/settings", patch); refresh(true); } catch (e) { toast(e.message); } };
 
-// --- Metrics ------------------------------------------------------------------
+// --- The numbers (metrics) ------------------------------------------------------------------
 function metrics(S) {
   const m = S.settings && S.settings.metrics;
   if (!m) return h("p.lede", "Loading…");
@@ -461,7 +469,7 @@ function prices(S) {
   };
   return h("div.block.rule-top",
     h("h2.h2", "Model prices"),
-    h("p.lede", "When the agent reports a cost, Metrics uses it. When it reports only tokens, Metrics estimates the cost from these prices, in US dollars per million tokens. Leave a model blank to count its tokens without a cost."),
+    h("p.lede", "When the agent reports a cost, The numbers uses it. When it reports only tokens, it estimates the cost from these prices, in US dollars per million tokens. Leave a model blank to count its tokens without a cost."),
     names.length ? h("div.scroll-x", h("table.reg",
       h("thead", h("tr", h("th", "Model"), h("th.r", "Input"), h("th.r", "Output"), h("th.r", "Cache read"), h("th.r", "Cache write"), h("th", ""))),
       h("tbody", names.map(row)))) : h("p.small.muted", "No model has reported usage yet. Check the agent above to list its models, or add one by name."),
@@ -482,11 +490,11 @@ export const STRATEGY = {
   panel: ["Lens panel, then one reader", "Each lens below is a quick, read-only session on your agent's smallest model, looking for one kind of problem. Then one session on its own model checks every lead, runs what it needs to, drops what does not hold up and writes the brief.",
     "Wider coverage for a little more cost: small models are cheap, and focused ones miss less in their focus. The reader decides what reaches you, so the panel's noise does not."],
   swarm: ["Lens swarm, all small", "The same panel, with the brief written on the smallest model too. Nothing runs on the big model.",
-    "The cheapest way to get many eyes. Briefs are thinner and the validator sends more back; watch Metrics to see whether it holds up for you."],
+    "The cheapest way to get many eyes. Briefs are thinner and the validator sends more back; watch The numbers to see whether it holds up for you."],
   critic: ["One reader, then a critic", "One read, then a fresh session of the same model tries to knock down each decision and each proved claim, and rewrites the brief without what falls. It keeps the first brief beside the new one.",
     "Fewer, firmer decisions. It roughly doubles the cost of a read, and is worth it where your time is the scarce thing."],
   pair: ["Two small readers, then a merge", "Two sessions on your agent's smallest model read the change at once, each in its own checkouts. One never sees the description, so it judges the change from the code alone. Then one short session on your agent's own model merges their briefs: it drops duplicates, reruns the probes they cite, checks the claims and says which reader found each decision. Both readers' briefs are kept beside the merged one. A small change gets one small reader and no merge.",
-    "Two independent reads find different real problems, and small models keep up when they are told how to read. Most of the work runs at the small model's price; Metrics shows what each reader found."],
+    "Two independent reads find different real problems, and small models keep up when they are told how to read. Most of the work runs at the small model's price; The numbers shows what each reader found."],
 };
 
 function reading(S) {
@@ -729,9 +737,8 @@ function reviews(S) {
           h("button.ink-choice", { "aria-pressed": ink === id ? "true" : "false", onclick: () => keep("docket-ink", id) },
             h("span.swatch", { "data-ink": id, "data-theme": mode, "aria-hidden": "true" }, h("i"), h("i")),
             h("b", name), h("small", drums))))),
-      setting("Keyboard", "",
-        h("div.small.text-2", h("span.kbd", "j"), " ", h("span.kbd", "k"), " move between rows · ", h("span.kbd", "Enter"), " opens one · ",
-          h("span.kbd", "1"), "–", h("span.kbd", "9"), " choose an option · ", h("span.kbd", "n"), " ", h("span.kbd", "p"), " next and previous sheet · ", h("span.kbd", "s"), " sign-off"))),
+      setting("Keyboard", "Docket can be driven without the mouse.",
+        h("div.small.text-2", "Press ", h("span.kbd", "?"), " on any page for every key."))),
   ];
 }
 

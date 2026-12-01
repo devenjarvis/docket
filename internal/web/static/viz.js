@@ -29,9 +29,15 @@ function niceStep(max) {
 }
 
 function timeline(ba) {
-  const W = 780, left = 168, right = 22, plot = W - left - right;
+  // Drawn for half a spread: narrow enough that the type stays readable
+  // there without a sideways scroll.
+  const W = 620, left = 128, right = 20, plot = W - left - right;
   const laneH = 38, headH = 50, gap = 18, axisH = 30;
-  const x = (t) => left + (t / ba.max) * plot;
+  // The scale runs to the last thing drawn, even when the brief's own
+  // maximum stops short of it: nothing may fall off the edge.
+  const ends = [ba.before, ba.after].flatMap((tl) => (tl.lanes || []).flatMap((l) => [...(l.spans || []).map((s) => s.to), ...(l.marks || []).map((m) => m.at)]));
+  const max = Math.max(ba.max || 0, ...ends) || 1;
+  const x = (t) => left + (t / max) * plot;
   const sides = [["BASE", ba.before, true], ["HEAD", ba.after, false]];
   let y = 8;
   const parts = [];
@@ -92,8 +98,8 @@ function timeline(ba) {
   // The shared scale.
   const axisY = y - gap + 6;
   const grid = [];
-  const step = niceStep(ba.max);
-  for (let t = 0; t <= ba.max + 1e-9; t += step) {
+  const step = niceStep(max);
+  for (let t = 0; t <= max + 1e-9; t += step) {
     const gx = x(t);
     grid.push(svg("line", { x1: gx, x2: gx, y1: bands[0][0] + headH - 18, y2: axisY, stroke: "var(--hair)", "stroke-width": 1, "stroke-dasharray": t === 0 ? null : "1 5" }));
     grid.push(svg("text", { x: gx, y: axisY + 16, "text-anchor": "middle" }, trim(t) + (t === 0 ? " " + (ba.unit || "") : "")));
@@ -109,7 +115,7 @@ function timeline(ba) {
     h("span", "Base is drawn faint and open, head solid. One scale for both."));
 
   const pic = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${ba.title || "Timeline"}. Base: ${ba.before.summary} Head: ${ba.after.summary}` }, grid, parts);
-  return h("div", h("div.scroll-x", h("div", { style: { minWidth: "560px" } }, pic)), legend);
+  return h("div", h("div.scroll-x", h("div", { style: { minWidth: "440px" } }, pic)), legend);
 }
 
 function key(shape, label) {
