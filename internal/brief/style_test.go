@@ -13,6 +13,7 @@ func TestEveryPromptAPersonReadsTheOutputOfCarriesTheWritingGuide(t *testing.T) 
 	for name, p := range map[string]string{
 		"review":      brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
 		"self-review": brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true}),
+		"lens":        brief.LensPrompt(brief.LensData{Workspace: ws, Name: "Security", Text: "Look for injection.", File: "/w/lenses/security/findings.json"}),
 		"critic":      brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: true}),
 		"merge":       brief.MergePrompt(brief.MergeData{Workspace: ws, Blind: "/w/readers/blind/out/brief.json", Sighted: "/w/readers/sighted/out/brief.json"}),
 		"ask":         brief.AskPrompt(ws, "", "Does this retry forever?", true),

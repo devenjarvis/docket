@@ -25,13 +25,18 @@ Read and search only. Do not execute anything, do not install anything, and do n
 {"findings": [{"title": "", "detail": "", "path": "", "line": 0, "severity": "", "evidence": ""}]}
 ```
 
-- `title`: the problem, stated as a fact, in one sentence.
-- `detail`: two or three sentences: what goes wrong, and for what input or situation.
+- `title`: the problem, stated as a fact, in one sentence of at most 20 words.
+- `detail`: what goes wrong, and for what input or situation, in at most 40 words. Do not restate the title.
 - `path` and `line`: where it is, on the new side of the diff.
 - `severity`: `high` (wrong behaviour, data loss, a hole), `medium` (wrong in an edge case, missing test for changed behaviour) or `low` (worth a word).
 - `evidence`: the lines you read, with `path:line` references, that show it.
 
-At most eight findings, the strongest first. An empty list is a fine answer when you find nothing in your focus. Do not report style a formatter would fix. When you have written the file, stop; your chat reply is not read.
+At most eight findings, the strongest first. An empty list is a fine answer when you find nothing in your focus. Do not report style a formatter would fix.
+
+The reader may carry your words into what a person reads, so write them that way.
+
+{{template "style" .}}
+When you have written the file, stop; your chat reply is not read.
 {{if .Instructions}}
 ## Standing instructions
 
