@@ -552,7 +552,7 @@ Feature: The inbox
     Not: a review you posted moves out of Reviewed because its pull request is a draft
     Not: a draft you added by hand waits; it sits where its read puts it, and its why line starts with "Still a draft."
 
-    @unit
+    @INBOX-051 @unit
     Example: A draft your agent has not read
       Given a review by "ana" in lane "draft"
       When the inbox is built
@@ -562,7 +562,7 @@ Feature: The inbox
       And it is live "no"
       And its why line is "ana hasn't marked it ready for review. Your agent reads it once they do."
 
-    @unit
+    @INBOX-052 @unit
     Scenario Outline: A review already read whose pull request is a draft
       Given a review by "ana" in lane <lane> on a draft
       When the inbox is built
@@ -576,14 +576,14 @@ Feature: The inbox
         | b   | "skim"     |
         | c   | "clear"    |
 
-    @unit
+    @INBOX-053 @unit
     Example: A posted review on a draft stays under Reviewed
       Given a review by "ana" in lane "done" on a draft
       When the inbox is built
       Then its row is in "done"
       And its why line is "You posted your review."
 
-    @unit
+    @INBOX-054 @unit
     Example: A draft added by hand sits where its read puts it
       Given a review by "ana" in lane "clear" on a draft added by hand
       When the inbox is built
@@ -596,27 +596,27 @@ Feature: The inbox
     Not: a push to a draft starts a read
     Not: a draft added by hand waits to be read
 
-    @unit
+    @INBOX-055 @unit
     Example: A draft waits to be read
       Given GitHub asks for my review of "acme/api#12", a draft
       When Docket syncs
       Then the review of "acme/api#12" is in lane "draft"
       And your agent has read it "no"
 
-    @unit
+    @INBOX-056 @unit
     Example: Read once it is marked ready
       Given the review of "acme/api#12" waits in lane "draft"
       When the author marks it ready and Docket syncs
       Then your agent has read it "yes"
 
-    @unit
+    @INBOX-057 @unit
     Example: A push to a draft waits for ready
       Given the review of "acme/api#12" read at commit "aaa111"
       When the author turns it back to a draft, pushes commit "bbb222" and Docket syncs
       Then the review of "acme/api#12" is read at commit "aaa111"
       And it is in lane "draft"
 
-    @unit
+    @INBOX-058 @unit
     Example: A draft added by hand is read at once
       Given "acme/api#12" is a draft
       When I add "acme/api#12" by hand

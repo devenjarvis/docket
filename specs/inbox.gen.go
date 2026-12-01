@@ -1401,5 +1401,183 @@ var INBOX_050 = &brine.ExampleSpec{
 	},
 }
 
+// INBOX_051 is INBOX-051: A draft your agent has not read
+var INBOX_051 = &brine.ExampleSpec{
+	ID:      "INBOX-051",
+	Hash:    "8bb7",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R22", Text: "A review requested on a draft waits on others until its author marks it ready, and says so"},
+	Title:   "A draft your agent has not read",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a review by \"ana\" in lane \"draft\"", Values: []brine.Value{brine.String("ana"), brine.String("draft")}, Pattern: "a review by {} in lane {}", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("draft"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+		{Keyword: brine.Then, Text: "its row is in \"waiting\"", Values: []brine.Value{brine.String("waiting")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("waiting"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its status is \"Draft\"", Values: []brine.Value{brine.String("Draft")}, Pattern: "its status is {}", Slots: []brine.SlotSpec{{Value: brine.String("Draft"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its button is \"Open\"", Values: []brine.Value{brine.String("Open")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Open"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "it is live \"no\"", Values: []brine.Value{brine.String("no")}, Pattern: "it is live {}", Slots: []brine.SlotSpec{{Value: brine.String("no"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its why line is \"ana hasn't marked it ready for review. Your agent reads it once they do.\"", Values: []brine.Value{brine.String("ana hasn't marked it ready for review. Your agent reads it once they do.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("ana hasn't marked it ready for review. Your agent reads it once they do."), Reads: []int{0}}}},
+	},
+}
+
+// INBOX_052 is INBOX-052: A review already read whose pull request is a draft
+var INBOX_052 = &brine.ExampleSpec{
+	ID:      "INBOX-052",
+	Hash:    "ddd1",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R22", Text: "A review requested on a draft waits on others until its author marks it ready, and says so"},
+	Title:   "A review already read whose pull request is a draft",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a review by \"ana\" in lane <lane> on a draft", Values: []brine.Value{brine.String("ana")}, Pattern: "a review by {} in lane {} on a draft", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("<lane>")}}},
+		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+		{Keyword: brine.Then, Text: "its row is in \"waiting\"", Values: []brine.Value{brine.String("waiting")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("waiting"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its status is \"Draft\"", Values: []brine.Value{brine.String("Draft")}, Pattern: "its status is {}", Slots: []brine.SlotSpec{{Value: brine.String("Draft"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its button is \"Open\"", Values: []brine.Value{brine.String("Open")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Open"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its why line is \"ana hasn't marked it ready for review.\"", Values: []brine.Value{brine.String("ana hasn't marked it ready for review.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("ana hasn't marked it ready for review."), Reads: []int{0}}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "lane", Value: brine.String("judgment")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a review by \"ana\" in lane \"judgment\" on a draft", Values: []brine.Value{brine.String("ana"), brine.String("judgment")}, Pattern: "a review by {} in lane {} on a draft", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("judgment"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+				{Keyword: brine.Then, Text: "its row is in \"waiting\"", Values: []brine.Value{brine.String("waiting")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("waiting"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its status is \"Draft\"", Values: []brine.Value{brine.String("Draft")}, Pattern: "its status is {}", Slots: []brine.SlotSpec{{Value: brine.String("Draft"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its button is \"Open\"", Values: []brine.Value{brine.String("Open")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Open"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its why line is \"ana hasn't marked it ready for review.\"", Values: []brine.Value{brine.String("ana hasn't marked it ready for review.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("ana hasn't marked it ready for review."), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "lane", Value: brine.String("skim")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a review by \"ana\" in lane \"skim\" on a draft", Values: []brine.Value{brine.String("ana"), brine.String("skim")}, Pattern: "a review by {} in lane {} on a draft", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("skim"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+				{Keyword: brine.Then, Text: "its row is in \"waiting\"", Values: []brine.Value{brine.String("waiting")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("waiting"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its status is \"Draft\"", Values: []brine.Value{brine.String("Draft")}, Pattern: "its status is {}", Slots: []brine.SlotSpec{{Value: brine.String("Draft"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its button is \"Open\"", Values: []brine.Value{brine.String("Open")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Open"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its why line is \"ana hasn't marked it ready for review.\"", Values: []brine.Value{brine.String("ana hasn't marked it ready for review.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("ana hasn't marked it ready for review."), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "lane", Value: brine.String("clear")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a review by \"ana\" in lane \"clear\" on a draft", Values: []brine.Value{brine.String("ana"), brine.String("clear")}, Pattern: "a review by {} in lane {} on a draft", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("clear"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+				{Keyword: brine.Then, Text: "its row is in \"waiting\"", Values: []brine.Value{brine.String("waiting")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("waiting"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its status is \"Draft\"", Values: []brine.Value{brine.String("Draft")}, Pattern: "its status is {}", Slots: []brine.SlotSpec{{Value: brine.String("Draft"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its button is \"Open\"", Values: []brine.Value{brine.String("Open")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Open"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "its why line is \"ana hasn't marked it ready for review.\"", Values: []brine.Value{brine.String("ana hasn't marked it ready for review.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("ana hasn't marked it ready for review."), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
+// INBOX_053 is INBOX-053: A posted review on a draft stays under Reviewed
+var INBOX_053 = &brine.ExampleSpec{
+	ID:      "INBOX-053",
+	Hash:    "67b2",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R22", Text: "A review requested on a draft waits on others until its author marks it ready, and says so"},
+	Title:   "A posted review on a draft stays under Reviewed",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a review by \"ana\" in lane \"done\" on a draft", Values: []brine.Value{brine.String("ana"), brine.String("done")}, Pattern: "a review by {} in lane {} on a draft", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("done"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+		{Keyword: brine.Then, Text: "its row is in \"done\"", Values: []brine.Value{brine.String("done")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("done"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its why line is \"You posted your review.\"", Values: []brine.Value{brine.String("You posted your review.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("You posted your review."), Reads: []int{0}}}},
+	},
+}
+
+// INBOX_054 is INBOX-054: A draft added by hand sits where its read puts it
+var INBOX_054 = &brine.ExampleSpec{
+	ID:      "INBOX-054",
+	Hash:    "2acd",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R22", Text: "A review requested on a draft waits on others until its author marks it ready, and says so"},
+	Title:   "A draft added by hand sits where its read puts it",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a review by \"ana\" in lane \"clear\" on a draft added by hand", Values: []brine.Value{brine.String("ana"), brine.String("clear")}, Pattern: "a review by {} in lane {} on a draft added by hand", Slots: []brine.SlotSpec{{Value: brine.String("ana"), Reads: []int{0}}, {Value: brine.String("clear"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+		{Keyword: brine.Then, Text: "its row is in \"skim\"", Values: []brine.Value{brine.String("skim")}, Pattern: "its row is in {}", Slots: []brine.SlotSpec{{Value: brine.String("skim"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its button is \"Approve\"", Values: []brine.Value{brine.String("Approve")}, Pattern: "its button is {}", Slots: []brine.SlotSpec{{Value: brine.String("Approve"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its why line is \"Still a draft. Every claim checked out. Spot-check one change and approve.\"", Values: []brine.Value{brine.String("Still a draft. Every claim checked out. Spot-check one change and approve.")}, Pattern: "its why line is {}", Slots: []brine.SlotSpec{{Value: brine.String("Still a draft. Every claim checked out. Spot-check one change and approve."), Reads: []int{0}}}},
+	},
+}
+
+// INBOX_055 is INBOX-055: A draft waits to be read
+var INBOX_055 = &brine.ExampleSpec{
+	ID:      "INBOX-055",
+	Hash:    "9b65",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R23", Text: "Your agent does not read a review requested on a draft until its author marks it ready"},
+	Title:   "A draft waits to be read",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "GitHub asks for my review of \"acme/api#12\", a draft", Values: []brine.Value{brine.String("acme/api#12")}, Pattern: "GitHub asks for my review of {}, a draft", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "Docket syncs", Pattern: "Docket syncs"},
+		{Keyword: brine.Then, Text: "the review of \"acme/api#12\" is in lane \"draft\"", Values: []brine.Value{brine.String("acme/api#12"), brine.String("draft")}, Pattern: "the review of {} is in lane {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}, {Value: brine.String("draft"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "your agent has read it \"no\"", Values: []brine.Value{brine.String("no")}, Pattern: "your agent has read it {}", Slots: []brine.SlotSpec{{Value: brine.String("no"), Reads: []int{0}}}},
+	},
+}
+
+// INBOX_056 is INBOX-056: Read once it is marked ready
+var INBOX_056 = &brine.ExampleSpec{
+	ID:      "INBOX-056",
+	Hash:    "da29",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R23", Text: "Your agent does not read a review requested on a draft until its author marks it ready"},
+	Title:   "Read once it is marked ready",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the review of \"acme/api#12\" waits in lane \"draft\"", Values: []brine.Value{brine.String("acme/api#12"), brine.String("draft")}, Pattern: "the review of {} waits in lane {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}, {Value: brine.String("draft"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the author marks it ready and Docket syncs", Pattern: "the author marks it ready and Docket syncs"},
+		{Keyword: brine.Then, Text: "your agent has read it \"yes\"", Values: []brine.Value{brine.String("yes")}, Pattern: "your agent has read it {}", Slots: []brine.SlotSpec{{Value: brine.String("yes"), Reads: []int{0}}}},
+	},
+}
+
+// INBOX_057 is INBOX-057: A push to a draft waits for ready
+var INBOX_057 = &brine.ExampleSpec{
+	ID:      "INBOX-057",
+	Hash:    "f014",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R23", Text: "Your agent does not read a review requested on a draft until its author marks it ready"},
+	Title:   "A push to a draft waits for ready",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "the review of \"acme/api#12\" read at commit \"aaa111\"", Values: []brine.Value{brine.String("acme/api#12"), brine.String("aaa111")}, Pattern: "the review of {} read at commit {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}, {Value: brine.String("aaa111"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the author turns it back to a draft, pushes commit \"bbb222\" and Docket syncs", Values: []brine.Value{brine.String("bbb222")}, Pattern: "the author turns it back to a draft, pushes commit {} and Docket syncs", Slots: []brine.SlotSpec{{Value: brine.String("bbb222"), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the review of \"acme/api#12\" is read at commit \"aaa111\"", Values: []brine.Value{brine.String("acme/api#12"), brine.String("aaa111")}, Pattern: "the review of {} is read at commit {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}, {Value: brine.String("aaa111"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "it is in lane \"draft\"", Values: []brine.Value{brine.String("draft")}, Pattern: "it is in lane {}", Slots: []brine.SlotSpec{{Value: brine.String("draft"), Reads: []int{0}}}},
+	},
+}
+
+// INBOX_058 is INBOX-058: A draft added by hand is read at once
+var INBOX_058 = &brine.ExampleSpec{
+	ID:      "INBOX-058",
+	Hash:    "f321",
+	Feature: "INBOX",
+	Spec:    "specs/inbox.feature",
+	Rule:    brine.RuleSpec{ID: "R23", Text: "Your agent does not read a review requested on a draft until its author marks it ready"},
+	Title:   "A draft added by hand is read at once",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "\"acme/api#12\" is a draft", Values: []brine.Value{brine.String("acme/api#12")}, Pattern: "{} is a draft", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "I add \"acme/api#12\" by hand", Values: []brine.Value{brine.String("acme/api#12")}, Pattern: "I add {} by hand", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#12"), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "your agent has read it \"yes\"", Values: []brine.Value{brine.String("yes")}, Pattern: "your agent has read it {}", Slots: []brine.SlotSpec{{Value: brine.String("yes"), Reads: []int{0}}}},
+	},
+}
+
 // INBOX_EXAMPLES is every example in specs/inbox.feature.
-var INBOX_EXAMPLES = []*brine.ExampleSpec{INBOX_001, INBOX_003, INBOX_004, INBOX_005, INBOX_006, INBOX_007, INBOX_008, INBOX_009, INBOX_010, INBOX_011, INBOX_012, INBOX_013, INBOX_014, INBOX_015, INBOX_016, INBOX_017, INBOX_018, INBOX_019, INBOX_020, INBOX_021, INBOX_022, INBOX_023, INBOX_024, INBOX_025, INBOX_026, INBOX_027, INBOX_028, INBOX_029, INBOX_030, INBOX_031, INBOX_032, INBOX_033, INBOX_034, INBOX_035, INBOX_036, INBOX_037, INBOX_038, INBOX_039, INBOX_040, INBOX_041, INBOX_042, INBOX_044, INBOX_045, INBOX_046, INBOX_047, INBOX_048, INBOX_050}
+var INBOX_EXAMPLES = []*brine.ExampleSpec{INBOX_001, INBOX_003, INBOX_004, INBOX_005, INBOX_006, INBOX_007, INBOX_008, INBOX_009, INBOX_010, INBOX_011, INBOX_012, INBOX_013, INBOX_014, INBOX_015, INBOX_016, INBOX_017, INBOX_018, INBOX_019, INBOX_020, INBOX_021, INBOX_022, INBOX_023, INBOX_024, INBOX_025, INBOX_026, INBOX_027, INBOX_028, INBOX_029, INBOX_030, INBOX_031, INBOX_032, INBOX_033, INBOX_034, INBOX_035, INBOX_036, INBOX_037, INBOX_038, INBOX_039, INBOX_040, INBOX_041, INBOX_042, INBOX_044, INBOX_045, INBOX_046, INBOX_047, INBOX_048, INBOX_050, INBOX_051, INBOX_052, INBOX_053, INBOX_054, INBOX_055, INBOX_056, INBOX_057, INBOX_058}
