@@ -148,7 +148,7 @@ export function renderReview(S) {
     h("span.grow"),
     h("a.top-link", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "On GitHub"),
     v.self ? h("a.top-link", { href: mineHref(v.key) }, "Your pull request")
-      : h("a.top-link", { href: "#/", onclick: (ev) => { ev.preventDefault(); post("/api/remove", { key: v.key }).then(() => go("#/")); } }, "Remove from the queue"));
+      : h("a.top-link", { href: "#/", onclick: (ev) => { ev.preventDefault(); post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)); } }, "Remove from the queue"));
 
   const banners = [
     v.summary.pushed && v.status !== "reading" && v.status !== "queued" && h("div.banner.red", v.self
@@ -439,8 +439,8 @@ function waiting(v) {
     return h("div.block",
       h("h1.title", "This one could not be read"),
       h("pre.code.out", v.error),
-      h("div.row", h("button.btn.primary", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true)) }, "Try again"),
-        !v.self && h("button.btn.quiet", { onclick: () => post("/api/remove", { key: v.key }).then(() => go("#/")) }, "Remove from the queue")));
+      h("div.row", h("button.btn.primary", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true)).catch((e) => toast(e.message)) }, "Try again"),
+        !v.self && h("button.btn.quiet", { onclick: () => post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)) }, "Remove from the queue")));
   }
   if (v.self) {
     return h("div.block",
@@ -648,7 +648,7 @@ function readingOrder(v, want) {
       const spot = () => {
         const pick = hunks[Math.floor(Math.random() * hunks.length)];
         sample.replaceChildren(h("div.block", h("div.label", "One hunk, picked at random"), code(v)(pick),
-          h("label.check", h("input", { type: "checkbox", checked: !!v.audited[s.id], onchange: (e) => post("/api/audit", { key: v.key, section: s.id, done: e.target.checked }) }),
+          h("label.check", h("input", { type: "checkbox", checked: !!v.audited[s.id], onchange: (e) => { const box = e.target; post("/api/audit", { key: v.key, section: s.id, done: box.checked }).catch((err) => { box.checked = !box.checked; toast(err.message); }); } }),
             "I checked this hunk and the proof holds for it")));
       };
       const lid = h("div.row", { class: "base gap-m" },

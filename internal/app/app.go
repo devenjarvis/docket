@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/devenjarvis/docket/internal/config"
@@ -33,6 +32,28 @@ type App struct {
 	Server *server.Server
 	Engine *review.Engine
 	Home   string
+
+	// temp is set when Home is a directory this run made for the demo.
+	temp bool
+}
+
+// Close waits, for at most ten seconds, for the engine and the server's
+// background syncs to stop, then removes the demo's throwaway home. Call it
+// after the context given to Start has ended.
+func (a *App) Close() {
+	done := make(chan struct{})
+	go func() {
+		a.Server.Wait()
+		a.Engine.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+	}
+	if a.temp {
+		_ = os.RemoveAll(a.Home)
+	}
 }
 
 // Start builds the engine and server and begins watching for pull requests.
@@ -50,13 +71,15 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 	}
 	var ghc gh.Client = gh.CLI{}
 	var prep repo.Preparer = repo.Git{Home: home}
+	temp := false
 	if opts.Demo {
 		if os.Getenv("DOCKET_HOME") == "" {
-			home = filepath.Join(os.TempDir(), "docket-demo")
-			_ = os.RemoveAll(home)
-			if err := os.MkdirAll(home, 0o755); err != nil {
+			// A fresh directory of the demo's own each run: a fixed name in
+			// a shared temp directory could be someone else's.
+			if home, err = os.MkdirTemp("", "docket-demo-"); err != nil {
 				return nil, err
 			}
+			temp = true
 			// config reads DOCKET_HOME, so settings changed in a demo run stay
 			// in the demo's directory.
 			_ = os.Setenv("DOCKET_HOME", home)
@@ -126,8 +149,15 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		return c.Pair()
 	}
 	eng.Voice = config.Voice
-	c, _ := config.Read()
+	// Every setting above is read fresh with its error dropped, which is safe
+	// only because config.Read falls back to the last settings that parsed.
+	// So refuse to start on a config.json that never parsed: its defaults
+	// would turn run-code and switched-off repositories back on.
+	c, err := config.Read()
+	if err != nil {
+		return nil, err
+	}
 	srv.StartedPoll, srv.StartedWorkers = c.Poll(), c.Workers()
 	eng.Start(ctx, c.Workers(), time.Duration(c.Poll())*time.Second)
-	return &App{Server: srv, Engine: eng, Home: home}, nil
+	return &App{Server: srv, Engine: eng, Home: home, temp: temp}, nil
 }

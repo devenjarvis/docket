@@ -270,6 +270,11 @@ func Changed(hunks []Hunk) int {
 // HasNewLine reports whether line n exists on the new side of f's diff, which
 // is what GitHub needs to attach a comment there.
 func HasNewLine(f File, n int) bool {
+	if n <= 0 {
+		// Removed lines have no new-side number and carry 0 there: line 0
+		// is "no line", not a match for them.
+		return false
+	}
 	for _, h := range f.Hunks {
 		for _, l := range h.Lines {
 			if l.New == n {

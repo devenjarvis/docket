@@ -57,6 +57,9 @@ func (c CLI) bin() string {
 	return "gh"
 }
 
+// waitDelay is how long a killed gh's children may keep its output open.
+const waitDelay = 2 * time.Second
+
 // ErrNoGH means the gh CLI is missing or not signed in.
 var ErrNoGH = errors.New("the GitHub CLI (gh) is not installed or not signed in: run `gh auth login`")
 
@@ -64,6 +67,9 @@ func (c CLI) api(ctx context.Context, stdin []byte, out any, args ...string) err
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.bin(), append([]string{"api"}, args...)...)
+	// Without this, a helper gh started that still holds the output pipe
+	// keeps Run waiting long after the timeout killed gh itself.
+	cmd.WaitDelay = waitDelay
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if stdin != nil {
@@ -118,12 +124,26 @@ type searchItem struct {
 	} `json:"user"`
 }
 
+// search returns every match, page by page. GitHub's search stops at 1,000
+// results, which is ten pages of 100.
 func (c CLI) search(ctx context.Context, q string) ([]searchItem, error) {
-	var res struct {
-		Items []searchItem `json:"items"`
+	const perPage, maxPages = 100, 10
+	var all []searchItem
+	for page := 1; page <= maxPages; page++ {
+		var res struct {
+			Items []searchItem `json:"items"`
+		}
+		err := c.api(ctx, nil, &res, "-X", "GET", "search/issues", "-f", "q="+q,
+			"-f", fmt.Sprintf("per_page=%d", perPage), "-f", "sort=updated", "-f", fmt.Sprintf("page=%d", page))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, res.Items...)
+		if len(res.Items) < perPage {
+			break
+		}
 	}
-	err := c.api(ctx, nil, &res, "-X", "GET", "search/issues", "-f", "q="+q, "-f", "per_page=100", "-f", "sort=updated")
-	return res.Items, err
+	return all, nil
 }
 
 func (c CLI) Assigned(ctx context.Context) ([]model.PR, error) {

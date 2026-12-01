@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -86,7 +88,8 @@ type Engine struct {
 	queue    chan string
 	queued   map[string]bool
 	cancels  map[string]context.CancelFunc
-	sweeping map[string]bool // pull requests whose old checkouts a sweep is removing
+	readSeq  map[string]uint64 // which read of a key owns its entry in cancels
+	sweeping map[string]bool   // pull requests whose old checkouts a sweep is removing
 	viewer   string
 	syncErr  string
 	lastSync time.Time
@@ -257,6 +260,19 @@ func (e *Engine) enqueueLocked(key string) {
 	case e.queue <- key:
 		e.queued[key] = true
 	default:
+		// The queue is full. Sync queues whatever is still waiting again.
+	}
+}
+
+// requeueWaiting queues every review that waits to be read and is not in the
+// queue: one that found the queue full when it was first queued.
+func (e *Engine) requeueWaiting() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for key, r := range e.reviews {
+		if r.Status == "queued" && e.cancels[key] == nil {
+			e.enqueueLocked(key)
+		}
 	}
 }
 
@@ -267,6 +283,7 @@ func (e *Engine) Sync(ctx context.Context) error {
 	if err == nil {
 		e.sweep(ctx)
 	}
+	e.requeueWaiting()
 	var mineErr error
 	if err == nil {
 		mineErr = e.syncMine(ctx)
@@ -775,7 +792,16 @@ func (e *Engine) get(key string) (*model.Review, bool) {
 	if !ok {
 		return nil, false
 	}
+	// The copy is read outside the lock (composed, encoded as JSON) while
+	// the live review's maps and slices keep changing: copy those too.
 	cp := *r
+	cp.Answers = maps.Clone(r.Answers)
+	cp.Seconds = maps.Clone(r.Seconds)
+	cp.Audited = maps.Clone(r.Audited)
+	cp.Notes = slices.Clone(r.Notes)
+	cp.Asks = slices.Clone(r.Asks)
+	cp.Slice = slices.Clone(r.Slice)
+	cp.Lenses = slices.Clone(r.Lenses)
 	return &cp, true
 }
 

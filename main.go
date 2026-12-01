@@ -18,6 +18,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"github.com/devenjarvis/docket/internal/app"
 	"github.com/devenjarvis/docket/internal/config"
@@ -84,19 +85,39 @@ func serve(ctx context.Context, addr string, demoMode bool) error {
 	if err != nil {
 		return err
 	}
+	defer a.Close()
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
 	}
+	if tcp, ok := ln.Addr().(*net.TCPAddr); ok && !tcp.IP.IsLoopback() {
+		// Docket has no sign-in: whoever reaches the port can merge, post
+		// reviews and set the agent command it runs.
+		fmt.Fprintf(os.Stderr, "docket: WARNING: %s is not a loopback address. Docket has no sign-in, so anyone who can reach this port can act as you.\n", ln.Addr())
+	}
 	fmt.Fprintf(os.Stderr, "docket: open http://%s  (data in %s)\n", ln.Addr(), a.Home)
-	srv := &http.Server{Handler: server.LocalOnly(a.Server.Handler())}
+	srv := &http.Server{
+		Handler: server.LocalOnly(a.Server.Handler()),
+		// No WriteTimeout: /api/events streams for as long as the page is open.
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	stopped := make(chan struct{})
 	go func() {
+		defer close(stopped)
 		<-ctx.Done()
-		_ = srv.Close()
+		// Let a merge or a review that is being posted finish; the event
+		// streams never end on their own, so Close cuts what is left.
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(sctx); err != nil {
+			_ = srv.Close()
+		}
 	}()
 	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
+	<-stopped
 	return nil
 }
 

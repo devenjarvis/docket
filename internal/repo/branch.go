@@ -29,6 +29,10 @@ type Branch struct {
 // ErrMoved means the branch on GitHub moved since Start: someone pushed.
 var ErrMoved = errors.New("the pull request's branch moved: someone pushed to it")
 
+// ErrRewrite means the checkout's git configuration rewrites URLs, so a push
+// could land somewhere other than the pull request's repository.
+var ErrRewrite = errors.New("the checkout's git configuration rewrites URLs, so Docket will not push from it")
+
 // ErrNotOnTop means a commit does not descend from the checkout's start.
 var ErrNotOnTop = errors.New("the commit does not build on the branch's head")
 
@@ -168,8 +172,28 @@ func (g Git) Push(ctx context.Context, b Branch, pr model.PR, from, to string) e
 	if pr.HeadRef == "" {
 		return errors.New("the pull request has no head branch")
 	}
+	if err := b.noRewrites(ctx); err != nil {
+		return err
+	}
 	_, err := b.git(ctx, "push", b.Remote, to+":refs/heads/"+pr.HeadRef)
 	return pushError(err)
+}
+
+// noRewrites refuses to push when the checkout's own git configuration
+// rewrites URLs. Docket makes that configuration and never sets a rewrite, so
+// one there was written by the agent from its shell, and
+// url.<other>.insteadOf would send the push, with the user's credentials, to
+// a repository of the agent's choosing. The user's global and system
+// configuration is theirs and is left to work as they set it.
+func (b Branch) noRewrites(ctx context.Context) error {
+	for _, scope := range []string{"--local", "--worktree"} {
+		// An error here is "no such key" (or no worktree scope): nothing set.
+		out, _ := b.git(ctx, "config", scope, "--name-only", "--get-regexp", `^url\..*\.(insteadof|pushinsteadof)$`)
+		if keys := strings.Fields(out); len(keys) > 0 {
+			return fmt.Errorf("%w: %s", ErrRewrite, strings.Join(keys, ", "))
+		}
+	}
+	return nil
 }
 
 // pushError tells a branch that moved from a push the remote refused for
