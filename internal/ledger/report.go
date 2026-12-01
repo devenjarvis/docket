@@ -91,13 +91,19 @@ type Point struct {
 // (reviews and self-reviews), what they cost, and what the reviewer made of
 // the decisions in the reviews they signed.
 type StrategyRow struct {
-	Strategy   string  `json:"strategy"`
-	Reads      int     `json:"reads"`
-	Failed     int     `json:"failed"`
-	ReadMedian int     `json:"readMedian"`
-	Decisions  int     `json:"decisions"` // raised, in reads that finished
-	Dropped    int     `json:"dropped"`   // removed by a critic
-	Cost       float64 `json:"cost"`      // reported plus estimated, in dollars
+	Strategy   string `json:"strategy"`
+	Reads      int    `json:"reads"`
+	Failed     int    `json:"failed"`
+	ReadMedian int    `json:"readMedian"`
+	Decisions  int    `json:"decisions"` // raised, in reads that finished
+	Dropped    int    `json:"dropped"`   // removed by a critic
+	// Pair reads only: reads with one reader, and the merged decisions by
+	// who raised them.
+	OneReader   int     `json:"oneReader"`
+	OnlyBlind   int     `json:"onlyBlind"`
+	OnlySighted int     `json:"onlySighted"`
+	Both        int     `json:"both"`
+	Cost        float64 `json:"cost"` // reported plus estimated, in dollars
 	// Signed reviews read this way, the decisions in them, and how many of
 	// those the reviewer made blocking.
 	Signed          int `json:"signed"`
@@ -398,9 +404,15 @@ func Summarize(all []Entry, from, to time.Time, prices map[string]config.Price) 
 				sr.Failed++
 			} else {
 				sr.Decisions += e.Decisions
+				sr.OnlyBlind += e.OnlyBlind
+				sr.OnlySighted += e.OnlySighted
+				sr.Both += e.Both
 				stratReads[sr.Strategy] = append(stratReads[sr.Strategy], e.Seconds)
 			}
 			sr.Dropped += e.Dropped
+			if e.Readers == 1 {
+				sr.OneReader++
+			}
 			for _, lr := range e.Lenses {
 				l := lensOf(lr.ID, lr.Name)
 				l.Runs++

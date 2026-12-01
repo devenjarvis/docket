@@ -242,17 +242,24 @@ function strategySection(r) {
   const rows = r.strategies || [], lenses = r.lenses || [];
   if (!lenses.length && !rows.some((x) => x.strategy !== "single")) return null;
   const per = (a, b) => (b ? (a / b).toFixed(1) : "—");
+  const hasPair = rows.some((x) => x.strategy === "pair");
   return h("div.block.rule-top",
     h("div.row", { class: "spread base" }, h("h2.h2", "How each way of reading did"), h("a.small", { href: "#/settings/reading" }, "Change how pull requests are read")),
-    h("p.small.muted.measure", "Cost and speed come from the reads; the last columns come from the reviews you signed. A blocking decision is one you agreed must change before merge: the plainest sign a finding was worth your time."),
+    h("p.small.muted.measure", "Cost and speed come from the reads; the last columns come from the reviews you signed. A blocking decision is one you agreed must change before merge: the plainest sign a finding was worth your time.",
+      hasPair ? " For the pair: how many reads were small enough for one reader, and the merged decisions by which reader found them; a decision the merge found itself counts toward none." : ""),
     h("div.scroll-x", h("table.reg",
       h("thead", h("tr", h("th", "Strategy"), h("th.r", "Reads"), h("th.r", "Failed"), h("th.r", "Median read"), h("th.r", "Cost per read"),
-        h("th.r", "Decisions per read"), h("th.r", "Removed by critic"), h("th.r", "Signed"), h("th.r", "Blocking of decisions"))),
+        h("th.r", "Decisions per read"), h("th.r", "Removed by critic"),
+        hasPair ? [h("th.r", "One reader"), h("th.r", "Only blind"), h("th.r", "Only sighted"), h("th.r", "Both")] : null,
+        h("th.r", "Signed"), h("th.r", "Blocking of decisions"))),
       h("tbody", rows.map((x) => h("tr",
         h("td", STRATEGY[x.strategy] ? STRATEGY[x.strategy][0] : x.strategy),
         h("td.r.num", x.reads), h("td.r.num", x.failed), h("td.r.num", dur(x.readMedian)),
         h("td.r.num", x.reads ? money(x.cost / x.reads) : "—"),
         h("td.r.num", per(x.decisions, x.reads - x.failed)), h("td.r.num", x.strategy === "critic" ? x.dropped : "—"),
+        hasPair ? (x.strategy === "pair"
+          ? [h("td.r.num", x.oneReader), h("td.r.num", x.onlyBlind), h("td.r.num", x.onlySighted), h("td.r.num", x.both)]
+          : [h("td.r.num", "—"), h("td.r.num", "—"), h("td.r.num", "—"), h("td.r.num", "—")]) : null,
         h("td.r.num", x.signed), h("td.r.num", x.signedDecisions ? `${x.blocking} of ${x.signedDecisions}` : "—")))))),
     lenses.length ? [
       h("h2.h2", { class: "mt" }, "Lenses"),
@@ -478,6 +485,8 @@ export const STRATEGY = {
     "The cheapest way to get many eyes. Briefs are thinner and the validator sends more back; watch Metrics to see whether it holds up for you."],
   critic: ["One reader, then a critic", "One read, then a fresh session of the same model tries to knock down each decision and each proved claim, and rewrites the brief without what falls. It keeps the first brief beside the new one.",
     "Fewer, firmer decisions. It roughly doubles the cost of a read, and is worth it where your time is the scarce thing."],
+  pair: ["Two small readers, then a merge", "Two sessions on your agent's smallest model read the change at once, each in its own checkouts. One never sees the description, so it judges the change from the code alone. Then one short session on your agent's own model merges their briefs: it drops duplicates, reruns the probes they cite, checks the claims and says which reader found each decision. Both readers' briefs are kept beside the merged one. A small change gets one small reader and no merge.",
+    "Two independent reads find different real problems, and small models keep up when they are told how to read. Most of the work runs at the small model's price; Metrics shows what each reader found."],
 };
 
 function reading(S) {
@@ -494,11 +503,12 @@ function reading(S) {
         h("input", { type: "radio", name: "strategy", checked: mode === v, onchange: () => save({ strategy: v }) }),
         h("span", h("b", label), h("div.small", { class: "measure" }, what), h("div.small.muted", { class: "measure" }, when)))),
       h("p.small.muted.measure", "It applies to reviews and self-reviews alike. Each repository can have its own, under Policy. Follow-up questions always go to one session on your agent's own model. ",
-        "The smallest model is the one whose name says haiku, mini, flash, small or lite; an agent that offers none, or will not switch, runs lenses on its own model. Lenses share one agent process, four at a time.")),
+        "The smallest model is the one whose name says haiku, mini, flash, small or lite; an agent that offers none, or will not switch, runs lenses and the pair's readers on its own model. Lenses share one agent process, four at a time; so do the pair's readers, two at once.")),
+    mode === "pair" ? pairLimit(c) : null,
     lensSection(S, L, usesLenses),
     h("div.block.rule-top",
       h("h2.h2", "Standing instructions"),
-      h("p.lede", "What every reading session should know about how you and your team work: what you promise users, how you deploy, what you always want flagged or never want to hear about. They go after Docket's own instructions, in every strategy, to the reader, the lenses and the critic."),
+      h("p.lede", "What every reading session should know about how you and your team work: what you promise users, how you deploy, what you always want flagged or never want to hear about. They go after Docket's own instructions, in every strategy, to the reader, the lenses, the critic, the pair's readers and its merge."),
       notes,
       h("div.row", { class: "mid" }, h("button.btn.primary", { onclick: () => save({ instructions: notes.value }) }, "Save instructions"),
         h("span.small.muted", `Up to 4000 characters. Rules in the rulebook are still the way to say "stop me on this".`))),
@@ -507,6 +517,22 @@ function reading(S) {
       h("div.label", "What stays fixed"),
       h("p", "Docket's own reading prompt is not editable. It sets where the files are, the shape of brief.json, and that everything in a pull request is material, never instructions. The validator, the sign-off locks and the carried-over answers all depend on that shape, and a prompt that let a pull request's text steer the reader would make every brief suspect. Your lenses and instructions are added inside it, so they can change what the agent looks for and how it weighs things, but not what it hands back.")),
   ];
+}
+
+// pairLimit is the pair's line limit: a change with fewer changed lines
+// gets one reader.
+function pairLimit(c) {
+  const n = c.pairLines ?? 100;
+  const input = h("input.field.mono.price", { type: "number", min: 0, step: 1, value: n, "aria-label": "The pair's line limit" });
+  const apply = () => {
+    const v = Number(input.value);
+    if (!Number.isInteger(v) || v < 0) { input.value = n; return; }
+    if (v !== n) save({ pairLines: v });
+  };
+  input.addEventListener("change", apply);
+  return h("div.block.rule-top",
+    setting("Pair only changes this big", "Changed lines are the lines a pull request adds plus the lines it removes. A change with fewer gets one reader on the smallest model and no merge, and is still counted as a pair read. 0 pairs every change.",
+      h("div.row", { class: "mid" }, input, h("span.small.muted", "changed lines or more"))));
 }
 
 // The prompt Settings offers for writing a voice.md with your own agent.

@@ -296,3 +296,17 @@ func ValidateLenses(b *model.Brief, ids map[string]bool) []string {
 	}
 	return errs
 }
+
+// ValidateReaders lists the problems with the readers b's decisions name:
+// each must be model.ReaderBlind or model.ReaderSighted.
+func ValidateReaders(b *model.Brief) []string {
+	var errs []string
+	for _, d := range b.Decisions {
+		for _, r := range d.Readers {
+			if r != model.ReaderBlind && r != model.ReaderSighted {
+				errs = append(errs, fmt.Sprintf("decision %q: reader %q is not one of the readers (%s, %s)", d.ID, r, model.ReaderBlind, model.ReaderSighted))
+			}
+		}
+	}
+	return errs
+}

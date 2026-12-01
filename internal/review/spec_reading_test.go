@@ -2,9 +2,11 @@ package review_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -12,6 +14,8 @@ import (
 
 	"github.com/devenjarvis/brine/packages/brine"
 	"github.com/devenjarvis/docket/internal/acp/acptest"
+	"github.com/devenjarvis/docket/internal/brief"
+	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/ledger"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/review"
@@ -637,6 +641,427 @@ func TestREAD_052(t *testing.T) {
 					ran = "yes"
 				}
 				s.Equal(ran, s.Str("ran"))
+			})
+	})
+}
+
+// pairGH is the demo GitHub with one pull request waiting, whose changed
+// lines (additions plus deletions) and description the example sets.
+type pairGH struct {
+	demo.GitHub
+	key   string
+	lines int
+	body  *string
+}
+
+func (g pairGH) shape(p model.PR) model.PR {
+	p.Additions, p.Deletions = g.lines, 0
+	if g.body != nil {
+		p.Body = *g.body
+	}
+	return p
+}
+
+func (g pairGH) Assigned(ctx context.Context) ([]model.PR, error) {
+	all, err := g.GitHub.Assigned(ctx)
+	var out []model.PR
+	for _, p := range all {
+		if p.Key() == g.key {
+			out = append(out, g.shape(p))
+		}
+	}
+	return out, err
+}
+
+func (g pairGH) PR(ctx context.Context, owner, name string, n int) (model.PR, error) {
+	p, err := g.GitHub.PR(ctx, owner, name, n)
+	if err != nil {
+		return p, err
+	}
+	return g.shape(p), nil
+}
+
+// pairRead is one read of a pull request under the pair strategy.
+type pairRead struct {
+	key       string
+	strategy  string
+	limit     *int
+	lines     int
+	body      *string
+	agentDir  string // set: the pair spec agent below reads, else the demo's
+	home      string
+	view      *review.View
+	mustReady bool
+}
+
+func (r *pairRead) run(t *testing.T) {
+	t.Helper()
+	setup := []func(*review.Engine, string){withStrategy(r.strategy, ""), func(e *review.Engine, home string) {
+		e.GH = pairGH{GitHub: demo.GitHub{Home: home}, key: r.key, lines: r.lines, body: r.body}
+		e.Inbox = pairGH{GitHub: demo.GitHub{Home: home}, key: r.key, lines: r.lines, body: r.body}
+		if r.limit != nil {
+			limit := *r.limit
+			e.PairLines = func() int { return limit }
+		}
+		if r.agentDir != "" {
+			self, _ := os.Executable()
+			e.Agent = func() (string, string) {
+				return fmt.Sprintf("PAIR_SPEC_AGENT=1 PAIR_SPEC_DIR=%q %q -test.run=TestPairSpecAgentProcess", r.agentDir, self), "pair agent"
+			}
+		}
+	}}
+	var eng *review.Engine
+	eng, r.home = start(t, setup...)
+	if r.mustReady {
+		r.view = waitReady(t, eng, r.key)
+	} else {
+		r.view = waitDone(t, eng, r.key)
+	}
+}
+
+func (r *pairRead) readers() []model.PairReader {
+	if r.view == nil || r.view.Pair == nil {
+		return nil
+	}
+	return r.view.Pair.Readers
+}
+
+func (r *pairRead) reader(role string) (model.PairReader, bool) {
+	for _, pr := range r.readers() {
+		if pr.Role == role {
+			return pr, true
+		}
+	}
+	return model.PairReader{}, false
+}
+
+// prDescription is the "description" in a reader's pr.json.
+func prDescription(dir string) (string, error) {
+	b, err := os.ReadFile(filepath.Join(dir, "pr.json"))
+	if err != nil {
+		return "", err
+	}
+	var pr map[string]any
+	if err := json.Unmarshal(b, &pr); err != nil {
+		return "", err
+	}
+	d, _ := pr["description"].(string)
+	return d, nil
+}
+
+// The pair spec agent: this test binary again, started on
+// TestPairSpecAgentProcess with PAIR_SPEC_AGENT set. It tells the blind
+// reader, the sighted reader and the merge apart by brief.BlindMark,
+// brief.SightedMark and brief.MergePrefix (a retry prompt by the out
+// directory it names), and writes <dir>/<role>.json as that session's
+// brief.json. A session whose file is missing writes nothing, so it fails.
+
+type pairLog struct {
+	Role string `json:"role"`
+	Out  string `json:"out"`
+}
+
+func readPairLog(path string) []pairLog {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var out []pairLog
+	for _, line := range strings.Split(string(b), "\n") {
+		var e pairLog
+		if json.Unmarshal([]byte(line), &e) == nil && e.Out != "" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+var pairBriefPathRe = regexp.MustCompile(`(/[^\s"'\x60]+)/brief\.json`)
+
+// TestPairSpecAgentProcess is the pair spec agent, not a test.
+func TestPairSpecAgentProcess(t *testing.T) {
+	if os.Getenv("PAIR_SPEC_AGENT") == "" {
+		return
+	}
+	dir := os.Getenv("PAIR_SPEC_DIR")
+	logPath := filepath.Join(dir, "sessions.jsonl")
+	a := &acptest.Agent{}
+	a.Reply = func(prompt string) string {
+		var outs []string
+		for _, m := range pairBriefPathRe.FindAllStringSubmatch(prompt, -1) {
+			outs = append(outs, filepath.Clean(m[1]))
+		}
+		logged := readPairLog(logPath)
+		role, out := "", ""
+		switch {
+		case strings.HasPrefix(prompt, brief.MergePrefix):
+			role = "merged"
+			readerOut := map[string]bool{}
+			for _, e := range logged {
+				if e.Role != "merged" {
+					readerOut[e.Out] = true
+				}
+			}
+			for _, o := range outs {
+				if !readerOut[o] {
+					out = o
+					break
+				}
+			}
+		case strings.Contains(prompt, brief.BlindMark):
+			role = model.ReaderBlind
+		case strings.Contains(prompt, brief.SightedMark):
+			role = model.ReaderSighted
+		default:
+			// A retry: the session whose out directory it names.
+			for _, e := range logged {
+				for _, o := range outs {
+					if e.Out == o {
+						role, out = e.Role, o
+					}
+				}
+			}
+		}
+		if out == "" && len(outs) > 0 {
+			out = outs[0]
+		}
+		if role == "" || out == "" {
+			return "Done."
+		}
+		if f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
+			b, _ := json.Marshal(pairLog{Role: role, Out: out})
+			_, _ = f.Write(append(b, '\n'))
+			_ = f.Close()
+		}
+		if b, err := os.ReadFile(filepath.Join(dir, role+".json")); err == nil {
+			_ = os.MkdirAll(out, 0o755)
+			_ = os.WriteFile(filepath.Join(out, "brief.json"), b, 0o644)
+		}
+		return "Done."
+	}
+	_ = a.Serve(os.Stdin, os.Stdout)
+	os.Exit(0)
+}
+
+// markedBrief is the demo's brief of #4127 with its summary marked by who
+// wrote it, so the brief that stood can be told apart.
+func markedBrief(t *testing.T, who string) *model.Brief {
+	b := demoBrief(t)
+	b.Summary += " [" + who + "]"
+	return b
+}
+
+func briefWas(b *model.Brief) string {
+	if b == nil {
+		return "none"
+	}
+	for _, who := range []string{"merged", model.ReaderSighted, model.ReaderBlind} {
+		if strings.HasSuffix(b.Summary, " ["+who+"]") {
+			return who
+		}
+	}
+	return "unmarked"
+}
+
+// READ-053: Two readers and a merge
+func TestREAD_053(t *testing.T) {
+	r := &pairRead{mustReady: true}
+	brine.Scenario(t, specs.READ_053, "d00f", brine.NewSteps().
+		Given("the reading strategy is {strategy}", func(s *brine.Step) {
+			r.strategy = s.Str("strategy")
+		}).
+		And("the pair's line limit is {n}", func(s *brine.Step) {
+			n := s.Int("n")
+			r.limit = &n
+		}).
+		And("pull request {key} has {lines} changed lines", func(s *brine.Step) {
+			r.key, r.lines = s.Str("key"), s.Int("lines")
+		}).
+		When("the pull request is read", func(s *brine.Step) { r.run(t) }).
+		Then("the review's strategy is {strategy}", func(s *brine.Step) {
+			s.Equal(r.view.Strategy, s.Str("strategy"))
+		}).
+		And("it has {n} pair readers", func(s *brine.Step) {
+			s.Equal(len(r.readers()), s.Int("n"))
+		}).
+		And("every pair reader's model is the agent's smallest model {model}", func(s *brine.Step) {
+			want := s.Str("model")
+			s.Assert(len(r.readers()) > 0, "pair readers")
+			for _, pr := range r.readers() {
+				s.Equal(pr.Model, want)
+			}
+		}).
+		And("the review's model is not {model}", func(s *brine.Step) {
+			s.NotEqual(r.view.Model, s.Str("model"))
+		}).
+		And("it has {n} lens runs", func(s *brine.Step) {
+			s.Equal(len(r.view.Lenses), s.Int("n"))
+		}).
+		And("the review's out directory holds {a} and {b}", func(s *brine.Step) {
+			for _, f := range []string{s.Str("a"), s.Str("b")} {
+				_, err := os.Stat(filepath.Join(r.view.OutDir, f))
+				s.NoError(err)
+			}
+		}).
+		And("the ledger's read entry has strategy {strategy} and {n} readers", func(s *brine.Step) {
+			strategy, n := s.Str("strategy"), s.Int("n")
+			e, ok := ledgerEntry(t, r.home, ledger.KindRead, prNumber(t, r.key))
+			s.Assert(ok, "a read entry")
+			s.Equal(e.Strategy, strategy)
+			s.Equal(e.Readers, n)
+		}))
+}
+
+// READ-054: Only the sighted reader gets the description
+func TestREAD_054(t *testing.T) {
+	r := &pairRead{mustReady: true}
+	brine.Scenario(t, specs.READ_054, "0354", brine.NewSteps().
+		Given("the reading strategy is {strategy}", func(s *brine.Step) {
+			r.strategy = s.Str("strategy")
+		}).
+		And("pull request {key} has {lines} changed lines and the description {description}", func(s *brine.Step) {
+			body := s.Str("description")
+			r.key, r.lines, r.body = s.Str("key"), s.Int("lines"), &body
+		}).
+		When("the pull request is read", func(s *brine.Step) { r.run(t) }).
+		Then("the blind reader's pr.json has the description {description}", func(s *brine.Step) {
+			want := s.Str("description")
+			pr, ok := r.reader(model.ReaderBlind)
+			s.Assert(ok, "a blind reader")
+			if ok {
+				got, err := prDescription(pr.Dir)
+				s.NoError(err)
+				s.Equal(got, want)
+			}
+		}).
+		And("the sighted reader's pr.json has the description {description}", func(s *brine.Step) {
+			want := s.Str("description")
+			pr, ok := r.reader(model.ReaderSighted)
+			s.Assert(ok, "a sighted reader")
+			if ok {
+				got, err := prDescription(pr.Dir)
+				s.NoError(err)
+				s.Equal(got, want)
+			}
+		}).
+		And("the two readers' head checkouts are {are}", func(s *brine.Step) {
+			want := s.Str("are")
+			blind, _ := r.reader(model.ReaderBlind)
+			sighted, _ := r.reader(model.ReaderSighted)
+			s.Assert(blind.Head != "" && sighted.Head != "", "both readers have a head checkout")
+			got := "same"
+			if blind.Head != sighted.Head {
+				got = "different"
+			}
+			s.Equal(got, want)
+		}))
+}
+
+// READ-055: The line limit
+func TestREAD_055(t *testing.T) {
+	brine.ScenarioRows(t, specs.READ_055, "dea4", func(row *brine.RowSpec) *brine.Steps {
+		r := &pairRead{mustReady: true}
+		return brine.NewSteps().
+			Given("the reading strategy is {strategy}", func(s *brine.Step) {
+				r.strategy = s.Str("strategy")
+			}).
+			And("the pair's line limit is {limit}", func(s *brine.Step) {
+				n := s.Int("limit")
+				r.limit = &n
+			}).
+			And("pull request {key} has {lines} changed lines", func(s *brine.Step) {
+				r.key, r.lines = s.Str("key"), s.Int("lines")
+			}).
+			When("the pull request is read", func(s *brine.Step) { r.run(t) }).
+			Then("the review's strategy is {strategy}", func(s *brine.Step) {
+				s.Equal(r.view.Strategy, s.Str("strategy"))
+			}).
+			And("it has {readers} pair readers", func(s *brine.Step) {
+				s.Equal(len(r.readers()), s.Int("readers"))
+			}).
+			And("the merge is {merge}", func(s *brine.Step) {
+				want := s.Str("merge")
+				s.Assert(r.view.Pair != nil, "a pair run")
+				if r.view.Pair != nil {
+					s.Equal(r.view.Pair.Merge, want)
+				}
+			}).
+			And("the review's model is the smallest model: {small}", func(s *brine.Step) {
+				s.Equal(fmt.Sprint(r.view.Model == demo.DemoSmallModel), s.Str("small"))
+			})
+	})
+}
+
+// READ-056: Counting who found what
+func TestREAD_056(t *testing.T) {
+	r := &pairRead{agentDir: t.TempDir(), lines: 250}
+	brine.Scenario(t, specs.READ_056, "e986", brine.NewSteps().
+		Given("the reading strategy is {strategy}", func(s *brine.Step) {
+			r.strategy = s.Str("strategy")
+		}).
+		And("the merge's brief has decision {d1} from {r1}, {d2} from {r2}, {d3} from {r3} and {d4} from no reader", func(s *brine.Step) {
+			writeBrief(t, filepath.Join(r.agentDir, model.ReaderBlind+".json"), markedBrief(t, model.ReaderBlind))
+			writeBrief(t, filepath.Join(r.agentDir, model.ReaderSighted+".json"), markedBrief(t, model.ReaderSighted))
+			merged := markedBrief(t, "merged")
+			s.Assert(len(merged.Decisions) == 3, "the demo brief has 3 decisions")
+			// The fourth decision is the third again, under its own id.
+			d4 := merged.Decisions[2]
+			d4.ID, d4.Title = s.Str("d4"), d4.Title+" (seen by the merge)"
+			merged.Decisions = append(merged.Decisions, d4)
+			for i, pair := range [][2]string{{s.Str("d1"), s.Str("r1")}, {s.Str("d2"), s.Str("r2")}, {s.Str("d3"), s.Str("r3")}} {
+				merged.Decisions[i].ID = pair[0]
+				merged.Decisions[i].Readers = strings.Split(pair[1], ", ")
+			}
+			writeBrief(t, filepath.Join(r.agentDir, "merged.json"), merged)
+		}).
+		When("pull request {key} is read", func(s *brine.Step) {
+			r.key = s.Str("key")
+			r.run(t)
+		}).
+		Then("the ledger's read entry counts {blind} found only blind, {sighted} found only sighted and {both} found by both", func(s *brine.Step) {
+			blind, sighted, both := s.Int("blind"), s.Int("sighted"), s.Int("both")
+			e, ok := ledgerEntry(t, r.home, ledger.KindRead, prNumber(t, r.key))
+			s.Assert(ok, "a read entry")
+			s.Equal(e.OnlyBlind, blind)
+			s.Equal(e.OnlySighted, sighted)
+			s.Equal(e.Both, both)
+		}))
+}
+
+// READ-058: Failures in a pair
+func TestREAD_058(t *testing.T) {
+	brine.ScenarioRows(t, specs.READ_058, "c705", func(row *brine.RowSpec) *brine.Steps {
+		r := &pairRead{agentDir: t.TempDir()}
+		// session writes who's brief when it finishes; a failing one writes none.
+		session := func(s *brine.Step, who, does string) {
+			switch does {
+			case "finishes":
+				writeBrief(t, filepath.Join(r.agentDir, who+".json"), markedBrief(t, who))
+			case "fails":
+			default:
+				t.Fatalf("unknown outcome %q", does)
+			}
+		}
+		return brine.NewSteps().
+			Given("the reading strategy is {strategy}", func(s *brine.Step) {
+				r.strategy = s.Str("strategy")
+			}).
+			And("pull request {key} has {lines} changed lines", func(s *brine.Step) {
+				r.key, r.lines = s.Str("key"), s.Int("lines")
+			}).
+			And("the blind reader {blind}", func(s *brine.Step) { session(s, model.ReaderBlind, s.Str("blind")) }).
+			And("the sighted reader {sighted}", func(s *brine.Step) { session(s, model.ReaderSighted, s.Str("sighted")) }).
+			And("the merge {merge}", func(s *brine.Step) { session(s, "merged", s.Str("merge")) }).
+			When("the pull request is read", func(s *brine.Step) { r.run(t) }).
+			Then("the review is {status}", func(s *brine.Step) {
+				s.Equal(r.view.Status, s.Str("status"))
+			}).
+			And("its brief is {brief}", func(s *brine.Step) {
+				s.Equal(briefWas(r.view.Brief), s.Str("brief"))
+			}).
+			And("its error starts with {error}", func(s *brine.Step) {
+				want := s.Str("error")
+				s.Assert(strings.HasPrefix(r.view.Error, want), fmt.Sprintf("%q starts with %q", r.view.Error, want))
 			})
 	})
 }

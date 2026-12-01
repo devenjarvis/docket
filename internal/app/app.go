@@ -144,6 +144,10 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		c, _ := config.Read()
 		return c.Instructions
 	}
+	eng.PairLines = func() int {
+		c, _ := config.Read()
+		return c.Pair()
+	}
 	eng.Voice = config.Voice
 	// Every setting above is read fresh with its error dropped, which is safe
 	// only because config.Read falls back to the last settings that parsed.

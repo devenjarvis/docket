@@ -213,17 +213,21 @@
       ]
     },
     "internal/brief/spec_reading_test.go": {
-      "sha256": "f46f0c1871f05f5a10963529af0486d3246f9dea16fa267d6f9e68a9d9e1cf6d",
+      "sha256": "ee505d9745733b5fd6cd2a7c3a7e20c7f08492bc3d724552105075e47b33b4a4",
       "examples": {
         "READ-008": "8c666912899f17ea292fec5505549bd7fbe92885836308f0fd00073a939e8823",
         "READ-009": "e15fb82e1cb65da38f1b21cc7eee13e70366c9fdf3211d940064772f072ac685",
         "READ-010": "130167d0e5bda8476b8bc3857449654caa1f57d6f6da25c37e06d34525769cd8",
         "READ-011": "7e0a1bd8f1ee94c42252e05fd97aaaad32229578085baf04ec82659dc1da9359",
         "READ-012": "181e3f9d6d5f89b9e2866460c3e1ba9199cc15e938be52de9e5e33d46a300094",
-        "READ-015": "5a277450ae43ee4fc1bf99d2af31d9526aba1551f9a3b59f24957815d395b042",
-        "READ-016": "7ddfadb41ab74ddc624be07485f2c1a2e3366fb89b149bd6b7cef4357956aa52"
+        "READ-015": "871b513f62bfaca37951ccc8ed38f66b9978dea1c155395919b597fbde767046",
+        "READ-016": "7ddfadb41ab74ddc624be07485f2c1a2e3366fb89b149bd6b7cef4357956aa52",
+        "READ-057": "63cd13434677a52a7db08af42ffc4b7549f6324131cdaeae82e6e136dda4c416"
       },
-      "red": [],
+      "red": [
+        "READ-015d@871b",
+        "READ-057@63cd"
+      ],
       "green": [
         "READ-008@8c66",
         "READ-009a@e15f",
@@ -232,9 +236,9 @@
         "READ-010@1301",
         "READ-011@7e0a",
         "READ-012@181e",
-        "READ-015a@5a27",
-        "READ-015b@5a27",
-        "READ-015c@5a27",
+        "READ-015a@871b",
+        "READ-015b@871b",
+        "READ-015c@871b",
         "READ-016@7ddf"
       ]
     },
@@ -353,7 +357,7 @@
       ]
     },
     "internal/ledger/spec_reading_test.go": {
-      "sha256": "1439995374c16a8253ed1e869fcd7902cdc594e1fbe145b1db16da1b41b75014",
+      "sha256": "e30fe9fa2fc122e7e296b691176b18708ea087c00189e7951e87f0faf6c0b849",
       "examples": {
         "READ-039": "a03ed85c2bbea79431d21467c381f52229a3db920fa7018719143e9c10bf201b",
         "READ-040": "967b310affc4382ac9ea4826dc989d60ba690b7dbc162411cf1ae87db31d0411",
@@ -365,10 +369,13 @@
         "READ-047": "0012d4c246e55e957f07bfd1e012df6f4e5eb962322795eafd92e5cb9f4936f0",
         "READ-048": "2317f7b7631e225514e33b375732901911944851c0fdbc112a7d4e799439251f",
         "READ-049": "55d0dcffda039355abba000e24a72331d9db0010854058b9f09e0809a3263ba1",
-        "READ-050": "b554d1dbfa6fab933c15e7d52a56156e0fe151049315f1903493c15a5aa605dc",
-        "READ-051": "40f3eee6f226528752e229ac1bac6ad0b57711bbbcbf1060ce7a2b7aa1027781"
+        "READ-050": "96281c1b94c02c28ebe32c7ccb0c545e84be4477ff8323b19fb49017ef3f1d5d",
+        "READ-051": "0088b40dfd50ebcdae15642cc67f30614ad820f0307d3deb846ff5a7f20a1c1d",
+        "READ-059": "f85ea493f8cc5541181d1e3d60ede956330004f41a06f63ef1fec90968571283"
       },
-      "red": [],
+      "red": [
+        "READ-059@f85e"
+      ],
       "green": [
         "READ-039@a03e",
         "READ-040@967b",
@@ -387,8 +394,8 @@
         "READ-047e@0012",
         "READ-048@2317",
         "READ-049@55d0",
-        "READ-050@b554",
-        "READ-051@40f3"
+        "READ-050@9628",
+        "READ-051@0088"
       ]
     },
     "internal/lens/spec_reading_test.go": {
@@ -837,7 +844,7 @@
       ]
     },
     "internal/review/spec_reading_test.go": {
-      "sha256": "be488efc8b2ec2f17bef6c44ab695059d45cf38580ac9f3502f75577322af57d",
+      "sha256": "1ed232718f6eec77dce2df20e3c5ac42af427f1a48673ff00efd50750c98ac53",
       "examples": {
         "READ-002": "f5fe8bb0a201de9c9bdde6baea1f4fb41cade5dc0fa80edc5515e25f57877284",
         "READ-003": "4f7ae1f93d848f438072d60c9ba7701932d666417d41e5a30bebd1f61ef585a7",
@@ -852,11 +859,26 @@
         "READ-037": "e8f6b1bb93d6cbc16e24ca53774a6610d7b67540562130c07982afb1b0d762e1",
         "READ-038": "7f7e5a0fccb0aa0012813c9a569363ab9bedc65758a511929c32e72c3c54bdc2",
         "READ-041": "c84a58a449ab048acf268184028992e7e167d6bc35284fe26eed47dc5560dab3",
-        "READ-052": "3b5a343fdba6bf5bfc2504775d80a52e93b47d1467845dbc3266f2f83402e459"
+        "READ-052": "3b5a343fdba6bf5bfc2504775d80a52e93b47d1467845dbc3266f2f83402e459",
+        "READ-053": "d00fd0cf2f15b68440b42638b5cd559d24f731c46fb3855b7e58e46975bed759",
+        "READ-054": "03542d549833e014f18bc3809ac498ef7c1e8814d06ae42c369f82341999cea2",
+        "READ-055": "dea400f6a8d4bef7fe01ec3375d29229da43cc8e090a5cca58d8fa65d9252682",
+        "READ-056": "e986fee24a9f2b9a42079a5c075c56bc9aec9730e936abc08cd952783ecfa644",
+        "READ-058": "c70525c67b34e8571aaf9264275f690166a280cc89471409014b6633317cec52"
       },
       "red": [
-        "READ-052a@3b5a",
-        "READ-052c@3b5a"
+        "READ-053@d00f",
+        "READ-054@0354",
+        "READ-055a@dea4",
+        "READ-055b@dea4",
+        "READ-055c@dea4",
+        "READ-055d@dea4",
+        "READ-056@e986",
+        "READ-058a@c705",
+        "READ-058b@c705",
+        "READ-058c@c705",
+        "READ-058d@c705",
+        "READ-058e@c705"
       ],
       "green": [
         "READ-002@f5fe",
@@ -878,7 +900,9 @@
         "READ-037f@e8f6",
         "READ-038@7f7e",
         "READ-041@c84a",
+        "READ-052a@3b5a",
         "READ-052b@3b5a",
+        "READ-052c@3b5a",
         "READ-052d@3b5a"
       ]
     },
@@ -1093,7 +1117,7 @@
       ]
     },
     "internal/server/spec_server_test.go": {
-      "sha256": "7898b06d71a64d970902d96dea4f792e07fd6fd34dc9fde2fce375748b9648e7",
+      "sha256": "5b5e4b139f35eab2e24473f71599f292fdc2f84ac59d5b4de7a5fde19fdbc0fb",
       "examples": {
         "API-001": "0ba1466a9a99cb0ea72597daa02af24945a7eaccfdd5158f9dcf2f24950193ea",
         "API-002": "355cdd39f0e66618b2fc9c49dda0066abe408aa2a82dc86709ee36c8eddb4ac3",
@@ -1101,21 +1125,21 @@
         "API-004": "18b6eefe1ce57f365d5c96ea3ed72e202c84e007da1751dc2491e3bc866be13c",
         "API-005": "eca897ccc7d538f131d96c98d4f75acf8a09450b4f2272575acc477416edfe85",
         "API-006": "7bf4d2c617d88a5add305c39bea8d4b3b05379e77af9ed6ebcb8ccd3c3411e99",
-        "API-007": "deac868b504df6df7d67cee9f2bf27f4fac98529dcedc43990a179d9b6bb33bd",
-        "API-008": "b3512f3c8b9f6ff032fa634c1d5729f35e0345bdb8b91e3df947ce296e65d97c",
+        "API-007": "d92ee49734062b557d5c4fa6c968a2b6df52a3d5cecc0210e3a8d2a836cf84bd",
+        "API-008": "74f0d992a2d4e4d72627fc826e5b26c6fdf920bcdc7ddf3aad7f58c8b569ae92",
         "API-009": "b7ee9aa0d97bbb22c8899ae5626c8045cdf3a1e1deb36334c3c54042ada41e0a",
         "API-010": "94f349d18269800a0a05c8ca29d227f3f633751425dedfb5a3f04696e1f58bfb",
         "API-011": "25b361b54035c6e0b35a369dc357ae54ca489f620857a55287e21e539b923317",
         "API-012": "5a3f8321e5ef8383f73e2b6e8f1f2569a29d706e1af51093c59040e2faa7850f",
         "API-013": "d8a4dfb66374bd2ddc52854ab6d5853983b181ab0300f4938766b92a466be36f",
-        "API-014": "0826566dfddcaddaad66dcf37a639402b9dd76cf340a30e3d0c6258d400156f9",
+        "API-014": "a99739ab0aef3ffc8db6406ecdd8d86a6a30e71ed487cf09b15504f826983112",
         "API-015": "17008cf21b80de75a0bc85af218431384bfc880da49c0e6dfb693c7bd3826d78",
         "API-016": "a9120bc94f9141096899ebed1a3f3a60a358beed405c1930df7251bc99d9ccee",
         "API-017": "eba7a90cbe7bab73816403fe2f4375aa187db2a85d224ea4815541d0d60629c1",
         "API-018": "9d5730c80745adc34006a1c31285ce938fba648f3ba45e73ead909b11cb70786",
         "API-019": "eae773a3a2ca78ad367fbcf2e64866b0b3a1a2a560f65286edfbd91da49b05cb",
         "API-020": "58f43d0b0cef148de18f2a1449686d4ec7a23d5a621897737f55801c3df01376",
-        "API-021": "06315a6f8900299c6c7a69101daf5aabb15a16b02a077f2186e67e76500288c8",
+        "API-021": "41a571d7176de095f9ff02882a46235861d9a02c57bbf3a9f74c03208a0f8944",
         "API-022": "37b9535fb65dd9c846010ee68da573d8eb90ff0929f14718ee5e6c3d98d21c80",
         "API-023": "8a66b2c947a575ff7b8f06a72669bc7ab0c00b134560208dc52bf77bcd67c815",
         "API-024": "6e94f71acefb9fd1a54d3d203ae986ec0576071a65071cc06555b7371abd431b",
@@ -1133,10 +1157,17 @@
         "API-036": "e4d6333a8ede342c4aa2d8edcae24931bfbb0e0c0f568f53da9ed7e1856afe0c",
         "API-037": "67222b2cbd68b6820ea2651c57c7902e965f91c3d18ccfba2bb6a11735cf3dd6",
         "API-038": "542c5740720eadedb9c65504d7b6fcfe64f242f647c2a0949a982a532db789c4",
-        "API-039": "6e6ee39254fd41ea83010ac4f1c1957507fbcf2f229823abad5d0d9ee11b684d"
+        "API-039": "6e6ee39254fd41ea83010ac4f1c1957507fbcf2f229823abad5d0d9ee11b684d",
+        "API-040": "5d6e990c19b6a8f7a2094137ba7e75809d324745b40957267c1dd01fecf5846e",
+        "API-041": "743b9f6591a6c7491a16697e4f5c7cecabdea0b546f73cdd3a404290772f2f71"
       },
       "red": [
-        "API-017@eba7"
+        "API-007i@d92e",
+        "API-008@74f0",
+        "API-014e@a997",
+        "API-021d@41a5",
+        "API-040a@5d6e",
+        "API-041@743b"
       ],
       "green": [
         "API-001a@0ba1",
@@ -1164,15 +1195,14 @@
         "API-005f@eca8",
         "API-005g@eca8",
         "API-006@7bf4",
-        "API-007a@deac",
-        "API-007b@deac",
-        "API-007c@deac",
-        "API-007d@deac",
-        "API-007e@deac",
-        "API-007f@deac",
-        "API-007g@deac",
-        "API-007h@deac",
-        "API-008@b351",
+        "API-007a@d92e",
+        "API-007b@d92e",
+        "API-007c@d92e",
+        "API-007d@d92e",
+        "API-007e@d92e",
+        "API-007f@d92e",
+        "API-007g@d92e",
+        "API-007h@d92e",
         "API-009a@b7ee",
         "API-009b@b7ee",
         "API-009c@b7ee",
@@ -1187,14 +1217,15 @@
         "API-012d@5a3f",
         "API-012e@5a3f",
         "API-013@d8a4",
-        "API-014a@0826",
-        "API-014b@0826",
-        "API-014c@0826",
-        "API-014d@0826",
-        "API-014e@0826",
+        "API-014a@a997",
+        "API-014b@a997",
+        "API-014c@a997",
+        "API-014d@a997",
+        "API-014f@a997",
         "API-015@1700",
         "API-016a@a912",
         "API-016b@a912",
+        "API-017@eba7",
         "API-018@9d57",
         "API-019@eae7",
         "API-020a@58f4",
@@ -1202,10 +1233,9 @@
         "API-020c@58f4",
         "API-020d@58f4",
         "API-020e@58f4",
-        "API-021a@0631",
-        "API-021b@0631",
-        "API-021c@0631",
-        "API-021d@0631",
+        "API-021a@41a5",
+        "API-021b@41a5",
+        "API-021c@41a5",
         "API-022@37b9",
         "API-023@8a66",
         "API-024@6e94",
@@ -1234,7 +1264,9 @@
         "API-038b@542c",
         "API-039a@6e6e",
         "API-039b@6e6e",
-        "API-039c@6e6e"
+        "API-039c@6e6e",
+        "API-040b@5d6e",
+        "API-040c@5d6e"
       ]
     },
     "internal/tend/spec_tend_test.go": {

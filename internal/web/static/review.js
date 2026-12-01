@@ -237,7 +237,17 @@ function whyOf(v, d) {
     : claims.some((c) => c.status === "unproven") ? "the description claims it, nothing proved it"
     : claims.some((c) => c.status === "unstated") ? "the pull request doesn't mention it"
     : rule ? `your rule ${rule.id} raised it` : d.rule === "repo" ? "the repository's conventions"
-    : d.lens ? `the ${lensName(v, d.lens)} lens raised it` : v.self ? "a reviewer would stop on it" : "only you can answer it";
+    : d.lens ? `the ${lensName(v, d.lens)} lens raised it` : readersWhy(d.readers)
+    || (v.self ? "a reviewer would stop on it" : "only you can answer it");
+}
+
+// readersWhy says which of a pair's readers raised a decision, or "".
+function readersWhy(readers) {
+  const r = readers || [];
+  if (r.includes("blind") && r.includes("sighted")) return "both readers raised it";
+  if (r.includes("blind")) return "the reader without the description raised it";
+  if (r.includes("sighted")) return "the reader with the description raised it";
+  return "";
 }
 
 // pageOf is the first page of a sheet's spread.
@@ -456,9 +466,10 @@ function lensName(v, id) {
 // howRead says how the brief was read, when it was more than one session:
 // the lenses and what came of their leads, or what the critic removed.
 function howRead(v) {
-  const lenses = v.lenses || [], c = v.critic;
-  if (!lenses.length && !c) return null;
+  const lenses = v.lenses || [], c = v.critic, p = v.pair;
+  if (!lenses.length && !c && !p) return null;
   const parts = [];
+  if (p) parts.push(pairNote(v, p));
   if (lenses.length) {
     const ran = lenses.filter((l) => !l.failed);
     const leads = ran.reduce((n, l) => n + l.leads, 0), kept = ran.reduce((n, l) => n + l.kept, 0);
@@ -477,6 +488,33 @@ function howRead(v) {
         : `A critic checked the brief and removed nothing${c.changed ? `, but changed ${plural(c.changed, "claim")}` : ""}.`));
   }
   return parts;
+}
+
+// pairNote says how a pair read went: one reader, or two and the merge, and
+// whose brief stands when something failed.
+function pairNote(v, p) {
+  const readers = p.readers || [];
+  const name = (role) => (role === "blind" ? "the reader without the description" : "the reader with the description");
+  const model = [...new Set(readers.map((r) => r.model).filter(Boolean))].join(", ");
+  if (readers.length === 1) {
+    return h("div.small", { class: "mt" }, `The change was small, so one reader${model ? ` on ${model}` : ""} read it, with no merge.`);
+  }
+  const did = readers.map((r) => r.failed ? `${name(r.role)} could not finish` : `${name(r.role)} raised ${plural(r.decisions, "decision")}`);
+  let after;
+  if (p.merge === "ran") {
+    const counts = { blind: 0, sighted: 0, both: 0 };
+    for (const d of (v.brief && v.brief.decisions) || []) {
+      const r = d.readers || [];
+      if (r.includes("blind") && r.includes("sighted")) counts.both++;
+      else if (r.includes("blind")) counts.blind++;
+      else if (r.includes("sighted")) counts.sighted++;
+    }
+    after = `A merge on ${v.model || "your agent's own model"} wrote this brief from theirs: ${counts.both} found by both, ${counts.blind} only without the description, ${counts.sighted} only with it.`;
+  } else {
+    after = `The merge could not finish${p.mergeError ? ` (${p.mergeError})` : ""}, so the brief from ${name(p.stood)} stands.`;
+  }
+  return h("div.small", { class: "mt" },
+    `Two readers${model ? ` on ${model}` : ""} read it at once: ${did.join("; ")}. ${after} Their briefs are kept beside it as blind-brief.json and sighted-brief.json.`);
 }
 
 // spotAndApprove picks one hunk from the sections taken on proof, and once the

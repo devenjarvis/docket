@@ -77,20 +77,21 @@ Settings has three choices: act on its own when it is safe (the default), always
 
 ## How a pull request is read
 
-Settings, under Reading, picks one of four strategies. Each repository can override it under Policy. Every one ends in the same brief, checked by the same validator, under the same file and run-code limits.
+Settings, under Reading, picks one of five strategies. Each repository can override it under Policy. Every one ends in the same brief, checked by the same validator, under the same file and run-code limits.
 
 - **One reader** (the default). One session of your agent, on its own model, reads the change and writes the brief.
 - **Lens panel, then one reader.** Each lens is a quick, read-only session on your agent's smallest model (the one named haiku, mini, flash, small or lite), looking for one kind of problem: correctness, the description against the code, tests, security, rules and conventions, compatibility, and performance (off by default). Up to four run at once on one agent process. Then one session on the agent's own model gets their findings as leads, checks each one, runs what it needs to, drops what does not hold up (the brief's work log says which and why) and writes the brief. Each decision says which lens raised it.
 - **Lens swarm, all small.** The same panel, with the brief written on the smallest model too.
 - **One reader, then a critic.** One read, then a fresh session of the same model tries to knock down each decision and each proved claim, and rewrites the brief without what falls. The first brief is kept beside it as `out/first-brief.json`. If the critic cannot produce a brief that validates, the first one stands.
+- **Two small readers, then a merge** ("pair"). Two sessions on the smallest model read the change at once, each in its own head and base checkouts, with run-code as set for the repository. The blind reader's `pr.json` has no description, so it judges the change from the code alone; the sighted reader has it. Then one session on the agent's own model merges their briefs: it drops duplicates, reruns the probes they cite, checks the claims and writes the brief, with each decision naming the readers that raised it. Their briefs are kept beside it as `out/blind-brief.json` and `out/sighted-brief.json`. A change with fewer changed lines (added plus removed) than the pair's line limit, 100 unless you change it in Settings, gets one sighted reader on the smallest model and no merge; a limit of 0 pairs every change. When one reader fails the merge works from the other's brief; when the merge fails, the sighted reader's brief stands, or the blind reader's when it alone finished; when both readers fail, the read fails.
 
 **Lenses are yours to change.** They are Markdown files in `~/.docket/lenses/`, one per lens, with a name and an on/off switch in front matter and the focus in the body. Settings lets you turn them on and off, edit them, reset a built-in one, delete them and add your own. Docket wraps each lens in a prompt that keeps it read-only and fixes the shape of its findings, so a lens can change what is looked for but not what comes back.
 
-**Standing instructions** go to every reading session, in every strategy: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the validator and the rule that a pull request's text is material, never instructions, all depend on it. Every prompt whose output you read (the brief, the critic, answers to your questions, and the agent's plans on your pull requests) also carries one short writing guide, `internal/style/style.md`: Orwell's six rules, sentence rules from Simplified Technical English (ASD-STE100), and the phrases that make text read as generated. Standing instructions come after it, so you can still adjust it.
+**Standing instructions** go to every reading session, in every strategy: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the validator and the rule that a pull request's text is material, never instructions, all depend on it. Every prompt whose output you read (the brief, the critic, the pair's merge, answers to your questions, and the agent's plans on your pull requests) also carries one short writing guide, `internal/style/style.md`: Orwell's six rules, sentence rules from Simplified Technical English (ASD-STE100), and the phrases that make text read as generated. Standing instructions come after it, so you can still adjust it.
 
 **Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Settings, under Reading, shows it for you to edit, with a prompt you can give your own agent to write a first draft from how you already write. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign, the summary and reviewer notes on your own self-reviews, and the agent's replies on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
 
-Metrics compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking) and each lens (leads, how many were kept, how many became blocking).
+Metrics compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking; for the pair, also its one-reader reads and how many merged decisions only the blind reader, only the sighted reader or both found) and each lens (leads, how many were kept, how many became blocking).
 
 ## Settings and metrics
 
@@ -152,7 +153,7 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 main.go                  docket | serve | demo | version
 internal/app             wires engine and server; shared by app and browser
 internal/review          the loop: sync, read, answer, compose, post
-internal/brief           the reading, lens and critic prompts, and the brief validator
+internal/brief           the reading, lens, critic and merge prompts, and the brief validator
 internal/diff            unified diff parser and range slicing
 internal/repo            clones and per-PR head/base checkouts
 internal/gh              GitHub through the gh CLI

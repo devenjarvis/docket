@@ -159,8 +159,8 @@ func TestREAD_012(t *testing.T) {
 		}))
 }
 
-// writePrompt writes the named prompt ("reader", "lens" or "critic") with the
-// standing instructions.
+// writePrompt writes the named prompt ("reader", "lens", "critic" or "merge")
+// with the standing instructions.
 func writePrompt(kind, instructions string) string {
 	switch kind {
 	case "reader":
@@ -169,13 +169,15 @@ func writePrompt(kind, instructions string) string {
 		return brief.LensPrompt(brief.LensData{Workspace: readWS, Name: "Security", Text: "Look for injection.", File: "/w/lenses/security/findings.json", Instructions: instructions})
 	case "critic":
 		return brief.CriticPrompt(brief.CriticData{Workspace: readWS, RunCode: true, Instructions: instructions})
+	case "merge":
+		return brief.MergePrompt(brief.MergeData{Workspace: readWS, Blind: "/w/blind/out/brief.json", Sighted: "/w/sighted/out/brief.json", RunCode: true, Instructions: instructions})
 	}
 	panic("unknown prompt " + kind)
 }
 
 // READ-015: Instructions in each prompt
 func TestREAD_015(t *testing.T) {
-	brine.ScenarioRows(t, specs.READ_015, "5a27", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.READ_015, "871b", func(row *brine.RowSpec) *brine.Steps {
 		var instructions, prompt string
 		return brine.NewSteps().
 			Given("the standing instructions {instructions}", func(s *brine.Step) {
@@ -206,5 +208,33 @@ func TestREAD_016(t *testing.T) {
 		}).
 		And("it does not contain {text}", func(s *brine.Step) {
 			s.Assert(!strings.Contains(prompt, s.Str("text")), "no "+s.Str("text"))
+		}))
+}
+
+// READ-057: A decision naming a reader that does not exist
+func TestREAD_057(t *testing.T) {
+	var b model.Brief
+	var problems []string
+	brine.Scenario(t, specs.READ_057, "63cd", brine.NewSteps().
+		Given("a merged brief with decision {d1} from {r1} and {d2} from {r2}", func(s *brine.Step) {
+			b.Decisions = []model.Decision{
+				{ID: s.Str("d1"), Readers: []string{s.Str("r1")}},
+				{ID: s.Str("d2"), Readers: []string{s.Str("r2")}},
+			}
+		}).
+		When("the brief's readers are checked", func(s *brine.Step) {
+			problems = brief.ValidateReaders(&b)
+		}).
+		Then("there is {n} problem", func(s *brine.Step) {
+			s.Equal(len(problems), s.Int("n"))
+		}).
+		And("it names the decision {decision} and the reader {reader}", func(s *brine.Step) {
+			p := strings.Join(problems, "\n")
+			s.Contains(p, s.Str("decision"))
+			s.Contains(p, s.Str("reader"))
+		}).
+		And("it ends {ends}", func(s *brine.Step) {
+			p := strings.Join(problems, "\n")
+			s.Assert(strings.HasSuffix(p, s.Str("ends")), fmt.Sprintf("%q ends %q", p, s.Str("ends")))
 		}))
 }

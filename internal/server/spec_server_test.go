@@ -280,7 +280,7 @@ func TestAPI_006(t *testing.T) {
 
 // API-007: Defaults in the state
 func TestAPI_007(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_007, "deac", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_007, "d92e", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		var cfg map[string]any
 		return brine.NewSteps().
@@ -296,7 +296,7 @@ func TestAPI_007(t *testing.T) {
 func TestAPI_008(t *testing.T) {
 	var w *apiWorld
 	var st map[string]any
-	brine.Scenario(t, specs.API_008, "b351", brine.NewSteps().
+	brine.Scenario(t, specs.API_008, "74f0", brine.NewSteps().
 		Given("the server with no saved settings", func(s *brine.Step) { w = newAPI(t) }).
 		When("the state is fetched", func(s *brine.Step) { st = w.get("/api/state") }).
 		Then("its {its} are {are}", func(s *brine.Step) { s.Equal(text(st[s.Str("its")]), s.Str("are")) }).
@@ -377,7 +377,7 @@ func TestAPI_013(t *testing.T) {
 
 // API-014: Reading strategies
 func TestAPI_014(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_014, "0826", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_014, "a997", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		return brine.NewSteps().
 			Given("the server", func(s *brine.Step) { w = newAPI(t) }).
@@ -472,7 +472,7 @@ func TestAPI_020(t *testing.T) {
 
 // API-021: Invalid overrides
 func TestAPI_021(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_021, "0631", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_021, "41a5", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		return brine.NewSteps().
 			Given("the server", func(s *brine.Step) { w = newAPI(t) }).
@@ -838,4 +838,35 @@ func TestAPI_039(t *testing.T) {
 			Then("the status is {status}", func(s *brine.Step) { s.Equal(w.code, s.Int("status")) }).
 			And("the error is {error}", func(s *brine.Step) { s.Equal(w.errText(), s.Str("error")) })
 	})
+}
+
+// API-040: The pair's line limit
+func TestAPI_040(t *testing.T) {
+	brine.ScenarioRows(t, specs.API_040, "5d6e", func(row *brine.RowSpec) *brine.Steps {
+		var w *apiWorld
+		return brine.NewSteps().
+			Given("the server", func(s *brine.Step) { w = newAPI(t) }).
+			When("{text} {n} is posted to {text2}", func(s *brine.Step) {
+				w.post(s.Str("text2"), map[string]any{s.Str("text"): s.Int("n")})
+			}).
+			Then("the status is {status}", func(s *brine.Step) { s.Equal(w.code, s.Int("status")) }).
+			And("the error is {error}", func(s *brine.Step) { s.Equal(w.errText(), s.Str("error")) })
+	})
+}
+
+// API-041: A saved limit of 0 is what the state shows
+func TestAPI_041(t *testing.T) {
+	var w *apiWorld
+	var cfg map[string]any
+	brine.Scenario(t, specs.API_041, "743b", brine.NewSteps().
+		Given("the server", func(s *brine.Step) { w = newAPI(t) }).
+		When("{text} {n} is posted to {text2}", func(s *brine.Step) {
+			w.post(s.Str("text2"), map[string]any{s.Str("text"): s.Int("n")})
+		}).
+		And("the state is fetched", func(s *brine.Step) { cfg = w.config() }).
+		Then("the config field {field} is {text}", func(s *brine.Step) {
+			v, ok := cfg[s.Str("field")]
+			s.Assert(ok, "the config has the field "+s.Str("field"))
+			s.Equal(text(v), s.Str("text"))
+		}))
 }

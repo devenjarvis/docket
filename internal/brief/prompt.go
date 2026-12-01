@@ -19,10 +19,14 @@ var lensText string
 //go:embed critic.md
 var criticText string
 
+//go:embed merge.md
+var mergeText string
+
 var (
 	promptTmpl = style.Define(template.Must(template.New("prompt").Parse(promptText)))
 	lensTmpl   = template.Must(template.New("lens").Parse(lensText))
 	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
+	mergeTmpl  = style.Define(template.Must(template.New("merge").Parse(mergeText)))
 )
 
 // PromptData fills the reading prompt.
@@ -41,6 +45,45 @@ type PromptData struct {
 	// Voice is the user's writing voice, for the text the user posts under
 	// their own name: option comments and, on a self-review, the summary.
 	Voice string
+	// Reader is the reader's role in a pair (model.ReaderBlind,
+	// model.ReaderSighted), or empty outside a pair.
+	Reader string
+}
+
+// BlindMark and SightedMark are in the prompt of the blind and the sighted
+// reader of a pair, so a scripted agent can tell them apart.
+const (
+	BlindMark   = "You are the blind reader of a pair"
+	SightedMark = "You are the sighted reader of a pair"
+)
+
+// MergePrefix starts every merge prompt.
+const MergePrefix = "You are merging the briefs of a pair"
+
+// MergeData fills the merge's prompt.
+type MergeData struct {
+	repo.Workspace
+	// Blind and Sighted are the paths of the readers' briefs; empty for a
+	// reader that did not finish.
+	Blind, Sighted string
+	RunCode, Self  bool
+	// Previous says previous.json holds the brief for an earlier head.
+	Previous     bool
+	Instructions string
+	Voice        string
+	// Prefix is set by MergePrompt to MergePrefix.
+	Prefix string
+}
+
+// MergePrompt is the instruction for the session that merges a pair's
+// briefs into one, written to Out/brief.json.
+func MergePrompt(d MergeData) string {
+	d.Prefix = MergePrefix
+	var b strings.Builder
+	if err := mergeTmpl.Execute(&b, d); err != nil {
+		panic(err) // the template is embedded; a failure is a build error
+	}
+	return b.String()
 }
 
 // SelfPrefix starts every self-review prompt, so a scripted agent can tell

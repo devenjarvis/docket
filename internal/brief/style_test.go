@@ -14,6 +14,7 @@ func TestEveryPromptAPersonReadsTheOutputOfCarriesTheWritingGuide(t *testing.T) 
 		"review":      brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
 		"self-review": brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true}),
 		"critic":      brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: true}),
+		"merge":       brief.MergePrompt(brief.MergeData{Workspace: ws, Blind: "/w/readers/blind/out/brief.json", Sighted: "/w/readers/sighted/out/brief.json"}),
 		"ask":         brief.AskPrompt(ws, "", "Does this retry forever?", true),
 	} {
 		if !strings.Contains(p, head) || !strings.Contains(p, "Orwell's rules") {

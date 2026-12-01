@@ -61,6 +61,9 @@ type Engine struct {
 	// Instructions, when set, returns the user's standing instructions for
 	// every reading session.
 	Instructions func() string
+	// PairLines is the pair's line limit: a change with fewer changed lines
+	// gets one reader. Nil means 100.
+	PairLines func() int
 	// Voice, when set, returns the user's writing voice (config.Voice) for
 	// anything the agent drafts that the user posts under their own name.
 	Voice func() string
