@@ -427,7 +427,7 @@ export function diffBlock(fd, ctx) {
   };
 
   const draw = () => {
-    const split = layout() === "split" && !(ctx && ctx.unified), wrap = split || pref("wrap", "") === "1";
+    const split = layout() === "split" && !(ctx && ctx.unified), wrap = split || !!(ctx && ctx.wrap) || pref("wrap", "") === "1";
     el.className = "diff code" + (split ? " split" : "") + (wrap ? " wrap" : "") + (st.open ? "" : " folded");
     if (fd.binary) { el.replaceChildren(head(), h("div.gap", "Binary file")); return; }
     const kids = [];

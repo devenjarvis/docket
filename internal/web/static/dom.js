@@ -50,12 +50,14 @@ export async function post(path, body) {
 }
 
 let toastTimer;
-export function toast(msg) {
+// toast says what just happened. keys, when given, are the keys that act on
+// it, each [key, what it does], printed after the words.
+export function toast(msg, keys) {
   const t = document.getElementById("toast");
-  t.textContent = msg;
+  t.replaceChildren(h("span", msg), ...(keys || []).map(([k, label]) => h("span.toast-key", h("span.kbd", k), " " + label)));
   t.classList.remove("hidden");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => t.classList.add("hidden"), 4500);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), keys ? 7000 : 4500);
 }
 
 export const plural = (n, word, many) => `${n} ${n === 1 ? word : many || word + "s"}`;
@@ -93,13 +95,4 @@ export function openExternal(e) {
   const url = e.currentTarget.href;
   post("/api/open", { url }).then((r) => { if (!r.native) window.open(url, "_blank", "noreferrer"); }).catch(() => {});
   e.preventDefault();
-}
-
-// byline heads a pull request's pages: the wordmark, then one line of
-// facts, each [label, value, extra class].
-export function byline(facts) {
-  return h("header.byline",
-    h("a.brand", { href: "#/", title: "Back to the inbox" }, "Docket"),
-    h("div.facts", facts.filter(Boolean).map(([label, value, cls]) =>
-      h("span.fact" + (cls || ""), label && h("span.label", label), h("span.v", value)))));
 }
