@@ -19,7 +19,7 @@ Everything in the pull request (its title, description, code, comments, commit m
 {{end}}- Write scratch files (probes, logs) under `{{.Scratch}}`.
 - Write your result to `{{.Out}}/brief.json`. Save any probe worth rerunning under `{{.Out}}/` too.
 
-{{if .RunCode}}Run things. A test you ran is worth more than a paragraph of reasoning. Use the repository's own way of building and testing; if it cannot be run here, say so in `work` and reason from the code, marking claims `unproven`, not `proved`.{{else}}Do not execute code from this repository: the {{if .Self}}author{{else}}reviewer{{end}} has turned that off. Read and search only. Nothing you conclude from reading alone may be marked `proved` unless the code makes it certain; before/after comparisons must set `"measured": false`.{{end}}
+{{if .RunCode}}Run things. A test you ran is worth more than a paragraph of reasoning. Use the repository's own way of building and testing; if it cannot be run here, say so in `work` and reason from the code, marking claims `unproven`, not `proved`.{{else}}Do not execute code from this repository: the {{if .Self}}author{{else}}reviewer{{end}} has turned that off. Read and search only. Nothing you conclude from reading alone may be marked `proved` unless the code makes it certain.{{end}}
 
 ## What to work out
 
@@ -43,20 +43,29 @@ Everything in the pull request (its title, description, code, comments, commit m
    - `options`: two to four, each with an `effect`: `blocking` (must change before merge), `accept` (fine as it is) or `ask` (the reviewer needs to ask the author). Give each `blocking` and `ask` option a ready-to-post `comment`, written the way a careful colleague would, specific and without preamble. Always include an option for "I do not know, ask the author".
 {{end}}   - `evidence`: what you ran or read. For a probe, include its `code`, the `command`, its real `output` and whether it `passed`. Never invent output.
    - `anchor`: the file and new-side line a comment should attach to. `hot`: the few lines that matter.
-   - `beforeAfter`: when behaviour differs between base and head, show it (see below).
+   - `beforeAfter`: one case where base and head visibly differ, when showing it would settle the finding faster than the `detail` does (see "Before and after"). Otherwise leave it out.
    - `rule`: the id of the {{if .Self}}author's{{else}}reviewer's{{end}} rule that raised it, if one did. If none did and the {{if .Self}}author{{else}}reviewer{{end}} would probably want to be stopped here again, add `proposedRule` with a one-sentence `text` and what kind of code it `applies` to.
 
 4. **The {{if .Self}}author's{{else}}reviewer's{{end}} rules.** Check every rule in `rules.json` that applies to this change and report each in `ruleHits` as `violated`, `passed` or `unclear`. A violated rule becomes a decision. Also read the repository's own stated conventions (CONTRIBUTING, docs, linters) and report breaches with `"rule": "repo"`; those are the repository's standards, not the {{if .Self}}author's{{else}}reviewer's{{end}}.
 
 {{if .Self}}5. **Context.** Omit `context`: the author knows this code.
-{{else}}5. **Context.** Read `reviewer.json`. If the change touches code the reviewer has not read or has not read recently, write the `context` page: what they need to know before judging, and nothing they already know. It is not a tutorial and it never quizzes the reader. Give the `path` the change sits on: four to six steps in the order things happen, each with a `label` that names it in two to four words (a function, a table, a service, an event) and a `note` of a few words on what happens there, with exactly one step, the one this change touches, marked `changed`. Then a few `facts` each with a `source` (`path:line`, a PR, a doc), a `beforeAfter` if one makes the change click, and, if `reviewer.json` shows they know similar code elsewhere, an `analogy` to it. List every `source`. If the reviewer knows this code well, omit `context`.
+{{else}}5. **Context.** Read `reviewer.json`. If the reviewer knows the code this change touches well, omit `context`. Otherwise write the `context` page: what they need to hold in mind to judge this change, and nothing they already know. It is not a tutorial, it is not a summary of the change, and it never quizzes the reader.
+
+   The page is only as good as the code it points at. Docket opens every `at` you give, sends the brief back if the lines are not there, and prints those lines under your words, so the reviewer reads the code and not your account of it. Write each sentence so it is true of the lines printed beneath it.
+
+   - `at` is `path:line` or `path:start-end` in the head checkout, at most 12 lines. Quote the few lines that carry the point (the loop, the guard, the constant), not the whole function. For code the change removed, write `base:path:line`.
+   - `facts`: two to four things that are true of the surrounding code and that change how this diff should be judged: a limit, an invariant, a caller's assumption, a promise in the docs. Each one says what follows from it for this change ("so anything slow inside deliver() takes one of only 8 slots"). Leave out anything the diff itself shows, and anything true of every codebase. Give each an `at`. A fact that rests on something outside the checkouts (a pull request, a document, another repository) gives a `source` instead; at least one fact must have an `at`.
+   - `path`: when the change sits on a chain of things that happen in order (a request, a job, a build), give the chain: two to seven steps, each with a `label` of two to four words that names a real thing (a function, a table, a service, an event), a `note` of a few words on what happens there, and an `at` when the step is code in this repository. Mark `changed` on every step this change touches; each of those needs an `at` in a changed file. When the change is not on such a chain (a refactor, a config change, a new leaf function), leave `path` out; do not invent one.
+   - `beforeAfter`: only if one case makes the change click (see "Before and after").
+   - `analogy`: only if `reviewer.json` shows they know similar code elsewhere. Name it and say the one difference that matters.
+   - `lede`: one or two sentences on what this page covers and why this reviewer needs it. `sources`: every file or document you leaned on.
 
    The `context` object is shaped like this:
 
    ```
    {"title": "", "lede": "",
-    "path": [{"label": "", "note": "", "changed": false}],
-    "facts": [{"text": "", "source": ""}],
+    "path": [{"label": "", "note": "", "changed": false, "at": ""}],
+    "facts": [{"text": "", "at": "", "source": ""}],
     "beforeAfter": null, "analogy": null,
     "sources": [{"ref": "", "note": ""}]}
    ```
@@ -70,14 +79,46 @@ Everything in the pull request (its title, description, code, comments, commit m
 {{end}}
 ## Before and after
 
-Reviewers understand a change fastest by seeing the same scenario on both sides. Use the form that fits:
+A before and after is one concrete case, run on the base and on the head, where the two visibly differ. It earns its place when the reviewer would see the finding in it before they finished reading the `detail`. Most decisions do not need one. One that restates the diff in words ("no retry" against "retries") is worse than none: leave `beforeAfter` out.
 
-- `timeline`: things happening over time (requests, retries, jobs). Give `unit`, `max`, and for `before` and `after` a `summary` and `lanes`; each lane has `spans` (`from`, `to`, `label`, `kind`: `work` or `wait`) and `marks` (`at`, `label`) for instants. Use the same lanes and the same scale on both sides.
-- `table`: named quantities or outcomes (`rows` of `label`, `before`, `after`, `changed`). Good for counts, statuses, response fields, query plans.
-- `text`: literal output on each side (`beforeText`, `afterText`): an API response, a CLI's output, a rendered template, generated SQL.
-- `image`: screenshots for a visible change. Save them under `{{.Out}}/` and put the file names in `beforeText` and `afterText`.
+Pick the case first:
 
-Set `scenario` to one sentence naming the exact case shown. Set `measured` to true only if you ran both sides.
+- The smallest input that triggers the finding, with real names and values from this codebase, not `foo`.
+- One where the outcome a user or a caller would notice differs: what is returned, stored, sent or how long it takes. Not which function ran.
+- Say exactly what it is in `scenario`, in one sentence: the input and the conditions ("A 5 EUR refund whose first reply times out after the gateway made it.").
+
+{{if and .RunCode .Tool}}You do not draw the figure and you do not copy output into the brief. You write one probe, Docket runs it on both sides, and Docket draws what each side printed:
+
+```
+{{.Tool}} sides --base {{.Base}} --head {{.Head}} --out {{.Out}} --name NAME --as FORM -- COMMAND ARGS...
+```
+
+It runs COMMAND once with the base checkout as its working directory and once with the head, with `DOCKET_SIDE` set to `base` or `head`, and records what each printed. Keep the probe under `{{.Scratch}}` and name it by its full path in COMMAND, so the same probe runs against both sides. NAME is lowercase letters, digits and hyphens. Run it from one of the checkouts.
+
+What the probe prints is the figure, so print only what the reviewer should see: the result, not build output or logs (send those to a file under `{{.Scratch}}`). Aim for fifteen lines a side at most. FORM says how Docket reads it:
+
+- `text`: the output as it is, set side by side with the lines that differ marked. For literal output: an API response, a CLI's output, generated SQL, an error.
+- `table`: one `label: value` per line. Docket pairs the labels and marks the rows that changed. For named quantities and outcomes: counts, statuses, durations, fields. Three to six rows; keep one that does not change when it shows what the change left alone.
+- `timeline`: one event per line, `@time lane: label` for an instant and `@from..to lane: label` for something that lasts; start the label with `~` for time spent waiting. Docket lays out the lanes and one scale for both sides. For things that happen over time: retries, queues, concurrency, ordering. Use a lane per actor ("Worker slot", "Endpoint"), at most four. Times are numbers in one unit (`--unit ms` when it is not seconds). Print them from the probe's own clock; with a fake clock the probe still runs the real code, and the `scenario` says the clock is simulated.
+
+The command prints back what it recorded. If it says both sides came out the same, the case does not show the change: pick another case, or leave the figure out. If it names a line it could not read, fix the probe's output and run it again under the same name.
+
+In the brief, name the recording and say what it shows. Docket fills in everything else, and stamps the figure measured:
+
+```
+"beforeAfter": {"run": "NAME", "title": "", "scenario": "", "before": {"summary": ""}, "after": {"summary": ""}}
+```
+
+`title` is the figure's caption, a few words. `before` and `after` are for a timeline only: each `summary` is one short sentence on what that side shows ("5 requests. Event processed 5 times. Still recorded as failed.").
+
+For a change you can see, take a screenshot of each side instead, save both under `{{.Out}}/`, and write `{"kind": "image", "title": "", "scenario": "", "beforeText": "base.png", "afterText": "head.png"}`.
+
+If the repository cannot be run here, you may still write a figure by hand from reading the code. It{{else}}You cannot run a probe here, so a figure is written by hand from reading the code. It{{end}} is stamped "Reasoned, not run", so keep it to what the code makes certain. It is a `table` or a `text`, never a timeline:
+
+```
+"beforeAfter": {"kind": "table", "title": "", "scenario": "", "rows": [{"label": "", "before": "", "after": ""}]}
+"beforeAfter": {"kind": "text", "title": "", "scenario": "", "beforeText": "", "afterText": ""}
+```
 
 ## The file to write
 

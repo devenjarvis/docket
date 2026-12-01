@@ -39,7 +39,7 @@ Hold every sentence you write or rewrite to these rules.
                "beforeAfter": null, "rule": "", "proposedRule": null, "readers": ["blind", "sighted"]}]
 ```
 
-A `beforeAfter` image a reader saved beside its brief must be copied under `{{.Out}}/` to be shown. When you are done, write the file and stop; your chat reply is not read.
+Carry a decision's `beforeAfter` over exactly as its reader wrote it, `run` included: Docket finds the reader's recording by that name. When both readers recorded the same finding, keep the one whose case is smaller and clearer. A `beforeAfter` image a reader saved beside its brief must be copied under `{{.Out}}/` to be shown. Carry the context page's `at`s over unchanged. When you are done, write the file and stop; your chat reply is not read.
 {{if .Instructions}}
 ## Standing instructions
 
