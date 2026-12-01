@@ -163,6 +163,9 @@ var changes = map[string]func(b *model.Brief){
 	"context beforeAfter of kind chart": func(b *model.Brief) {
 		b.Context = &model.Context{BeforeAfter: &model.BeforeAfter{Kind: "chart"}}
 	},
+	"decision d1 beforeAfter naming the recording resp, with no kind": func(b *model.Brief) {
+		b.Decisions[0].BeforeAfter = &model.BeforeAfter{Run: "resp"}
+	},
 }
 
 func goodBriefWith(s *brine.Step, change string) *model.Brief {
@@ -433,7 +436,7 @@ func TestBRIEF_015(t *testing.T) {
 }
 
 func TestBRIEF_016(t *testing.T) {
-	changeTable(t, specs.BRIEF_016, "3c3f", "the problems are {problems}", problemsAre)
+	changeTable(t, specs.BRIEF_016, "49f3", "the problems are {problems}", problemsAre)
 }
 
 func TestBRIEF_017(t *testing.T) {
