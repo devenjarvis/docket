@@ -73,7 +73,11 @@ function controls(S, m) {
     onclick: () => {
       confirmRow.replaceChildren(
         h("span", `Merge ${p.headRef} into ${p.baseRef} with ${pick.selectedOptions[0].textContent.toLowerCase()}?`),
-        h("button.btn.red", { onclick: async () => { if (await act(key, { kind: "merge", method: pick.value, confirm: true })) { toast("Merged."); location.hash = "#/"; } } }, "Confirm merge"),
+        h("button.btn.red", { onclick: async (ev) => {
+          // Off while the merge is in flight, so a second press cannot send a second one.
+          const btn = ev.currentTarget; btn.disabled = true;
+          if (await act(key, { kind: "merge", method: pick.value, confirm: true })) { toast("Merged."); location.hash = "#/"; } else btn.disabled = false;
+        } }, "Confirm merge"),
         h("button.btn.quiet", { onclick: () => confirmRow.classList.add("hidden") }, "Cancel"));
       confirmRow.classList.remove("hidden");
     },
@@ -195,7 +199,7 @@ function selfBlock(S) {
     rows.length ? h("div.scroll-x", { class: "mt" }, h("table.reg", h("tbody", rows.map((r) => h("tr.go", { onclick: () => { location.hash = href(key, "d", r.d.id); } },
       h("td", { class: "fit" }, ticket(r.n, !!r.o)),
       h("td", h("div", { class: "strong" }, prose(r.d.headline || r.d.title)), r.d.headline && h("div.small.muted", prose(r.d.title))),
-      h("td.r", { class: "fit" }, r.o ? h("span.stamp" + EFFECT[r.o.effect][1], EFFECT[r.o.effect][0]) : h("span.stamp.open", "Open")))))))
+      h("td.r", { class: "fit" }, r.o ? h("span.stamp" + (EFFECT[r.o.effect] || ["", ""])[1], (EFFECT[r.o.effect] || [r.o.effect])[0]) : h("span.stamp.open", "Open")))))))
       : h("p.small", { class: "mt" }, "Nothing a reviewer would stop on."),
     h("p.small.muted", { class: "mt-s" }, `Self-review by ${v.agent || "your agent"} at `, h("span.mono", (v.readSha || "").slice(0, 7)), ` · ${ago(v.readAt)}.`));
 }

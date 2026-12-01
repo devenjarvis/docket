@@ -51,10 +51,26 @@ async function load() {
   render();
 }
 
-// refresh re-reads the server without losing what the reviewer is typing.
+// A field is dirty when its text is not what the last render put in it: the
+// reviewer typed there and has not sent it yet.
+const drawn = new WeakMap();
+const FIELDS = "textarea, input[type=text], input[type=number], input:not([type])";
+const dirty = () => [...app.querySelectorAll(FIELDS)].some((el) => el.value !== (drawn.has(el) ? drawn.get(el) : el.defaultValue));
+let pointerDown = false;
+addEventListener("pointerdown", () => { pointerDown = true; }, true);
+for (const up of ["pointerup", "pointercancel"]) {
+  addEventListener(up, () => { pointerDown = false; if (S.stale) setTimeout(() => refresh(), 50); }, true);
+}
+
+// refresh re-reads the server without losing what the reviewer is typing. A
+// live update redraws the page, so it waits while the cursor is in a field,
+// while any field holds unsent text (wherever the cursor is), and while a
+// button is being pressed: a redraw between mouse-down and mouse-up would
+// swallow the click. What the reviewer does next (send, save, move on) forces
+// the refresh.
 export async function refresh(force) {
   const el = document.activeElement;
-  if (!force && el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && (el.type === "text" || el.type === "number")))) {
+  if (!force && ((el && el.matches && el.matches(FIELDS)) || pointerDown || dirty())) {
     S.stale = true;
     return;
   }
@@ -65,6 +81,21 @@ export async function refresh(force) {
 }
 document.addEventListener("focusout", () => { if (S.stale) setTimeout(() => refresh(), 50); });
 
+// focusMark describes the focused control well enough to find it again after
+// a redraw: its tag, its label, the row or card it sits in, and which of the
+// controls like it it is.
+function focusMark() {
+  const el = document.activeElement;
+  if (!el || el === document.body || !app.contains(el)) return null;
+  // A row is known by its key alone: its words (ages, statuses) change.
+  const label = (x) => (x.dataset.key ? "" : (x.getAttribute("aria-label") || x.getAttribute("placeholder") || x.textContent || "").trim().slice(0, 80));
+  const scope = (x) => { const c = x.closest("[data-key]"); return c ? c.dataset.key : ""; };
+  const mark = { tag: el.tagName, label: label(el), scope: scope(el), at: 0 };
+  mark.same = (x) => x.tagName === mark.tag && label(x) === mark.label && scope(x) === mark.scope;
+  mark.at = [...app.querySelectorAll(el.tagName)].filter(mark.same).indexOf(el);
+  return mark;
+}
+
 function render() {
   let view;
   if (S.route.name === "review" && S.review) view = renderReview(S);
@@ -72,7 +103,16 @@ function render() {
   else if (S.route.name === "settings") view = [masthead(), renderSettings(S)];
   else if (S.route.name === "minepr" && S.mine) view = renderMine(S);
   else view = [masthead(), queue(S.route.tab)];
+  const mark = focusMark();
   app.replaceChildren(...[view].flat());
+  for (const el of app.querySelectorAll(FIELDS)) drawn.set(el, el.value);
+  // A table row that opens something on click is reachable by Tab and opens on Enter.
+  for (const tr of app.querySelectorAll("tr.go:not([tabindex])")) { tr.tabIndex = 0; tr.setAttribute("role", "link"); }
+  if (mark && document.activeElement === document.body) {
+    // Put the keyboard back where it was, or j/k and Tab start over.
+    const again = [...app.querySelectorAll(mark.tag)].filter(mark.same)[mark.at];
+    if (again) again.focus({ preventScroll: true });
+  }
   const pr = (S.route.name === "review" && S.review && S.review.pr) || (S.route.name === "minepr" && S.mine && S.mine.pr);
   document.title = pr ? `${pr.repo} #${pr.number} · Docket` : "Docket";
 }
@@ -341,10 +381,15 @@ setInterval(flushTime, 20000);
 addEventListener("pagehide", flushTime);
 
 // --- live updates ---------------------------------------------------------------
+// dropped is set while the event stream is down: whatever happened meanwhile
+// was missed, so the page is read again when the stream comes back.
+let dropped = false;
 function connect() {
   const es = new EventSource("/api/events");
+  es.onopen = () => { if (dropped) { dropped = false; refresh(); } };
   es.onmessage = (m) => {
-    const e = JSON.parse(m.data);
+    let e;
+    try { e = JSON.parse(m.data); } catch { return; }
     if (e.type === "ask") {
       const el = document.querySelector(`[data-ask="${e.id}"]`);
       if (el) el.textContent += e.text;
@@ -374,19 +419,26 @@ function connect() {
     }
     refresh();
   };
-  es.onerror = () => { es.close(); setTimeout(connect, 2000); };
+  es.onerror = () => { dropped = true; es.close(); setTimeout(connect, 2000); };
 }
 
 addEventListener("hashchange", () => { scrollTo(0, 0); load(); });
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target;
+  if (e.key === "Enter" && t.matches && t.matches("tr.go")) { e.preventDefault(); t.click(); return; }
   if (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT") return;
   if (S.route.name === "review") reviewKeys(S, e);
   else if (S.route.name === "queue" && (e.key === "j" || e.key === "k")) moveRow(e.key === "j" ? 1 : -1);
   else if (S.route.name === "queue" && e.key === "s" && t.matches && t.matches("[data-row][data-key]")) {
     const it = todo().find((x) => x.key === t.dataset.key);
-    if (it) { opened = { key: it.key, kind: "snooze" }; render(); }
+    if (it) {
+      opened = { key: it.key, kind: "snooze" }; render();
+      // The row that opened follows the one snoozed: put the keyboard in it.
+      const row = document.querySelector(`[data-row][data-key="${CSS.escape(it.key)}"]`);
+      const first = row && row.nextElementSibling && row.nextElementSibling.querySelector("button, select, input");
+      if (first) first.focus();
+    }
   }
 });
 

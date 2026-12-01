@@ -7,8 +7,13 @@ import { S as state, refresh } from "./app.js";
 export const TABS = [["metrics", "Metrics"], ["agent", "Agent"], ["reading", "Reading"], ["policy", "Policy"], ["reviews", "Reviews"], ["data", "Data"]];
 const PERIODS = [[7, "7 days"], [30, "30 days"], [90, "90 days"], [0, "All"]];
 
+// Storage can be blocked (private windows, a locked-down webview): Settings
+// then works from its defaults instead of failing to draw.
+function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function store(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* no storage */ } }
+
 export function period() {
-  const raw = localStorage.getItem("docket-period");
+  const raw = stored("docket-period");
   const v = Number(raw);
   return raw !== null && PERIODS.some(([d]) => d === v) ? v : 30;
 }
@@ -172,7 +177,7 @@ function metrics(S) {
   const r = m.report, c = r.cost, days = period();
   const span = days ? `the last ${days} days` : "all the time Docket has kept a ledger";
   const periodPicker = h("div.seg", { role: "group", "aria-label": "Period" }, PERIODS.map(([d, label]) =>
-    h("button", { "aria-pressed": String(days === d), onclick: () => { localStorage.setItem("docket-period", d); refresh(true); } }, label)));
+    h("button", { "aria-pressed": String(days === d), onclick: () => { store("docket-period", d); refresh(true); } }, label)));
 
   let title = `You signed ${plural(r.signed, "review")} in ${days ? days + " days" : "all"}, in a median ${dur(r.yourMedian)} each`;
   if (!r.signed) title = `You signed no reviews in ${span}`;
@@ -662,13 +667,13 @@ const NOTIFY = {
 
 function reviews(S) {
   const st = state.st, c = st.config;
-  let theme = localStorage.getItem("docket-theme") || "auto";
+  let theme = stored("docket-theme") || "auto";
   if (theme === "whiteprint") theme = "light";
   if (theme === "blueprint") theme = "dark";
   const ink = document.documentElement.dataset.ink;
   const mode = document.documentElement.dataset.theme;
   const keep = (k, v) => {
-    localStorage.setItem(k, v);
+    store(k, v);
     window.docketApplyTheme();
     refresh(true);
   };

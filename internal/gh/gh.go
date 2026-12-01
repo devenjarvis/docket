@@ -124,12 +124,26 @@ type searchItem struct {
 	} `json:"user"`
 }
 
+// search returns every match, page by page. GitHub's search stops at 1,000
+// results, which is ten pages of 100.
 func (c CLI) search(ctx context.Context, q string) ([]searchItem, error) {
-	var res struct {
-		Items []searchItem `json:"items"`
+	const perPage, maxPages = 100, 10
+	var all []searchItem
+	for page := 1; page <= maxPages; page++ {
+		var res struct {
+			Items []searchItem `json:"items"`
+		}
+		err := c.api(ctx, nil, &res, "-X", "GET", "search/issues", "-f", "q="+q,
+			"-f", fmt.Sprintf("per_page=%d", perPage), "-f", "sort=updated", "-f", fmt.Sprintf("page=%d", page))
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, res.Items...)
+		if len(res.Items) < perPage {
+			break
+		}
 	}
-	err := c.api(ctx, nil, &res, "-X", "GET", "search/issues", "-f", "q="+q, "-f", "per_page=100", "-f", "sort=updated")
-	return res.Items, err
+	return all, nil
 }
 
 func (c CLI) Assigned(ctx context.Context) ([]model.PR, error) {

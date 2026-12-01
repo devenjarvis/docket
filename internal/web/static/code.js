@@ -463,7 +463,10 @@ export function parsePatch(text) {
     else if (raw.startsWith("Binary files")) f.binary = true;
     else if ((m = raw.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/))) {
       o = +m[1]; n = +m[2]; hk = { oldStart: o, newStart: n, header: m[3], lines: [] }; f.hunks.push(hk);
-    } else if (hk && !raw.startsWith("---") && !raw.startsWith("+++") && !raw.startsWith("\\")) {
+    } else if (hk && !raw.startsWith("\\")) {
+      // The ---/+++ file headers come before a file's first hunk, where hk is
+      // null. Inside a hunk a line that starts "--" or "++" is code (an SQL
+      // comment removed, "++i" added) and counts.
       const k = raw[0] === "+" ? "+" : raw[0] === "-" ? "-" : " ";
       if (k === "+") { hk.lines.push({ k, n: n++, t: raw.slice(1) }); f.additions++; }
       else if (k === "-") { hk.lines.push({ k, o: o++, t: raw.slice(1) }); f.deletions++; }

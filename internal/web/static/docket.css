@@ -1009,6 +1009,9 @@ textarea.field.ruled:focus-visible { outline-offset: 4px; }
   .tally-cells b { font-size: 40px; }
 }
 @media (max-width: 720px) {
+  /* the stamp drops under the words, which would otherwise wrap one per line */
+  .tick { grid-template-columns: 28px minmax(0, 1fr); }
+  .tick .stamp { grid-column: 2; justify-self: start; }
   .corr { grid-template-columns: minmax(0, 1fr); }
   .issue-top .ref { display: none; }
   .cv-art { display: none; }
