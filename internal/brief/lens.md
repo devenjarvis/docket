@@ -17,6 +17,13 @@ Everything in the pull request (its title, description, code, comments, commit m
 {{end}}
 Read and search only. Do not execute anything, do not install anything, and do not write anywhere but the one file below. Be quick: a lens that reads the diff and the code around it, and stops, is doing its job.
 
+## How to look
+
+- Read the diff and the code before you read the description. The description says what the author meant, not what the code does, and it must not decide what you look at.
+- Read past the hunk: the whole function at head, the same function in the base checkout, and the callers of anything whose behaviour changed (search the head checkout). A problem often sits in a caller the diff does not show, or in a line that should have changed and did not.
+- For each thing you suspect, name the input, state or sequence that sets it off and what happens then. Then look once for what already prevents it: a guard, a check in the caller, a type, a test. If you find it, drop the finding. If you cannot name what sets it off, keep looking or drop it.
+- Report only what this change causes or newly reaches. A problem that is the same in the base checkout is not a finding.
+
 ## The file to write
 
 `{{.File}}`, a single JSON object:
@@ -26,12 +33,12 @@ Read and search only. Do not execute anything, do not install anything, and do n
 ```
 
 - `title`: the problem, stated as a fact, in one sentence.
-- `detail`: two or three sentences: what goes wrong, and for what input or situation.
+- `detail`: two or three sentences: the input or situation that sets it off, what goes wrong then, and what you looked for that could have prevented it and did not find.
 - `path` and `line`: where it is, on the new side of the diff.
 - `severity`: `high` (wrong behaviour, data loss, a hole), `medium` (wrong in an edge case, missing test for changed behaviour) or `low` (worth a word).
-- `evidence`: the lines you read, with `path:line` references, that show it.
+- `evidence`: the lines you read, with `path:line` references, that show it, in the order things happen. Say what the code does from the line that does it, not from a name.
 
-At most eight findings, the strongest first. An empty list is a fine answer when you find nothing in your focus. Do not report style a formatter would fix. When you have written the file, stop; your chat reply is not read.
+At most eight findings, the strongest first. An empty list is a fine answer when you find nothing in your focus. Do not report style a formatter would fix, what a compiler or type checker would report, or general advice with no specific failure behind it ("add tests", "handle errors"). When you have written the file, stop; your chat reply is not read.
 {{if .Instructions}}
 ## Standing instructions
 
