@@ -46,7 +46,10 @@ const trim = (n) => String(Math.round(n * 10) / 10);
 function timeline(ba) {
   const W = 520, pad = 14, plot = W - pad * 2;
   const laneH = 54, axisH = 26;
-  const max = ba.max > 0 ? ba.max : 1;
+  // The scale runs to the last thing drawn, even when the figure's own
+  // maximum stops short of it: nothing may fall off the edge.
+  const ends = [ba.before, ba.after].flatMap((tl) => ((tl && tl.lanes) || []).flatMap((l) => [...(l.spans || []).map((s) => s.to), ...(l.marks || []).map((m) => m.at)]));
+  const max = Math.max(ba.max || 0, ...ends) || 1;
   const unit = ba.unit || "";
   const x = (t) => pad + (Math.min(Math.max(t, 0), max) / max) * plot;
   const step = niceStep(max, 6);

@@ -31,7 +31,9 @@ Reviews you were asked for and your own pull requests share one list, sorted by 
 
 Inside each group, a row that merges on your action comes first, then a review by someone who is reviewing one of yours, then anyone who has waited more than a day, then the shortest, then the oldest. Pick how much time you have (15 minutes, 30, an hour, or all of it) and a line shows where it runs out. Once you post a review, the sign-off sheet takes you to whatever is next, review or not.
 
-**Snooze** a row (or press `s` on it) to put it aside until the pull request has new commits or comments, or until 8 the next morning. It waits under **Waiting on others** with what the agent, CI or other reviewers have, and you can wake it there. The reviews you posted are under **Reviewed**.
+**Snooze** a row (or press `s` on it) to put it aside until the pull request has new commits or comments, or until 8 the next morning. It waits under **Waiting on others** with what the agent, CI or other reviewers have, and you can wake it there. The reviews you posted are under **Back issues**. When nothing is left, the inbox is stamped closed and says what the last day came to.
+
+Every page can be driven from the keyboard, and `?` lists the keys. In a review, a number key answers a decision and shows what it drafted, `z` takes that answer back, and on Sign-off Cmd+Enter (Ctrl+Enter off a Mac) picks the suggested verdict and Enter posts it.
 
 ## The loop
 
@@ -63,7 +65,7 @@ Then **Wrap up**. Fixes you hand to your agent become a run on your branch that 
 
 In the inbox, a self-review with open findings puts the pull request under Needs a closer look (**Self-review**), unless a failing check, a conflict or a reviewer's request comes first. A settled one that is not wrapped up yet goes under Quick (**Wrap up**). While a draft is being self-reviewed, it waits rather than offering Mark ready. Pasting one of your own pull requests under Read another starts its self-review.
 
-Settings, under Policy, sets it to read every push (the default), only when you press **Self-review it**, or off. Each repository can override this. It uses the same agent and the same run-code setting as reviews, and its cost counts under your pull requests in Metrics.
+Settings, under Policy, sets it to read every push (the default), only when you press **Self-review it**, or off. Each repository can override this. It uses the same agent and the same run-code setting as reviews, and its cost counts under your pull requests in The numbers.
 
 ### The agent works on them
 
@@ -91,11 +93,11 @@ Settings, under Reading, picks one of five strategies. Each repository can overr
 
 **Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Settings, under Reading, shows it for you to edit, with a prompt you can give your own agent to write a first draft from how you already write. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign, the summary and reviewer notes on your own self-reviews, and the agent's replies on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
 
-Metrics compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking; for the pair, also its one-reader reads and how many merged decisions only the blind reader, only the sighted reader or both found) and each lens (leads, how many were kept, how many became blocking).
+The numbers compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking; for the pair, also its one-reader reads and how many merged decisions only the blind reader, only the sighted reader or both found) and each lens (leads, how many were kept, how many became blocking).
 
-## Settings and metrics
+## The numbers and Settings
 
-Settings is one sheet with six tabs.
+**The numbers** is a page of its own, off the masthead.
 
 - **Metrics.** What Docket did over the last 7, 30 or 90 days, or all time:
   - reviews signed per week, by verdict, and your time on each one, median and total, split across decisions, diff, brief and context.
@@ -106,6 +108,8 @@ Settings is one sheet with six tabs.
   - what the agent did on your own pull requests.
   - the areas of each repository you know.
 - **What the agent cost.** Tokens and dollars per job (reading, questions, your pull requests) and per model. Docket reads what the agent reports over ACP: the session's cost in `usage_update`, and each turn's tokens in the draft end-turn `usage` field. When an agent reports tokens but no cost, Docket estimates the cost from the per-model prices you enter under Agent. The table says which figures are reported and which are estimated. Tokens from a model with no price and no reported cost are counted, but not in dollars.
+Settings is one sheet with five tabs.
+
 - **Agent.** Pick the agent or give a command, add folders to search for it, set how many pull requests are read at once, check that the agent starts, and set model prices.
 - **Reading.** The reading strategy, the lenses, your standing instructions and your voice.
 - **Policy.** Run code globally. Per repository, you can:
@@ -117,7 +121,7 @@ Settings is one sheet with six tabs.
 - **Reviews.** How often to check GitHub, the attention receipt, which desktop notifications you get, light or dark, and the colourway: the two riso inks Docket is printed in.
 - **Data.** What is on disk and how big it is. Remove review checkouts nothing needs, copy or download the metrics ledger, read the end of the log, or clear the ledger.
 
-Metrics come from `ledger.jsonl`, an append-only record Docket adds one line to for each finished read, question, posted review, run on your pull requests, and step outcome. Reviews leave `state/` once they leave the queue, so the ledger is the only history. It starts empty, on the day you first run a version that has it.
+The numbers come from `ledger.jsonl`, an append-only record Docket adds one line to for each finished read, question, posted review, run on your pull requests, and step outcome. Reviews leave `state/` once they leave the queue, so the ledger is the only history. It starts empty, on the day you first run a version that has it.
 
 ## What you should know before trusting it
 
@@ -144,7 +148,7 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 | `map.json` | Which parts of which repositories you have reviewed, and when |
 | `snoozed.json` | What you snoozed, and until when |
 | `config.json` | Agent, poll interval, concurrency, run-code, receipt, notifications, model prices, agent-on-your-pull-requests, self-review, and per-repository settings |
-| `ledger.jsonl` | One line per read, question, posted review, run and step, with the tokens and cost the agent reported: what Metrics is drawn from |
+| `ledger.jsonl` | One line per read, question, posted review, run and step, with the tokens and cost the agent reported: what The numbers is drawn from |
 | `docket.log` | What Docket did and what failed, with times; the previous one is `docket.log.1` |
 
 ## Layout
@@ -159,7 +163,7 @@ internal/repo            clones and per-PR head/base checkouts
 internal/gh              GitHub through the gh CLI
 internal/rules           the rulebook store
 internal/lens            the lenses: focused reviewers the panel strategies run
-internal/ledger          the history Metrics is drawn from, and its report
+internal/ledger          the history The numbers is drawn from, and its report
 internal/owners          CODEOWNERS: which files are yours
 internal/acp             ACP client (from Lathe)
 internal/agents          known ACP agents and detection (from Lathe)
