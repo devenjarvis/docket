@@ -122,3 +122,18 @@ func TestUncoveredIsWhatNoPartPrints(t *testing.T) {
 		t.Errorf("with no parts every change is uncovered, got %d", Changed(got))
 	}
 }
+
+// A removed line has no number on the new side. "Line 0" must not match it,
+// or a comment with no line is sent to GitHub at line 0 and the review fails.
+func TestHasNewLineIsFalseForNoLine(t *testing.T) {
+	files := Parse("diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,2 +1,1 @@\n one\n-two\n")
+	if len(files) != 1 {
+		t.Fatalf("parsed %d files", len(files))
+	}
+	if HasNewLine(files[0], 0) {
+		t.Error("HasNewLine(f, 0) is true")
+	}
+	if !HasNewLine(files[0], 1) {
+		t.Error("HasNewLine(f, 1) is false")
+	}
+}

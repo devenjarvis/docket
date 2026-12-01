@@ -104,13 +104,13 @@ func Run(ctx context.Context, opts Options) error {
 			logf("could not open %s: %v", u, err)
 		}
 	}
-	asked := false
+	// Notify is called from the readers and the poller at once.
+	var asked atomic.Bool
 	a.Engine.Notify = func(title, body, key string) {
 		if err := notes.usable(); err != nil {
 			return
 		}
-		if !asked {
-			asked = true
+		if asked.CompareAndSwap(false, true) {
 			if ok, err := notes.authorize(); err != nil || !ok {
 				logf("%s", notifyPermissionMessage)
 				return
@@ -150,7 +150,10 @@ func Run(ctx context.Context, opts Options) error {
 			}
 		}()
 	})
-	return wails.Run()
+	err = wails.Run()
+	stop()
+	a.Close()
+	return err
 }
 
 // reviewPath is the in-app address of a review, at its cover: /#/r/<owner>/<repo>/<n>/cover.

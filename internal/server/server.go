@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
@@ -103,7 +104,19 @@ func New(eng *review.Engine, rs *rules.Store, home string) *Server {
 	return s
 }
 
-func (s *Server) Handler() http.Handler { return s.mux }
+// Handler is the API and the UI. Every answer tells the browser not to guess
+// a content type and not to show Docket inside another site's frame.
+func (s *Server) Handler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "no-referrer")
+		s.mux.ServeHTTP(w, r)
+	})
+}
+
+// badRequest marks an error as the caller's: a 400, not a 500.
+type badRequest struct{ error }
 
 // AgentCommand resolves the agent to run: the scripted one in demo mode, the
 // configured one, else the first that is ready on this machine.
@@ -453,101 +466,100 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	c, _ := config.Read()
-	if in.Agent != nil {
-		c.Agent = *in.Agent
-		c.AgentCommand = ""
-	}
-	if in.AgentCommand != nil {
-		c.AgentCommand = strings.TrimSpace(*in.AgentCommand)
-	}
-	if in.PollSeconds != nil {
-		if *in.PollSeconds < 30 {
-			fail(w, 400, fmt.Errorf("check GitHub at most every 30 seconds"))
-			return
+	err := config.Update(func(c *config.Config) error {
+		if in.Agent != nil {
+			c.Agent = *in.Agent
+			c.AgentCommand = ""
 		}
-		c.PollSeconds = *in.PollSeconds
-	}
-	if in.AgentPath != nil {
-		var dirs []string
-		for _, d := range *in.AgentPath {
-			if d = strings.TrimSpace(d); d != "" {
-				dirs = append(dirs, d)
+		if in.AgentCommand != nil {
+			c.AgentCommand = strings.TrimSpace(*in.AgentCommand)
+		}
+		if in.PollSeconds != nil {
+			if *in.PollSeconds < 30 {
+				return badRequest{fmt.Errorf("check GitHub at most every 30 seconds")}
+			}
+			c.PollSeconds = *in.PollSeconds
+		}
+		if in.AgentPath != nil {
+			var dirs []string
+			for _, d := range *in.AgentPath {
+				if d = strings.TrimSpace(d); d != "" {
+					dirs = append(dirs, d)
+				}
+			}
+			c.AgentPath = dirs
+		}
+		if in.Concurrency != nil {
+			if *in.Concurrency < 1 || *in.Concurrency > 6 {
+				return badRequest{fmt.Errorf("read between 1 and 6 pull requests at once")}
+			}
+			c.Concurrency = *in.Concurrency
+		}
+		if in.NotifyOff != nil {
+			c.NotifyOff = *in.NotifyOff
+		}
+		if in.Prices != nil {
+			for m, p := range *in.Prices {
+				if p.Input < 0 || p.Output < 0 || p.CacheRead < 0 || p.CacheWrite < 0 {
+					return badRequest{fmt.Errorf("a price for %s is below zero", m)}
+				}
+			}
+			c.Prices = *in.Prices
+			if len(c.Prices) == 0 {
+				c.Prices = nil
 			}
 		}
-		c.AgentPath = dirs
-	}
-	if in.Concurrency != nil {
-		if *in.Concurrency < 1 || *in.Concurrency > 6 {
-			fail(w, 400, fmt.Errorf("read between 1 and 6 pull requests at once"))
-			return
+		if in.Theme != nil {
+			c.Theme = *in.Theme
 		}
-		c.Concurrency = *in.Concurrency
-	}
-	if in.NotifyOff != nil {
-		c.NotifyOff = *in.NotifyOff
-	}
-	if in.Prices != nil {
-		for m, p := range *in.Prices {
-			if p.Input < 0 || p.Output < 0 || p.CacheRead < 0 || p.CacheWrite < 0 {
-				fail(w, 400, fmt.Errorf("a price for %s is below zero", m))
-				return
+		if in.Receipt != nil {
+			c.ReceiptInReview = in.Receipt
+		}
+		if in.RunCode != nil {
+			c.RunCode = in.RunCode
+		}
+		if in.Tend != nil {
+			switch *in.Tend {
+			case "auto", "ask", "off":
+				c.Tend = *in.Tend
+			default:
+				return badRequest{fmt.Errorf("tend must be auto, ask or off")}
 			}
 		}
-		c.Prices = *in.Prices
-		if len(c.Prices) == 0 {
-			c.Prices = nil
+		if in.SelfReview != nil {
+			switch *in.SelfReview {
+			case "auto", "ask", "off":
+				c.SelfReview = *in.SelfReview
+			default:
+				return badRequest{fmt.Errorf("selfReview must be auto, ask or off")}
+			}
 		}
-	}
-	if in.Theme != nil {
-		c.Theme = *in.Theme
-	}
-	if in.Receipt != nil {
-		c.ReceiptInReview = in.Receipt
-	}
-	if in.RunCode != nil {
-		c.RunCode = in.RunCode
-	}
-	if in.Tend != nil {
-		switch *in.Tend {
-		case "auto", "ask", "off":
-			c.Tend = *in.Tend
-		default:
-			fail(w, 400, fmt.Errorf("tend must be auto, ask or off"))
-			return
+		if in.Strategy != nil {
+			if !config.ValidStrategy(*in.Strategy) {
+				return badRequest{fmt.Errorf("strategy must be one of %s", strings.Join(config.Strategies, ", "))}
+			}
+			c.Strategy = *in.Strategy
 		}
-	}
-	if in.SelfReview != nil {
-		switch *in.SelfReview {
-		case "auto", "ask", "off":
-			c.SelfReview = *in.SelfReview
-		default:
-			fail(w, 400, fmt.Errorf("selfReview must be auto, ask or off"))
-			return
+		if in.Instructions != nil {
+			v := strings.TrimSpace(*in.Instructions)
+			if n := utf8.RuneCountInString(v); n > config.MaxInstructions {
+				return badRequest{fmt.Errorf("keep standing instructions under %d characters; these are %d", config.MaxInstructions, n)}
+			}
+			c.Instructions = v
 		}
-	}
-	if in.Strategy != nil {
-		if !config.ValidStrategy(*in.Strategy) {
-			fail(w, 400, fmt.Errorf("strategy must be one of %s", strings.Join(config.Strategies, ", ")))
-			return
+		if in.Voice != nil {
+			if n := utf8.RuneCountInString(strings.TrimSpace(*in.Voice)); n > config.MaxVoice {
+				return badRequest{fmt.Errorf("keep your voice under %d characters; this is %d", config.MaxVoice, n)}
+			}
 		}
-		c.Strategy = *in.Strategy
+		return nil
+	})
+	var bad badRequest
+	if errors.As(err, &bad) {
+		fail(w, 400, bad)
+		return
 	}
-	if in.Instructions != nil {
-		v := strings.TrimSpace(*in.Instructions)
-		if n := utf8.RuneCountInString(v); n > config.MaxInstructions {
-			fail(w, 400, fmt.Errorf("keep standing instructions under %d characters; these are %d", config.MaxInstructions, n))
-			return
-		}
-		c.Instructions = v
-	}
-	if in.Voice != nil {
-		if n := utf8.RuneCountInString(strings.TrimSpace(*in.Voice)); n > config.MaxVoice {
-			fail(w, 400, fmt.Errorf("keep your voice under %d characters; this is %d", config.MaxVoice, n))
-			return
-		}
-	}
-	if err := config.Write(c); err != nil {
+	if err != nil {
 		fail(w, 500, err)
 		return
 	}
@@ -579,19 +591,35 @@ func (s *Server) resync() {
 // returned.
 func (s *Server) Wait() { s.resyncs.Wait() }
 
-// out serves a file the agent saved for a review (a screenshot, a probe).
+// outTypes are the kinds of file /api/out serves, by extension: pictures the
+// UI shows in an <img>. The agent writes the out directory while it runs a
+// pull request's code, so nothing in it may reach the browser as a page or a
+// script on Docket's own origin.
+var outTypes = map[string]string{
+	".png":  "image/png",
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif":  "image/gif",
+	".webp": "image/webp",
+}
+
+// out serves a picture the agent saved for a review (a screenshot, a probe).
 func (s *Server) out(w http.ResponseWriter, r *http.Request) {
 	v, ok := s.Eng.Get(r.URL.Query().Get("key"))
 	name := filepath.Base(r.URL.Query().Get("file"))
-	if !ok || name == "." || name == "/" {
+	ct, known := outTypes[strings.ToLower(filepath.Ext(name))]
+	if !ok || !known || v.OutDir == "" {
 		http.NotFound(w, r)
 		return
 	}
 	p := filepath.Join(v.OutDir, name)
-	if _, err := os.Stat(p); err != nil {
+	// Lstat, not Stat: a symlink in the out directory could point anywhere.
+	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
 		http.NotFound(w, r)
 		return
 	}
+	w.Header().Set("Content-Type", ct)
+	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
 	http.ServeFile(w, r, p)
 }
 

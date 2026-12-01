@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/devenjarvis/docket/internal/model"
 )
@@ -90,6 +92,9 @@ func gitWith(ctx context.Context, dir string, pre []string, args ...string) (str
 	cmd := exec.CommandContext(ctx, "git", full...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	// Once ctx ends and git is killed, do not wait on a helper of its (a
+	// remote helper, the credential helper) that still holds the pipes.
+	cmd.WaitDelay = 2 * time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {
@@ -111,19 +116,13 @@ func (g Git) mirror(pr model.PR) string {
 // It returns the mirror's path and the head ref.
 func (g Git) sync(ctx context.Context, pr model.PR, extra ...string) (string, string, error) {
 	mirror := g.mirror(pr)
-	if _, err := os.Stat(filepath.Join(mirror, "HEAD")); errors.Is(err, os.ErrNotExist) {
-		if err := os.MkdirAll(filepath.Dir(mirror), 0o755); err != nil {
-			return mirror, "", err
-		}
-		url := fmt.Sprintf("https://github.com/%s/%s.git", pr.Owner, pr.Repo)
-		if g.Remote != nil {
-			url = g.Remote(pr)
-		}
-		// Blobs arrive when a checkout needs them, so a large repository
-		// costs only its history up front.
-		if _, err := git(ctx, "", "clone", "--bare", "--filter=blob:none", url, mirror); err != nil {
-			return mirror, "", err
-		}
+	// Two pull requests from a repository Docket has not met are often read
+	// at once: only one of them may clone it.
+	unlock := lockMirror(mirror)
+	err := g.clone(ctx, pr, mirror)
+	unlock()
+	if err != nil {
+		return mirror, "", err
 	}
 	headRef := fmt.Sprintf("refs/docket/%d/head", pr.Number)
 	args := append([]string{"fetch", "--force", "origin",
@@ -132,6 +131,36 @@ func (g Git) sync(ctx context.Context, pr model.PR, extra ...string) (string, st
 		return mirror, "", err
 	}
 	return mirror, headRef, nil
+}
+
+// mirrors holds one lock per mirror path.
+var mirrors sync.Map
+
+// lockMirror takes the lock for one mirror and returns its unlock.
+func lockMirror(mirror string) func() {
+	m, _ := mirrors.LoadOrStore(mirror, &sync.Mutex{})
+	mu := m.(*sync.Mutex)
+	mu.Lock()
+	return mu.Unlock
+}
+
+// clone makes the repository's mirror when there is none yet.
+func (g Git) clone(ctx context.Context, pr model.PR, mirror string) error {
+	if _, err := os.Stat(filepath.Join(mirror, "HEAD")); errors.Is(err, os.ErrNotExist) {
+		if err := os.MkdirAll(filepath.Dir(mirror), 0o755); err != nil {
+			return err
+		}
+		url := fmt.Sprintf("https://github.com/%s/%s.git", pr.Owner, pr.Repo)
+		if g.Remote != nil {
+			url = g.Remote(pr)
+		}
+		// Blobs arrive when a checkout needs them, so a large repository
+		// costs only its history up front.
+		if _, err := git(ctx, "", "clone", "--bare", "--filter=blob:none", url, mirror); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (g Git) Prepare(ctx context.Context, pr model.PR) (Workspace, string, error) {

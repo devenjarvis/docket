@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -132,6 +133,10 @@ func (s *Store) ForRepo(repo string) ([]model.Rule, error) {
 	return out, nil
 }
 
+// validID is what a rule id may be: a plain name, so the id can name the
+// rule's file without naming a path.
+var validID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$`)
+
 // Save writes a rule, giving it the next id when it has none, and records
 // why in the rulebook's history.
 func (s *Store) Save(r model.Rule, why string) (model.Rule, error) {
@@ -140,6 +145,10 @@ func (s *Store) Save(r model.Rule, why string) (model.Rule, error) {
 	r.Text = strings.TrimSpace(r.Text)
 	if r.Text == "" {
 		return r, errors.New("a rule needs its sentence")
+	}
+	if r.ID != "" && !validID.MatchString(r.ID) {
+		// The id names the rule's file, so it must not name a path.
+		return r, fmt.Errorf("a rule id is letters, digits, - and _ (got %q)", r.ID)
 	}
 	if r.ID == "" {
 		all, err := s.list()
