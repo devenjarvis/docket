@@ -4,7 +4,7 @@
 // letters page, and sign-off.
 
 import { h, get, post, toast, plural, clock, ago, ticket, prose, openExternal } from "./dom.js";
-import { beforeAfter } from "./viz.js";
+import { beforeAfter, excerpt } from "./viz.js";
 import { renderConversation } from "./conversation.js";
 import { href, go, refresh, itemHref } from "./app.js";
 import { act } from "./conversation.js";
@@ -583,13 +583,16 @@ function context(v) {
     h("h1.pg-title", c.title),
     h("p.lede", prose(c.lede)),
     steps.length > 1 ? h("div.block", { class: "gap-u" }, h("div.label.ink", "The path this change sits on"),
-      h("ol.strip", steps.map((s, k) => h("li.panel" + (s.changed ? ".changed" : ""),
-        h("span.n", k + 1), h("b", prose(s.label || s.note)), s.label && s.note ? h("small", prose(s.note)) : null)))) : null,
+      h("ol.route", steps.map((s) => h("li" + (s.changed ? ".changed" : ""),
+        h("div.route-top", h("b", prose(s.label || s.note)), s.changed ? h("span.stamp.sm.solid", "Changed here") : null),
+        s.label && s.note ? h("div.route-note", prose(s.note)) : null,
+        s.excerpt ? h("details", h("summary", h("span.label", "Show the code")), excerpt(s.excerpt))
+          : s.at ? h("div.small.mono.muted", s.at) : null)))) : null,
     beforeAfter(c.beforeAfter, (f) => outURL(v, f)),
   ];
   const right = [
     (c.facts || []).length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "Worth holding in mind"),
-      h("ol.footnotes", c.facts.map((f) => h("li", h("div", prose(f.text), h("cite", f.source)))))) : null,
+      h("ol.footnotes", c.facts.map((f) => h("li", h("div", prose(f.text), excerpt(f.excerpt), f.source || (f.at && !f.excerpt) ? h("cite", [f.at && !f.excerpt ? f.at : null, f.source].filter(Boolean).join(" · ")) : null))))) : null,
     c.analogy ? h("div.block", { class: "gap-u" }, h("div.label.ink", "Like something you know"), h("p", prose(c.analogy.text)), h("div.small.mono.muted", c.analogy.source)) : null,
     h("div.block", { class: "gap-u" }, h("div.label.ink", "Your map of this repository"),
       (v.areas || []).map((a) => h("div.small",

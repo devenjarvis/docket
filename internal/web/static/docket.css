@@ -516,12 +516,25 @@ pre.code.out { border-left: 1.5px dashed var(--pencil); color: var(--text-2); }
 /* --- before / after -------------------------------------------------------- */
 .ba { border: var(--line) solid var(--ink); background: var(--sheet); }
 .ba > header { display: flex; flex-wrap: wrap; gap: var(--u) calc(var(--u) * 2); justify-content: space-between; align-items: baseline; padding: var(--u) calc(var(--u) * 1.5); border-bottom: var(--line) solid var(--ink); }
-.ba > .scenario { padding: var(--u) calc(var(--u) * 1.5); color: var(--text-2); font-size: 13px; border-bottom: 1px solid var(--hair); }
+.ba > .scenario { display: flex; flex-direction: column; gap: 2px; padding: var(--u) calc(var(--u) * 1.5); color: var(--text-2); font-size: 13px; border-bottom: 1px solid var(--hair); }
+.ba > .scenario b { color: var(--text); font-size: 14px; }
+.ba-side + .ba-side { border-top: 1px solid var(--hair); }
+.ba-side-head { display: flex; gap: 10px; align-items: baseline; padding: var(--u) calc(var(--u) * 1.5) 2px; }
+.ba-side-head .side { font: 900 18px/1 var(--lettering); letter-spacing: 0.02em; text-transform: uppercase; }
+.ba-side-head .sum { flex: 1; min-width: 0; font: 700 13px/1.35 var(--body); color: var(--text); }
+.ba-side-head .len { font: 700 12px/1 var(--mono); white-space: nowrap; }
+.ba-side.was .side, .ba-side.was .len { color: var(--pencil); }
+.ba-exits { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--hair); font: 600 11.5px/1 var(--mono); }
+.ba-exits > span { padding: var(--u) calc(var(--u) * 1.5); }
+.ba-exits > .was { color: var(--pencil); }
+.ba-exits > .now { border-left: 1px solid var(--hair); }
+.ba-how { padding: var(--u) calc(var(--u) * 1.5); border-top: 1px dashed var(--pencil); background: var(--pencil-wash); }
+.ba-how > summary { cursor: pointer; color: var(--pencil); }
+.ba-how > div { margin-top: 6px; overflow-wrap: anywhere; }
+.ba td .none { font: italic 400 12px/1 var(--body); color: var(--text-3); }
 .ba svg { display: block; width: 100%; height: auto; }
 .ba svg text { font-family: var(--mono); font-size: 11px; fill: var(--text-2); }
 .ba svg .lbl { font-family: var(--body); font-size: 12px; fill: var(--text-2); }
-.ba svg .side { font-family: var(--lettering); font-weight: 900; font-size: 18px; letter-spacing: 0.02em; text-transform: uppercase; }
-.ba svg .sum { font-family: var(--body); font-size: 13px; font-weight: 700; fill: var(--text); }
 .ba table { width: 100%; border-collapse: collapse; }
 .ba th { text-align: left; font: 400 11px/1.2 var(--lettering-wide); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text-3); padding: var(--u) calc(var(--u) * 1.5); border-bottom: 1px solid var(--hair); }
 .ba td { padding: calc(var(--u) * 1.25) calc(var(--u) * 1.5); border-bottom: 1px solid var(--hair); vertical-align: top; }
@@ -531,7 +544,7 @@ pre.code.out { border-left: 1.5px dashed var(--pencil); color: var(--text-2); }
 .ba tr.changed td.now { font-weight: 600; background: var(--add); color: var(--add-ink); }
 .ba tr:not(.changed) td { color: var(--text-3); }
 .ba td.delta { width: 28px; font: 600 13px/1.4 var(--mono); color: var(--ink); }
-.ba .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.ba .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .ba .pair > div { min-width: 0; }
 .ba .pair > div + div { border-left: 1px solid var(--hair); }
 .ba .pair .label { padding: var(--u) calc(var(--u) * 1.5) 0; }
@@ -855,15 +868,24 @@ p.corr { display: block; margin: 0; }
 .ad { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 10px 12px; border: 1.5px solid var(--ink); font-size: 13px; line-height: 1.4; }
 .ad em { color: var(--text-2); }
 
-/* --- previously: the path as a strip of comic panels, the facts as footnotes ---- */
-.strip { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
-.panel { position: relative; display: flex; flex-direction: column; gap: var(--u); min-height: 150px; padding: 10px; border: var(--line) solid var(--ink); background: var(--sheet); }
-.panel .n { font: 900 22px/1 var(--lettering); color: var(--ink); }
-.panel b { font: 900 18px/0.95 var(--lettering); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
-.panel small { margin-top: auto; font: italic 400 12.5px/1.35 var(--body); color: var(--text-2); }
-.panel.changed { background: var(--add); color: var(--add-ink); border-width: var(--heavy); }
-.panel.changed small { color: var(--add-ink); }
-.panel.changed::after { content: "changed here"; position: absolute; top: -12px; right: -8px; padding: 5px 6px; background: var(--ink); color: var(--on-ink); font: 600 10px/1 var(--lettering-wide); text-transform: uppercase; transform: rotate(4deg); }
+/* --- previously: the path as a route down the page, the facts as footnotes ---- */
+.route { list-style: none; margin: 0; padding: 0; counter-reset: rt; border: var(--line) solid var(--ink); background: var(--sheet); }
+.route > li { counter-increment: rt; position: relative; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 10px 46px; min-width: 0; }
+.route > li + li { border-top: 1px solid var(--hair); }
+.route > li::before { content: counter(rt); position: absolute; left: 12px; top: 8px; font: 900 24px/1 var(--lettering); color: var(--ink); }
+/* the line of travel, down the numbers */
+.route > li:not(:last-child)::after { content: ""; position: absolute; left: 19px; top: 36px; bottom: -6px; border-left: 1.5px dashed var(--pencil); }
+.route-top { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+.route b { font: 900 19px/1.05 var(--lettering); text-transform: uppercase; color: var(--ink); overflow-wrap: anywhere; }
+.route-note { font: italic 400 13px/1.4 var(--body); color: var(--text-2); }
+.route > li.changed { background: var(--add); color: var(--add-ink); box-shadow: inset var(--heavy) 0 0 var(--ink); }
+.route > li.changed .route-note { color: var(--add-ink); }
+.route details > summary { cursor: pointer; }
+.route details[open] > summary { margin-bottom: 6px; }
+.excerpt { margin-top: 6px; border: 1px solid var(--hair); background: var(--sunk); min-width: 0; }
+.excerpt-head { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--hair); font-size: 11px; color: var(--text-3); overflow-wrap: anywhere; }
+.excerpt pre { margin: 0; padding: 6px 8px; font: 12px/1.6 var(--mono); overflow-x: auto; color: var(--text); }
+.excerpt .no { display: inline-block; width: 4ch; margin-right: 10px; text-align: right; color: var(--text-3); user-select: none; }
 .footnotes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 2); counter-reset: fn; }
 .footnotes li { counter-increment: fn; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px; font-size: 15px; }
 .footnotes li::before { content: counter(fn); font: 900 34px/0.9 var(--lettering); color: var(--ink); }
