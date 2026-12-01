@@ -186,8 +186,13 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 	return errs
 }
 
+// checkBA checks a before and after the agent wrote out itself. One that
+// names a recording is Figures' to settle.
 func checkBA(where string, ba *model.BeforeAfter) []string {
 	var errs []string
+	if ba.Run != "" {
+		return nil
+	}
 	switch ba.Kind {
 	case "timeline":
 		if ba.Before == nil || ba.After == nil || ba.Max <= 0 {

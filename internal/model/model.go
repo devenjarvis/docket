@@ -183,11 +183,19 @@ type ProposedRule struct {
 // BeforeAfter shows the same scenario on the base and on the head. Kind is
 // timeline, table, text or image.
 type BeforeAfter struct {
+	// Run names the recording (see package sides) the figure is built from.
+	// The agent sets it; Docket fills in everything the recording decides.
+	Run string `json:"run,omitempty"`
+	// Command is the recording's command, as one line.
+	Command string `json:"command,omitempty"`
+	// Exits is the base's and the head's exit code, set only when they differ.
+	Exits    []int  `json:"exits,omitempty"`
 	Kind     string `json:"kind"`
 	Title    string `json:"title"`
 	Scenario string `json:"scenario"`
-	// Measured is true when the agent ran both sides, false when it reasoned
-	// from the code.
+	// Measured is true when the figure comes from a recording or from two
+	// saved screenshots, false when the agent reasoned from the code. Docket
+	// sets it; what the agent wrote is not kept.
 	Measured bool `json:"measured"`
 
 	// timeline
@@ -250,11 +258,32 @@ type PathStep struct {
 	Label   string `json:"label"`
 	Note    string `json:"note"`
 	Changed bool   `json:"changed"`
+	// At is where the step lives: "path:line" or "path:start-end" in the
+	// head checkout, or the same after "base:" for the base checkout.
+	At string `json:"at,omitempty"`
+	// Excerpt is the lines At names, copied in by Docket.
+	Excerpt *Excerpt `json:"excerpt,omitempty"`
+}
+
+// Excerpt is lines of one file, copied from a checkout so they outlive it.
+type Excerpt struct {
+	Path string `json:"path"`
+	// Side is "head" or "base".
+	Side string `json:"side"`
+	// Start is the number of the first line.
+	Start int      `json:"start"`
+	Lines []string `json:"lines"`
 }
 
 type Fact struct {
-	Text   string `json:"text"`
-	Source string `json:"source"`
+	Text string `json:"text"`
+	// Source says where the fact comes from when that is not code in the
+	// checkouts: a pull request, a document, another repository.
+	Source string `json:"source,omitempty"`
+	// At is the code the fact rests on, written like PathStep.At.
+	At string `json:"at,omitempty"`
+	// Excerpt is the lines At names, copied in by Docket.
+	Excerpt *Excerpt `json:"excerpt,omitempty"`
 }
 
 type Source struct {

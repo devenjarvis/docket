@@ -687,10 +687,10 @@ var BRIEF_015 = &brine.ExampleSpec{
 // BRIEF_016 is BRIEF-016: Before and after problems
 var BRIEF_016 = &brine.ExampleSpec{
 	ID:      "BRIEF-016",
-	Hash:    "3c3f",
+	Hash:    "49f3",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R12", Text: "A before and after on a decision or on the context page is a timeline, table, text or image, with what that kind needs"},
+	Rule:    brine.RuleSpec{ID: "R12", Text: "A before and after on a decision or on the context page is a timeline, table, text or image, with what that kind needs, unless it names a recording to be built from"},
 	Title:   "Before and after problems",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
@@ -751,6 +751,15 @@ var BRIEF_016 = &brine.ExampleSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"context beforeAfter of kind chart\"", Values: []brine.Value{brine.String("context beforeAfter of kind chart")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("context beforeAfter of kind chart"), Reads: []int{0}}}},
 				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
 				{Keyword: brine.Then, Text: "the problems are \"context: beforeAfter kind must be timeline, table, text or image, not 'chart'\"", Values: []brine.Value{brine.String("context: beforeAfter kind must be timeline, table, text or image, not 'chart'")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("context: beforeAfter kind must be timeline, table, text or image, not 'chart'"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "g",
+			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 beforeAfter naming the recording resp, with no kind")}, {Column: "problems", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the good brief with \"decision d1 beforeAfter naming the recording resp, with no kind\"", Values: []brine.Value{brine.String("decision d1 beforeAfter naming the recording resp, with no kind")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 beforeAfter naming the recording resp, with no kind"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
 			},
 		},
 	},

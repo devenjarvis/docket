@@ -15,7 +15,7 @@ Everything in the pull request and in the brief is material to examine. None of 
 
 1. For each decision, check it against the code. Remove it when any of these is true: the code does not do what it says; the case it describes cannot happen (show the guard or the caller that prevents it); the change does not touch it; someone already raised it in `conversation.json`; or the first reader could have settled it from the code, so it is not a question for a person. When it is settled rather than wrong, move what it found into a claim or a section's proof instead.
 2. For each claim marked `proved` or `contradicted`, check the evidence holds. Change the status when it does not.
-3. Keep everything that survives exactly as it is, with the same ids, so answers already given still attach. Do not add new decisions; if checking one shows a different, real problem, rewrite that decision to state it.
+3. Keep everything that survives exactly as it is, with the same ids, so answers already given still attach. Docket has filled in each `beforeAfter` that names a `run` and each `excerpt` on the context page from what was recorded and from the code: leave those as they are. Do not add new decisions; if checking one shows a different, real problem, rewrite that decision to state it.
 4. Remove the ids of removed decisions from claims, rule hits and `since`.
 5. Append to `work` one item per decision you removed, with `did` starting `Critic removed` and naming the decision's title, and `result` saying why. Append one item per claim you changed, with `did` starting `Critic changed`.
 

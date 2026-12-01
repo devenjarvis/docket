@@ -3,6 +3,8 @@
 //	docket             open the desktop app (or serve, in a build without it)
 //	docket serve       serve the UI on a local port for a browser
 //	docket demo        the same, with sample pull requests and a scripted agent
+//	docket sides       run one command on a pull request's base and head and
+//	                   record what each printed (the reading agent runs this)
 //	docket version
 package main
 
@@ -11,7 +13,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"github.com/devenjarvis/docket/internal/server"
 	"io"
 	"net"
 	"net/http"
@@ -25,6 +26,8 @@ import (
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/desktop"
 	"github.com/devenjarvis/docket/internal/loginenv"
+	"github.com/devenjarvis/docket/internal/server"
+	"github.com/devenjarvis/docket/internal/sides"
 )
 
 var version = "dev"
@@ -51,6 +54,8 @@ func run(args []string) error {
 	case "fake-agent":
 		// The scripted agent the demo runs; it speaks ACP on stdio.
 		return demo.ServeAgent(os.Stdin, os.Stdout)
+	case "sides":
+		return recordSides(ctx, args, os.Stdout)
 	case "serve", "demo":
 		fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 		addr := fs.String("addr", "127.0.0.1:4127", "address to listen on")
@@ -76,6 +81,37 @@ func run(args []string) error {
 	default:
 		return fmt.Errorf("unknown command %q: try docket, docket serve or docket demo", cmd)
 	}
+}
+
+// recordSides is "docket sides": it runs the command after "--" in the base
+// and in the head checkout, saves the recording under the out directory and
+// prints what it recorded. A recording that cannot be a figure yet (both
+// sides the same, a line it cannot read) is saved and said so on w, with no
+// error: only a run that was refused or could not finish is one.
+func recordSides(ctx context.Context, args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("sides", flag.ContinueOnError)
+	fs.Usage = func() {
+		fmt.Fprintln(fs.Output(), "usage: docket sides --base DIR --head DIR --out DIR --name NAME --as text|table|timeline [--unit ms] [--timeout 2m] -- COMMAND ARGS...")
+		fs.PrintDefaults()
+	}
+	var o sides.Options
+	fs.StringVar(&o.Base, "base", "", "the base checkout")
+	fs.StringVar(&o.Head, "head", "", "the head checkout")
+	fs.StringVar(&o.Out, "out", "", "the review's out directory; the recording is saved under it as sides/NAME.json")
+	fs.StringVar(&o.Name, "name", "", "the recording's name: lowercase letters, digits and hyphens")
+	fs.StringVar(&o.Form, "as", "", "how the output is read: text, table or timeline")
+	fs.StringVar(&o.Unit, "unit", "", "the unit of a timeline's times (default s)")
+	fs.DurationVar(&o.Timeout, "timeout", 0, "how long each side may run (default 2m)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	o.Command = fs.Args()
+	r, err := sides.Run(ctx, o)
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(w, sides.Report(r))
+	return err
 }
 
 func serve(ctx context.Context, addr string, demoMode bool) error {

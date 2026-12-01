@@ -192,7 +192,8 @@ Feature: Validating the agent's brief and parsing the diff
         | d   | "claim c1 decision set to empty"   | "claim 'c1' is contradicted but has no decision: the reviewer has to rule on it"     |
         | e   | "claim c1 proved with no decision" | ""                                                                                   |
 
-  Rule: R12 A before and after on a decision or on the context page is a timeline, table, text or image, with what that kind needs
+  Rule: R12 A before and after on a decision or on the context page is a timeline, table, text or image, with what that kind needs, unless it names a recording to be built from
+    Not: a before and after that names a recording is checked here; its figure comes from the recording
     Always: a timeline has before, after and a max above 0, and every span sits within 0 to max
     Always: a table has rows; text and image have a beforeText or an afterText
 
@@ -209,6 +210,7 @@ Feature: Validating the agent's brief and parsing the diff
         | d   | "decision d1 beforeAfter of kind text with no texts"                                  | "decision d1: a text beforeAfter needs beforeText and afterText"                   |
         | e   | "decision d1 beforeAfter of kind image with only afterText shot.png"                  | ""                                                                                 |
         | f   | "context beforeAfter of kind chart"                                                   | "context: beforeAfter kind must be timeline, table, text or image, not 'chart'"    |
+        | g   | "decision d1 beforeAfter naming the recording resp, with no kind"                     | ""                                                                                 |
 
   Rule: R13 When a panel of lenses read the change, a decision credits only a lens that ran
     @BRIEF-017 @unit

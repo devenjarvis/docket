@@ -116,7 +116,7 @@
       ]
     },
     "internal/brief/spec_brief_test.go": {
-      "sha256": "bbaad6635fef881860fd65d617cb4b78342758184cdd65fecf016e87ef470398",
+      "sha256": "0b7affe7e470de7a377a80a7db9e9f84c66e505c5bb179c959c2010708ada2f1",
       "examples": {
         "BRIEF-001": "be9bd50e45d8d7e208eda00f6ae753a2f148514493fe03f1f13db56db0f32dd7",
         "BRIEF-002": "45ad7203da2781ad5c6cb001b87a86a90ed90254c9fd7ac7c673c3b2db85e4dd",
@@ -133,7 +133,7 @@
         "BRIEF-013": "97d49ac1dfc29d3e6a9bf951ac197478328cd162e23680baccefb5204b1e66cf",
         "BRIEF-014": "05b50960427d4daad81142e1de7ad0752307c74a3c38e2ac91b08831b4f00fb9",
         "BRIEF-015": "a56b2ef020f230299ab08acec59e261827ce7d2eab34e4f7d6b8ad7262014a90",
-        "BRIEF-016": "3c3f44d326d0c7a9b37b778ff0c02280fdd4038bdcd322b9d56eaf0bac43b34c",
+        "BRIEF-016": "49f3f10662a5a8ae6b698fbe5a523f25051fbdc72ee07888af06667c18e19e46",
         "BRIEF-017": "2418a2109dec0410dea057c8bdd98f6d516ea4183c4692f6f66409af93c3a420",
         "BRIEF-018": "a60a1366dd1c8d1910e44dec287bee8ae78a4c5c6e34f27efadfb54e18fd4653",
         "BRIEF-019": "06ee9b71f934f4308503c9e08076984ab37db33d828fb43483db14f841999155",
@@ -142,8 +142,7 @@
         "BRIEF-028": "a1e12570b88f3dd61ecc77d633a057e2646d0f6f11e1fa91a5df30a2255b050d"
       },
       "red": [
-        "BRIEF-006b@c016",
-        "BRIEF-012f@e429"
+        "BRIEF-016g@49f3"
       ],
       "green": [
         "BRIEF-001@be9b",
@@ -155,6 +154,7 @@
         "BRIEF-005b@ed67",
         "BRIEF-005c@ed67",
         "BRIEF-006a@c016",
+        "BRIEF-006b@c016",
         "BRIEF-007a@4175",
         "BRIEF-007b@4175",
         "BRIEF-007c@4175",
@@ -180,6 +180,7 @@
         "BRIEF-012c@e429",
         "BRIEF-012d@e429",
         "BRIEF-012e@e429",
+        "BRIEF-012f@e429",
         "BRIEF-013a@97d4",
         "BRIEF-013b@97d4",
         "BRIEF-013c@97d4",
@@ -193,12 +194,12 @@
         "BRIEF-015c@a56b",
         "BRIEF-015d@a56b",
         "BRIEF-015e@a56b",
-        "BRIEF-016a@3c3f",
-        "BRIEF-016b@3c3f",
-        "BRIEF-016c@3c3f",
-        "BRIEF-016d@3c3f",
-        "BRIEF-016e@3c3f",
-        "BRIEF-016f@3c3f",
+        "BRIEF-016a@49f3",
+        "BRIEF-016b@49f3",
+        "BRIEF-016c@49f3",
+        "BRIEF-016d@49f3",
+        "BRIEF-016e@49f3",
+        "BRIEF-016f@49f3",
         "BRIEF-017a@2418",
         "BRIEF-017b@2418",
         "BRIEF-017c@2418",
@@ -210,6 +211,66 @@
         "BRIEF-026d@1108",
         "BRIEF-027@1f9a",
         "BRIEF-028@a1e1"
+      ]
+    },
+    "internal/brief/spec_figure_test.go": {
+      "sha256": "fbf2062befcb62c5ddb9765b0cb51c06650f901f58ec1062e74f4ac4664ecdba",
+      "examples": {
+        "FIG-011": "91b43683fa28f5c835207659e09b6b7aeb45bf01f8c5854f99e2e96849353ecf",
+        "FIG-012": "d583e3e40176e5db34bf2cc5936699b9af2c45e44874207c6c5a09eb716c1535",
+        "FIG-013": "a217be2566d0a301eca1aae106437566c43c98f65f8e0418b3de7bccad29c734",
+        "FIG-014": "974f094a363270dbdb03c039636ee335ed5a5a9e981397e591faac4db6eb41e2",
+        "FIG-015": "088db1a138ee25339857496bdc86da91724fdc51bc5ca3b135e5b983305ca1e0",
+        "FIG-016": "54babf92fee857e54f94165544cfa8216895509bd344a3f74309ed7a713a3df8",
+        "FIG-017": "7fa95cf07250e19c2453a42f0c39c45a50860e196870fbe5b47703aeb0665838",
+        "FIG-018": "1ced59573fffc25a1bc49336ec8b763149d7cbbdceab7a329a52c47a760d865c",
+        "FIG-019": "9c4684c80351ef7ca30d5ac043f1e4fa19692dbcec8a3720e34d52bc17c0e7b0",
+        "FIG-020": "314d04b52c8a72ff1c1ff17c6d9ce1132876a8ff5f2bc1d728975bf81469c1c6",
+        "FIG-021": "55baa93e555612e08cef28b006f074e27f6d0b49b126432e6ff93260104879a2",
+        "FIG-022": "bab709c2ac9a209ac787d0d9f32cc97abb2484bbcb5beb506ce33e88420de51a"
+      },
+      "red": [
+        "FIG-011@91b4",
+        "FIG-012@d583",
+        "FIG-013a@a217",
+        "FIG-013b@a217",
+        "FIG-013c@a217",
+        "FIG-014@974f",
+        "FIG-015a@088d",
+        "FIG-015b@088d",
+        "FIG-015c@088d",
+        "FIG-015d@088d",
+        "FIG-016a@54ba",
+        "FIG-016b@54ba",
+        "FIG-016c@54ba",
+        "FIG-017@7fa9",
+        "FIG-018a@1ced",
+        "FIG-018b@1ced",
+        "FIG-018d@1ced",
+        "FIG-018e@1ced",
+        "FIG-018g@1ced",
+        "FIG-018h@1ced",
+        "FIG-018i@1ced",
+        "FIG-019b@9c46",
+        "FIG-019c@9c46",
+        "FIG-019e@9c46",
+        "FIG-019f@9c46",
+        "FIG-019g@9c46",
+        "FIG-020a@314d",
+        "FIG-020c@314d",
+        "FIG-020d@314d",
+        "FIG-022a@bab7"
+      ],
+      "green": [
+        "FIG-015e@088d",
+        "FIG-018c@1ced",
+        "FIG-018f@1ced",
+        "FIG-019a@9c46",
+        "FIG-019d@9c46",
+        "FIG-019h@9c46",
+        "FIG-020b@314d",
+        "FIG-021@55ba",
+        "FIG-022b@bab7"
       ]
     },
     "internal/brief/spec_reading_test.go": {
@@ -594,6 +655,17 @@
         "BRIEF-029@1c26",
         "BRIEF-030@8566",
         "BRIEF-031@a046"
+      ]
+    },
+    "internal/review/spec_figure_test.go": {
+      "sha256": "081c023f7b0ff362157240355021e39a82be59262a34a26e9aacec65d908ff68",
+      "examples": {
+        "FIG-023": "310a2e3aff44fc0eb8d2aaacfa65074ee14db664e0d7895d6a390ee3a2c7c42e",
+        "FIG-024": "a6e649f5ea5d870e7d9ff1f044dd9ac63a31da9beb1899d2237b46c40e963ad0"
+      },
+      "red": [
+        "FIG-023@310a",
+        "FIG-024@a6e6"
       ]
     },
     "internal/review/spec_inbox_test.go": {
@@ -1267,6 +1339,42 @@
         "API-039c@6e6e",
         "API-040b@5d6e",
         "API-040c@5d6e"
+      ]
+    },
+    "internal/sides/spec_figure_test.go": {
+      "sha256": "a52565740f8eb9d8d76ba0388ed891fd893e898b38596c4f2379d74740b640ce",
+      "examples": {
+        "FIG-001": "fe788a9ca80c7cc2a6a7c92f7bd61d1eb582847218dd5108da830cf497d7f95a",
+        "FIG-002": "25540ffd0cccd92f7d0221899ef683d761744cbea6cd2188219dd41b4a450dd9",
+        "FIG-003": "d0f1c2dc7e1af9356ce84c74932b23587274318b826d358ca8061aa629f140e6",
+        "FIG-004": "df451a84f08aad766614e2746ca6152e5e38e11652c0fc6f4f319176c9dbcf32",
+        "FIG-005": "89dcb076ab172570febef8700d3e905570826502e4bc4e6190575c4abc56ec42",
+        "FIG-006": "c80be1d73cdc9103a1d834941146e99d966d4c4e52ff2dcf8509e4da14428ece",
+        "FIG-007": "19bed7441078f18a92c8675195681d577aa27797e487c034bf0b4278fb9ba626",
+        "FIG-008": "962a99025bbb06fc3989706e0ee604af03098ff1bc51af61957f74b828488fa0",
+        "FIG-009": "d21d325d8e465af1e29ddc8cd4b2510c50d3c17c01fffed9b09c3849fae40588",
+        "FIG-010": "d6a37d56cc2bf617f92ad8a14b87be4047f07179e99c1896b4c5f5cc2f7e3a1f"
+      },
+      "red": [
+        "FIG-001@fe78",
+        "FIG-002@2554",
+        "FIG-003a@d0f1",
+        "FIG-003b@d0f1",
+        "FIG-003c@d0f1",
+        "FIG-003d@d0f1",
+        "FIG-003e@d0f1",
+        "FIG-004@df45",
+        "FIG-005@89dc",
+        "FIG-006a@c80b",
+        "FIG-006b@c80b",
+        "FIG-006c@c80b",
+        "FIG-007@19be",
+        "FIG-008a@962a",
+        "FIG-008b@962a",
+        "FIG-009@d21d",
+        "FIG-010a@d6a3",
+        "FIG-010b@d6a3",
+        "FIG-010c@d6a3"
       ]
     },
     "internal/tend/spec_tend_test.go": {

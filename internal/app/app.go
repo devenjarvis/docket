@@ -122,6 +122,10 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		return c.Notifies(kind)
 	}
 	eng.Ledger = ledger.Open(home)
+	// The agent records a before and after with this executable's "sides".
+	if self, err := os.Executable(); err == nil {
+		eng.Tool = self
+	}
 	eng.Logf = logf
 	srv := server.New(eng, rs, home)
 	if opts.Demo {

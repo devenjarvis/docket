@@ -64,6 +64,10 @@ type Engine struct {
 	// PairLines is the pair's line limit: a change with fewer changed lines
 	// gets one reader. Nil means 100.
 	PairLines func() int
+	// Tool is the path of the docket executable, whose "sides" command a
+	// reading agent runs to record a before and after. Empty leaves the
+	// command out of the reading prompt.
+	Tool string
 	// Voice, when set, returns the user's writing voice (config.Voice) for
 	// anything the agent drafts that the user posts under their own name.
 	Voice func() string

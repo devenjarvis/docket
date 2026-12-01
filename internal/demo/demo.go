@@ -89,8 +89,9 @@ func (g GitHub) PostReview(_ context.Context, pr model.PR, in gh.ReviewInput) (s
 	return fmt.Sprintf("https://github.com/%s/%s/pull/%d#pullrequestreview-demo", pr.Owner, pr.Repo, pr.Number), nil
 }
 
-// Checkout is a repo.Preparer that makes the directories and returns the
-// sample diff, with no git involved.
+// Checkout is a repo.Preparer that makes the directories, fills them with
+// the sample files the demo has whole, and returns the sample diff, with no
+// git involved.
 type Checkout struct{ Home string }
 
 func (c Checkout) Prepare(_ context.Context, pr model.PR) (repo.Workspace, string, error) {
@@ -107,6 +108,11 @@ func (c Checkout) Prepare(_ context.Context, pr model.PR) (repo.Workspace, strin
 	if d == "" {
 		return ws, "", fmt.Errorf("the demo has no diff for #%d", pr.Number)
 	}
+	if pr.HeadSHA != commitRefundFix {
+		if err := layOut(ws, pr.Number, d); err != nil {
+			return ws, "", err
+		}
+	}
 	return ws, d, nil
 }
 
@@ -114,15 +120,18 @@ func (Checkout) Release(context.Context, model.PR, repo.Workspace) {}
 
 var _ repo.Againer = Checkout{}
 
-// PrepareAgain makes a second reader's directories; the demo has no code to
-// check out.
-func (Checkout) PrepareAgain(_ context.Context, _ model.PR, ws repo.Workspace) error {
+// PrepareAgain makes a second reader's directories and lays them out the way
+// Prepare does.
+func (Checkout) PrepareAgain(_ context.Context, pr model.PR, ws repo.Workspace) error {
 	for _, d := range []string{ws.Head, ws.Base, ws.Scratch, ws.Out} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return err
 		}
 	}
-	return nil
+	if pr.HeadSHA == commitRefundFix {
+		return nil
+	}
+	return layOut(ws, pr.Number, fixture(fmt.Sprintf("%d.patch", pr.Number)))
 }
 
 var _ repo.Shower = Checkout{}
