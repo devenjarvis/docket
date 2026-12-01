@@ -154,6 +154,11 @@ func Start(ctx context.Context, command, dir string, stderr io.Writer) (*Client,
 	cmd := exec.Command("/bin/sh", "-c", command)
 	cmd.Dir = dir
 	cmd.Stderr = stderr
+	// Its own process group, so Close stops the helpers the agent started
+	// (an MCP server, a node child) and not only the shell. WaitDelay stops
+	// one that survives from holding Close on the stderr it inherited.
+	setProcessGroup(cmd)
+	cmd.WaitDelay = 2 * time.Second
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -172,7 +177,7 @@ func Start(ctx context.Context, command, dir string, stderr io.Writer) (*Client,
 		select {
 		case <-waited:
 		case <-time.After(2 * time.Second):
-			_ = cmd.Process.Kill()
+			killProcess(cmd)
 			<-waited
 		}
 		return nil

@@ -179,6 +179,7 @@ func (c CLI) FailedLog(ctx context.Context, pr model.PR, jobID int64) (string, e
 	defer cancel()
 	// The logs endpoint answers with plain text, not JSON.
 	cmd := exec.CommandContext(ctx, c.bin(), "api", prPath(pr, fmt.Sprintf("actions/jobs/%d/logs", jobID)))
+	cmd.WaitDelay = waitDelay
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

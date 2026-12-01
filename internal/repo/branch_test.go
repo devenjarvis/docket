@@ -280,3 +280,42 @@ func TestRevertOfAMerge(t *testing.T) {
 		t.Errorf("the revert %s kept the merged file", rev)
 	}
 }
+
+// The agent has a shell in the checkout, so it can write git configuration.
+// A URL rewrite there would send Docket's push to another repository.
+func TestPushRefusesWhenTheCheckoutRewritesURLs(t *testing.T) {
+	f := newBranch(t)
+	other := t.TempDir()
+	run(t, other, "init", "-q", "--bare")
+	fix := f.commit(t, "b.txt", "fixed\n")
+	run(t, f.b.Work, "config", "url."+other+".insteadOf", f.origin)
+
+	err := f.g.Push(context.Background(), f.b, f.pr, f.b.Start, fix)
+	if !errors.Is(err, ErrRewrite) {
+		t.Fatalf("err = %v, want ErrRewrite", err)
+	}
+	if got := f.originFeature(t); got != f.head {
+		t.Errorf("origin feature moved to %s", got)
+	}
+	if out, err := exec.Command("git", "-C", other, "for-each-ref").Output(); err != nil || len(out) != 0 {
+		t.Errorf("the push reached the other repository: %s (%v)", out, err)
+	}
+}
+
+// Two pull requests from a repository with no mirror yet are prepared at once.
+func TestPrepareBranchTwiceAtOnceClonesOnce(t *testing.T) {
+	f := newBranch(t)
+	g := Git{Home: t.TempDir(), Remote: f.g.Remote}
+	errs := make(chan error, 4)
+	for range 4 {
+		go func() {
+			_, _, err := g.sync(context.Background(), f.pr)
+			errs <- err
+		}()
+	}
+	for range 4 {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}

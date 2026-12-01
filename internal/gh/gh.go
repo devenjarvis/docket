@@ -57,6 +57,9 @@ func (c CLI) bin() string {
 	return "gh"
 }
 
+// waitDelay is how long a killed gh's children may keep its output open.
+const waitDelay = 2 * time.Second
+
 // ErrNoGH means the gh CLI is missing or not signed in.
 var ErrNoGH = errors.New("the GitHub CLI (gh) is not installed or not signed in: run `gh auth login`")
 
@@ -64,6 +67,9 @@ func (c CLI) api(ctx context.Context, stdin []byte, out any, args ...string) err
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, c.bin(), append([]string{"api"}, args...)...)
+	// Without this, a helper gh started that still holds the output pipe
+	// keeps Run waiting long after the timeout killed gh itself.
+	cmd.WaitDelay = waitDelay
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if stdin != nil {
