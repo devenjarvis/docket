@@ -78,6 +78,13 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 	ctx, cancel := context.WithTimeout(parent, readTimeout)
 	e.cancels[key] = cancel
+	// seq tells this read from a later one of the same key that began on
+	// another worker while this one was still winding down.
+	if e.readSeq == nil {
+		e.readSeq = map[string]uint64{}
+	}
+	e.readSeq[key]++
+	seq := e.readSeq[key]
 	r.Status, r.Error = "reading", ""
 	pr := r.PR
 	self := r.Self
@@ -91,12 +98,32 @@ func (e *Engine) read(parent context.Context, key string) {
 	defer func() {
 		cancel()
 		e.mu.Lock()
-		delete(e.cancels, key)
+		// Only our own entry: a later read's cancel must stay reachable, or
+		// a push could no longer stop it.
+		if e.readSeq[key] == seq {
+			delete(e.cancels, key)
+			delete(e.readSeq, key)
+		}
 		e.mu.Unlock()
 	}()
+	// fail marks the review failed, unless this read was cancelled because
+	// a push, a re-read or a removal superseded it: the review is then
+	// queued again, being read again or gone, and "failed" would bury that.
+	fail := func(err error) {
+		if parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
+			e.mu.Lock()
+			cur := e.reviews[key]
+			superseded := cur == nil || cur.Status != "reading" || e.readSeq[key] != seq
+			e.mu.Unlock()
+			if superseded {
+				return
+			}
+		}
+		e.fail(key, err)
+	}
 
 	if command == "" {
-		e.fail(key, errors.New("no agent is set up: pick one in Settings"))
+		fail(errors.New("no agent is set up: pick one in Settings"))
 		return
 	}
 	started := time.Now()
@@ -127,12 +154,12 @@ func (e *Engine) read(parent context.Context, key string) {
 	e.setActivity(key, "Checking out the branch")
 	ws, diffText, err := e.Prep.Prepare(ctx, pr)
 	if err != nil {
-		e.fail(key, fmt.Errorf("could not check out the pull request: %w", err))
+		fail(fmt.Errorf("could not check out the pull request: %w", err))
 		return
 	}
 	files := diff.Parse(diffText)
 	if len(files) == 0 {
-		e.fail(key, errors.New("this pull request has no changes to read"))
+		fail(errors.New("this pull request has no changes to read"))
 		return
 	}
 
@@ -192,7 +219,7 @@ func (e *Engine) read(parent context.Context, key string) {
 			err = config.WriteJSON(p, v)
 		}
 		if err != nil {
-			e.fail(key, err)
+			fail(err)
 			return
 		}
 	}
@@ -204,13 +231,13 @@ func (e *Engine) read(parent context.Context, key string) {
 	client, err = acp.Start(ctx, command, ws.Head, &stderr)
 	if err != nil {
 		client = nil
-		e.fail(key, fmt.Errorf("could not start %s (%s): %w%s", agentName, command, err, tail(stderr.String())))
+		fail(fmt.Errorf("could not start %s (%s): %w%s", agentName, command, err, tail(stderr.String())))
 		return
 	}
 	defer client.Close()
 	session, err = client.NewSession(ctx, ws.Head)
 	if err != nil {
-		e.fail(key, fmt.Errorf("%s would not open a session: %w%s", agentName, err, tail(stderr.String())))
+		fail(fmt.Errorf("%s would not open a session: %w%s", agentName, err, tail(stderr.String())))
 		return
 	}
 	client.SetPolicy(session, runsCode(acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
@@ -231,7 +258,7 @@ func (e *Engine) read(parent context.Context, key string) {
 				if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 					return // superseded by a newer push or a re-read
 				}
-				e.fail(key, fmt.Errorf("the lenses could not finish: %w", err))
+				fail(fmt.Errorf("the lenses could not finish: %w", err))
 				return
 			}
 			if len(lensIDs) == 0 {
@@ -255,7 +282,7 @@ func (e *Engine) read(parent context.Context, key string) {
 			if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 				return // superseded by a newer push or a re-read
 			}
-			e.fail(key, fmt.Errorf("%s stopped before finishing: %w%s", agentName, err, tail(stderr.String())))
+			fail(fmt.Errorf("%s stopped before finishing: %w%s", agentName, err, tail(stderr.String())))
 			return
 		}
 		var problems []string
@@ -275,7 +302,7 @@ func (e *Engine) read(parent context.Context, key string) {
 			break
 		}
 		if attempt >= maxRetries {
-			e.fail(key, fmt.Errorf("%s wrote a brief Docket could not use after %d tries: %s", agentName, attempt+1, strings.Join(problems, "; ")))
+			fail(fmt.Errorf("%s wrote a brief Docket could not use after %d tries: %s", agentName, attempt+1, strings.Join(problems, "; ")))
 			return
 		}
 		e.setActivity(key, "Asking the agent to fix its brief")
@@ -288,7 +315,7 @@ func (e *Engine) read(parent context.Context, key string) {
 			if parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 				return // superseded by a newer push or a re-read
 			}
-			e.fail(key, fmt.Errorf("%s stopped before finishing: %w", agentName, ctx.Err()))
+			fail(fmt.Errorf("%s stopped before finishing: %w", agentName, ctx.Err()))
 			return
 		}
 		if critic != nil {
