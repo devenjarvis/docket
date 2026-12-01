@@ -389,7 +389,7 @@ func (e *Engine) runTend(parent context.Context, key string, m model.Mine, comma
 	defer client.Close()
 	session, err := client.NewSession(ctx, b.Work)
 	if err != nil {
-		failed(fmt.Errorf("%s would not open a session: %w%s", agentName, err, tail(stderr.String())))
+		failed(agentFailed(agentName, "would not open a session", err, stderr.String()))
 		return
 	}
 	client.SetPolicy(session, tendPolicy(b))
@@ -409,7 +409,7 @@ func (e *Engine) runTend(parent context.Context, key string, m model.Mine, comma
 	for attempt := 0; ; attempt++ {
 		stop, err := client.Prompt(ctx, session, prompt, h)
 		if err != nil {
-			failed(fmt.Errorf("%s stopped before finishing: %w%s", agentName, err, tail(stderr.String())))
+			failed(agentFailed(agentName, "stopped before finishing", err, stderr.String()))
 			return
 		}
 		var problems []string

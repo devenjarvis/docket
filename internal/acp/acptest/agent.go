@@ -60,6 +60,9 @@ type Agent struct {
 	// RejectSetModel makes session/set_model answer with an error, the way an
 	// agent without the unstable method does.
 	RejectSetModel bool
+	// RequireAuth makes session/prompt answer with ACP's auth_required
+	// error, the way claude-agent-acp does when Claude Code is not signed in.
+	RequireAuth bool
 	// Usage, when set, is sent as the usage of every prompt turn (the draft
 	// end-turn token usage shape: a `usage` field on the prompt response).
 	Usage map[string]any
@@ -331,6 +334,11 @@ func (a *Agent) handle(f frame, crash func()) {
 		a.cancelled[p.SessionID] = true
 		a.mu.Unlock()
 	case "session/prompt":
+		if a.RequireAuth {
+			raw, _ := json.Marshal(map[string]any{"code": -32000, "message": "Authentication required"})
+			a.send(frame{ID: f.ID, Error: raw})
+			return
+		}
 		a.prompt(f, crash)
 	case "session/set_model":
 		var p struct {

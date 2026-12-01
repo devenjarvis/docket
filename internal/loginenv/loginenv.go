@@ -54,8 +54,9 @@ const ResolvingVar = "LATHE_RESOLVING_ENVIRONMENT"
 //     NVM_DIR; volta, asdf, pnpm and bun likewise);
 //   - network settings a corporate setup puts in an rc file, without which
 //     the agent can't reach its model API (proxies, extra CA bundles);
-//   - the agents' own API keys, for users who authenticate with an exported
-//     key instead of a login. These are the user's own credentials for the
+//   - the agents' own API keys and sign-in settings, for users who
+//     authenticate with an exported key or token (`claude setup-token`)
+//     instead of a login, or keep Claude Code's config somewhere else. These are the user's own credentials for the
 //     user's own agent; Report lists only variable names, never values.
 //   - LANG, so tools the agent runs don't fall back to the C locale.
 var fillVars = []string{
@@ -64,6 +65,7 @@ var fillVars = []string{
 	"HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
 	"NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR",
 	"ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY",
+	"CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "CLAUDE_CONFIG_DIR",
 	"LANG",
 }
 
