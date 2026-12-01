@@ -24,7 +24,7 @@ var mergeText string
 
 var (
 	promptTmpl = style.Define(template.Must(template.New("prompt").Funcs(template.FuncMap{"sh": shellQuote}).Parse(promptText)))
-	lensTmpl   = template.Must(template.New("lens").Parse(lensText))
+	lensTmpl   = style.Define(template.Must(template.New("lens").Parse(lensText)))
 	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
 	mergeTmpl  = style.Define(template.Must(template.New("merge").Parse(mergeText)))
 )
