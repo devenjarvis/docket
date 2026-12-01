@@ -48,6 +48,9 @@ type PromptData struct {
 	// Reader is the reader's role in a pair (model.ReaderBlind,
 	// model.ReaderSighted), or empty outside a pair.
 	Reader string
+	// Tool is the path of the docket executable, whose "sides" command the
+	// agent runs to record a before and after. Empty leaves the command out.
+	Tool string
 }
 
 // BlindMark and SightedMark are in the prompt of the blind and the sighted
