@@ -7,11 +7,13 @@ Feature: The inbox
   Terms:
     group: where a row sits, by its band id: "quick" (Quick), "closer" (Needs a closer look), "skim" (Skim and approve), "waiting" (Waiting on others), "done" (Reviewed)
     review: a pull request whose review was requested of you, as Docket's summary of its read
-    lane: where the read of a review stands: "judgment" (it has questions), "skim" (behaviour changes but nothing to decide), "clear" (nothing to decide), "reading", "failed" or "done" (you posted it)
+    lane: where the read of a review stands: "judgment" (it has questions), "skim" (behaviour changes but nothing to decide), "clear" (nothing to decide), "reading", "failed", "done" (you posted it) or "draft" (a draft your agent has not read)
     pull request of mine: one of your own open pull requests, with its blockers in the order GitHub's state gives them
     blocker on me: a reason my pull request cannot merge whose next move is mine
     self-review: your agent's review of your own pull request, whose findings you settle like a review's questions
     minutes: the row's estimate of your time, used to order rows
+    on a draft: the pull request is still a draft, not yet marked ready for review
+    added by hand: a review whose reasons include "added by hand", because you pasted its reference into Docket
     the inbox is built: the rows are made from the reviews, my pull requests, their self-reviews and the snoozes, at a given moment
 
   Rule: R1 A review with questions you have not all answered needs a closer look, and its why line counts the questions left
@@ -544,3 +546,78 @@ Feature: The inbox
         | c   | "https://github.com/acme/api/pull/12/files" | "yes" | "acme/api#12" |
         | d   | "acme/api#0"                                | "no"  | ""            |
         | e   | "acme api 12"                               | "no"  | ""            |
+
+  Rule: R22 A review requested on a draft waits on others until its author marks it ready, and says so
+    Always: its status is "Draft", its button is "Open", and it is not live
+    Not: a review you posted moves out of Reviewed because its pull request is a draft
+    Not: a draft you added by hand waits; it sits where its read puts it, and its why line starts with "Still a draft."
+
+    @unit
+    Example: A draft your agent has not read
+      Given a review by "ana" in lane "draft"
+      When the inbox is built
+      Then its row is in "waiting"
+      And its status is "Draft"
+      And its button is "Open"
+      And it is live "no"
+      And its why line is "ana hasn't marked it ready for review. Your agent reads it once they do."
+
+    @unit
+    Scenario Outline: A review already read whose pull request is a draft
+      Given a review by "ana" in lane <lane> on a draft
+      When the inbox is built
+      Then its row is in "waiting"
+      And its status is "Draft"
+      And its button is "Open"
+      And its why line is "ana hasn't marked it ready for review."
+      Examples:
+        | row | lane       |
+        | a   | "judgment" |
+        | b   | "skim"     |
+        | c   | "clear"    |
+
+    @unit
+    Example: A posted review on a draft stays under Reviewed
+      Given a review by "ana" in lane "done" on a draft
+      When the inbox is built
+      Then its row is in "done"
+      And its why line is "You posted your review."
+
+    @unit
+    Example: A draft added by hand sits where its read puts it
+      Given a review by "ana" in lane "clear" on a draft added by hand
+      When the inbox is built
+      Then its row is in "skim"
+      And its button is "Approve"
+      And its why line is "Still a draft. Every claim checked out. Spot-check one change and approve."
+
+  Rule: R23 Your agent does not read a review requested on a draft until its author marks it ready
+    Always: a read finished before the pull request became a draft is kept
+    Not: a push to a draft starts a read
+    Not: a draft added by hand waits to be read
+
+    @unit
+    Example: A draft waits to be read
+      Given GitHub asks for my review of "acme/api#12", a draft
+      When Docket syncs
+      Then the review of "acme/api#12" is in lane "draft"
+      And your agent has read it "no"
+
+    @unit
+    Example: Read once it is marked ready
+      Given the review of "acme/api#12" waits in lane "draft"
+      When the author marks it ready and Docket syncs
+      Then your agent has read it "yes"
+
+    @unit
+    Example: A push to a draft waits for ready
+      Given the review of "acme/api#12" read at commit "aaa111"
+      When the author turns it back to a draft, pushes commit "bbb222" and Docket syncs
+      Then the review of "acme/api#12" is read at commit "aaa111"
+      And it is in lane "draft"
+
+    @unit
+    Example: A draft added by hand is read at once
+      Given "acme/api#12" is a draft
+      When I add "acme/api#12" by hand
+      Then your agent has read it "yes"
