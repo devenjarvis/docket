@@ -171,9 +171,19 @@ func (e *Engine) runPair(ctx context.Context, j pairJob) (res pairResult, err er
 		md.Sighted = filepath.Join(o.ws.Out, "brief.json")
 	}
 	h := &handler{runCode: j.runCode, onActivity: func(s string) { e.setActivity(j.key, "Merge: "+s) }}
+	// The merge may keep a figure a reader recorded: its recording is then
+	// in that reader's out directory.
+	var readerOuts []string
+	for _, o := range outs {
+		if finished[o.reader.Role] != nil {
+			readerOuts = append(readerOuts, o.ws.Out)
+		}
+	}
 	b, tries, err := briefTurns(ctx, j.client, j.session, brief.MergePrompt(md), j.ws.Out, h, func(b *model.Brief) []string {
+		found := settle(b, j.ws, j.files, readerOuts...)
 		problems := append(brief.Validate(b, j.files, j.ruleIDs), brief.ValidateLenses(b, nil)...)
-		return append(problems, brief.ValidateReaders(b)...)
+		problems = append(problems, brief.ValidateReaders(b)...)
+		return append(problems, found...)
 	})
 	res.tries += max(tries-1, 0)
 	if ctx.Err() != nil {
@@ -200,6 +210,7 @@ func (e *Engine) runPair(ctx context.Context, j pairJob) (res pairResult, err er
 	if rerr != nil {
 		return res, rerr
 	}
+	keepRecordings(stand.brief, stand.ws.Out, j.ws.Out)
 	res.brief, res.model, res.run.Stood = stand.brief, stand.reader.Model, stand.reader.Role
 	return res, nil
 }
@@ -212,9 +223,10 @@ func (e *Engine) runOneReader(ctx context.Context, j pairJob) (pairResult, error
 	rd := model.PairReader{Role: model.ReaderSighted, Model: sessionModel(j.client, j.session), Dir: j.ws.Dir, Head: j.ws.Head}
 	e.setActivity(j.key, "Reading the change")
 	prompt := brief.Prompt(brief.PromptData{Workspace: j.ws, RunCode: j.runCode, Slice: j.slice, Previous: j.previous, Self: j.self,
-		Instructions: e.instructions(), Voice: e.voice()})
+		Instructions: e.instructions(), Voice: e.voice(), Tool: e.Tool})
 	b, tries, err := briefTurns(ctx, j.client, j.session, prompt, j.ws.Out, j.h, func(b *model.Brief) []string {
-		return append(brief.Validate(b, j.files, j.ruleIDs), brief.ValidateLenses(b, nil)...)
+		found := settle(b, j.ws, j.files)
+		return append(append(brief.Validate(b, j.files, j.ruleIDs), brief.ValidateLenses(b, nil)...), found...)
 	})
 	res.tries = max(tries, 1)
 	if err != nil {
@@ -290,9 +302,10 @@ func (e *Engine) runReader(ctx context.Context, j pairJob, role string, rws repo
 	name := strings.ToUpper(role[:1]) + role[1:]
 	h := &handler{runCode: j.runCode, onActivity: func(s string) { e.setActivity(j.key, name+" reader: "+s) }}
 	prompt := brief.Prompt(brief.PromptData{Workspace: rws, RunCode: j.runCode, Slice: j.slice, Previous: j.previous, Self: j.self,
-		Instructions: e.instructions(), Voice: e.voice(), Reader: role})
+		Instructions: e.instructions(), Voice: e.voice(), Reader: role, Tool: e.Tool})
 	b, tries, err := briefTurns(ctx, j.client, session, prompt, rws.Out, h, func(b *model.Brief) []string {
-		return append(brief.Validate(b, j.files, j.ruleIDs), brief.ValidateLenses(b, nil)...)
+		found := settle(b, rws, j.files)
+		return append(append(brief.Validate(b, j.files, j.ruleIDs), brief.ValidateLenses(b, nil)...), found...)
 	})
 	return b, modelName, tries, err
 }

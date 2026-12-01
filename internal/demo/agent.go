@@ -26,8 +26,8 @@ type frame struct {
 
 // ServeAgent is the scripted agent: the agent half of ACP over r and w. For
 // a reading prompt it reports believable progress, then writes the sample
-// brief through the client's fs/write_text_file, so the same policy checks
-// run as with a real agent. For a question it streams a canned answer.
+// brief and the recordings its figures name through the client's
+// fs/write_text_file, so the same policy checks run as with a real agent. For a question it streams a canned answer.
 func ServeAgent(r io.Reader, w io.Writer) error {
 	step := 700 * time.Millisecond
 	if ms, err := strconv.Atoi(os.Getenv("DOCKET_DEMO_STEP_MS")); err == nil {
@@ -241,8 +241,8 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 					{"Reading the diff and the description", "read"},
 					{"Installing dependencies in both checkouts", "execute"},
 					{"Running the tests on head", "execute"},
-					{"Replaying recorded cases on base and head", "execute"},
 					{"Writing probes for what the description claims", "edit"},
+					{"Recording each probe on base and head", "execute"},
 					{"Checking your rules", "think"},
 					{"Writing the brief", "edit"},
 				} {
@@ -252,6 +252,15 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 			body := fixture(fmt.Sprintf("%d.json", pr.Number))
 			if f := fixedFixture(pr.Number, pr.HeadSHA, "json"); f != "" {
 				body = f
+			} else if !strings.Contains(prompt, "cannot be used yet") {
+				// What "docket sides" would have saved for each probe the
+				// brief's figures name.
+				for _, r := range recordings(pr.Number) {
+					rec, _ := json.MarshalIndent(r, "", "  ")
+					if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "sides", r.Name+".json"), "content": string(rec) + "\n"}); msg != "" {
+						say(p.SessionID, "Could not save the recording "+r.Name+": "+msg)
+					}
+				}
 			}
 			if body != "" && strings.Contains(prompt, "/lenses.json` is what a panel") {
 				body = credit(body, filepath.Join(dir, "lenses.json"))

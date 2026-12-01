@@ -43,23 +43,9 @@
         {"kind": "search", "title": "What the public docs promise", "output": "docs/webhooks.md does not mention duplicates, retries or idempotency. It says: \"Each event is delivered to your endpoint once it occurs.\""}
       ],
       "beforeAfter": {
-        "kind": "timeline", "title": "One event, an endpoint that answers in 6 s", "scenario": "The endpoint processes every request it receives but takes 6 s to respond; our timeout is 5 s.", "measured": true,
-        "unit": "s", "max": 42,
-        "before": {"summary": "1 request. Event processed once. Recorded as failed.",
-          "lanes": [
-            {"label": "Worker slot", "spans": [{"from": 0, "to": 5, "label": "POST", "kind": "work"}]},
-            {"label": "Endpoint processes", "marks": [{"at": 6, "label": "evt_81"}]}
-          ]},
-        "after": {"summary": "5 requests. Event processed 5 times. Still recorded as failed.",
-          "lanes": [
-            {"label": "Worker slot", "spans": [
-              {"from": 0, "to": 5, "label": "POST", "kind": "work"}, {"from": 5, "to": 6, "kind": "wait"},
-              {"from": 6, "to": 11, "label": "POST", "kind": "work"}, {"from": 11, "to": 13, "kind": "wait"},
-              {"from": 13, "to": 18, "label": "POST", "kind": "work"}, {"from": 18, "to": 22, "kind": "wait"},
-              {"from": 22, "to": 27, "label": "POST", "kind": "work"}, {"from": 27, "to": 35, "kind": "wait"},
-              {"from": 35, "to": 40, "label": "POST", "kind": "work"}]},
-            {"label": "Endpoint processes", "marks": [{"at": 6, "label": "evt_81"}, {"at": 12, "label": "evt_81"}, {"at": 19, "label": "evt_81"}, {"at": 28, "label": "evt_81"}, {"at": 41, "label": "evt_81"}]}
-          ]}
+        "run": "slow-endpoint", "title": "One event, an endpoint that answers in 6 s", "scenario": "The endpoint processes every request it receives but takes 6 s to respond; our timeout is 5 s. The clock is simulated.",
+        "before": {"summary": "1 request. Event processed once. Recorded as failed."},
+        "after": {"summary": "5 requests. Event processed 5 times. Still recorded as failed."}
       },
       "rule": "R07"
     },
@@ -85,12 +71,12 @@
         {"kind": "read", "title": "Deploy configuration", "output": "No deploy scripts, Procfile or workflow in this repository runs migrations. docs/runbook.md says \"migrations run from CI before the release job\" and does not say whether workers are stopped."}
       ],
       "beforeAfter": {
-        "kind": "table", "title": "During the window where old workers meet the new schema", "scenario": "Migration 0142 has run; a worker still on the base commit handles an event.", "measured": true,
+        "kind": "table", "title": "During the window where old workers meet the new schema", "scenario": "Migration 0142 has run; a worker still on the base commit handles an event.",
         "rows": [
-          {"label": "enqueue() INSERT", "before": "succeeds", "after": "fails: attempts is NOT NULL", "changed": true},
-          {"label": "markFailed() UPDATE", "before": "succeeds", "after": "fails: last_status does not exist", "changed": true},
-          {"label": "markDelivered() UPDATE", "before": "succeeds", "after": "succeeds", "changed": false},
-          {"label": "Events lost", "before": "none", "after": "every event enqueued in the window", "changed": true}
+          {"label": "enqueue() INSERT", "before": "succeeds", "after": "fails: attempts is NOT NULL"},
+          {"label": "markFailed() UPDATE", "before": "succeeds", "after": "fails: last_status does not exist"},
+          {"label": "markDelivered() UPDATE", "before": "succeeds", "after": "succeeds"},
+          {"label": "Events lost", "before": "none", "after": "every event enqueued in the window"}
         ]
       },
       "rule": "R12"
@@ -116,14 +102,7 @@
          "output": "FAIL  scratch/pool-starvation.test.ts\n  AssertionError: expected 40212 to be less than 6000\n  (on the base checkout the same test passes: waited 5034 ms)",
          "passed": false}
       ],
-      "beforeAfter": {
-        "kind": "table", "title": "One failing event, and what it costs the pool", "scenario": "An endpoint that never answers. Pool of 8 workers.", "measured": true,
-        "rows": [
-          {"label": "Slot held by one failing event", "before": "5 s", "after": "40 s", "changed": true},
-          {"label": "Healthy event behind 8 failing ones waits", "before": "5.0 s", "after": "40.2 s", "changed": true},
-          {"label": "Requests to the dead endpoint", "before": "1", "after": "5", "changed": true}
-        ]
-      },
+      "beforeAfter": {"run": "pool-cost", "title": "One failing event, and what it costs the pool", "scenario": "An endpoint that never answers. Pool of 8 workers. The clock is simulated."},
       "proposedRule": {"text": "Sleeping inside a worker loop needs a note on what it costs the pool.", "applies": "job workers"}
     }
   ],
@@ -132,28 +111,21 @@
     "lede": "You last reviewed src/delivery five months ago and have not read src/worker. This covers what the change leans on and skips what you know from ledger's outbox.",
     "path": [
       {"label": "Payment settles", "note": "ledger emits an event", "changed": false},
-      {"label": "Outbox row", "note": "webhook_events, status pending", "changed": false},
-      {"label": "Worker claims it", "note": "pool of 8, one event each, 60 s lease", "changed": false},
-      {"label": "deliver()", "note": "was send(): one POST, 5 s timeout", "changed": true},
+      {"label": "Outbox row", "note": "webhook_events, status pending; now starts with attempts 0", "changed": true, "at": "src/delivery/store.ts:17-22"},
+      {"label": "Worker claims it", "note": "pool of 8, one event each, 60 s lease", "changed": false, "at": "src/worker/pool.ts:4-5"},
+      {"label": "deliver()", "note": "was send(): one POST, 5 s timeout", "changed": true, "at": "src/delivery/deliver.ts:13-20"},
       {"label": "Customer endpoint", "note": "not ours", "changed": false}
     ],
     "facts": [
-      {"text": "A worker handles one event at a time and awaits deliver() before claiming the next, so anything slow inside deliver() takes one of only 8 slots.", "source": "src/worker/pool.ts:14-20"},
-      {"text": "A claimed row has a 60 s lease. If a worker is still busy when it ends, another worker can claim the same row.", "source": "src/delivery/store.ts (claimNext), docs/runbook.md"},
-      {"text": "The only identifier sent to the endpoint is X-Webhook-Id. The public docs do not tell receivers to dedupe on it.", "source": "src/delivery/deliver.ts:39-44, docs/webhooks.md"}
+      {"text": "A worker handles one event at a time and awaits deliver() before claiming the next, so anything slow inside deliver() takes one of only 8 slots.", "at": "src/worker/pool.ts:12-21"},
+      {"text": "A claimed row has a 60 s lease. If a worker is still busy when it ends, another worker can claim the same row.", "at": "src/delivery/store.ts:30-34", "source": "docs/runbook.md"},
+      {"text": "The only identifier sent to the endpoint is X-Webhook-Id. The public docs do not tell receivers to dedupe on it.", "at": "src/delivery/deliver.ts:44-49", "source": "docs/webhooks.md"},
+      {"text": "Before this change send() made one POST and returned, so a failing endpoint held a slot for the 5 s timeout and no longer.", "at": "base:src/delivery/deliver.ts:9-19"}
     ],
     "beforeAfter": {
-      "kind": "timeline", "title": "One event against an endpoint that never answers", "scenario": "Every request times out at 5 s.", "measured": true,
-      "unit": "s", "max": 42,
-      "before": {"summary": "1 request, slot held 5 s, marked failed.",
-        "lanes": [{"label": "Worker slot", "spans": [{"from": 0, "to": 5, "label": "POST", "kind": "work"}], "marks": [{"at": 5, "label": "failed"}]}]},
-      "after": {"summary": "5 requests, slot held 40 s, marked failed.",
-        "lanes": [{"label": "Worker slot", "spans": [
-          {"from": 0, "to": 5, "label": "POST", "kind": "work"}, {"from": 5, "to": 6, "kind": "wait"},
-          {"from": 6, "to": 11, "label": "POST", "kind": "work"}, {"from": 11, "to": 13, "kind": "wait"},
-          {"from": 13, "to": 18, "label": "POST", "kind": "work"}, {"from": 18, "to": 22, "kind": "wait"},
-          {"from": 22, "to": 27, "label": "POST", "kind": "work"}, {"from": 27, "to": 35, "kind": "wait"},
-          {"from": 35, "to": 40, "label": "POST", "kind": "work"}], "marks": [{"at": 40, "label": "failed"}]}]}
+      "run": "dead-endpoint", "title": "One event against an endpoint that never answers", "scenario": "Every request times out at 5 s. The clock is simulated.",
+      "before": {"summary": "1 request, slot held 5 s, marked failed."},
+      "after": {"summary": "5 requests, slot held 40 s, marked failed."}
     },
     "analogy": {"text": "This does the same job as the outbox retry you reviewed in acme/ledger. The difference: ledger sets next_attempt_at and frees the worker between tries; this sleeps inside the worker.", "source": "acme/ledger src/outbox/retry.ts"},
     "sources": [

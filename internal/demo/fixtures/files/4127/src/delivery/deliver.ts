@@ -43,9 +43,9 @@ function signatureHeaders(event: WebhookEvent, endpoint: Endpoint) {
   const signature = http.sign(endpoint.secret, `${timestamp}.${body}`);
   return {
     "Content-Type": "application/json",
-    "Webhook-Id": event.id,
-    "Webhook-Timestamp": timestamp,
-    "Webhook-Signature": `v1,${signature}`,
+    "X-Webhook-Id": event.id,
+    "X-Webhook-Timestamp": timestamp,
+    "X-Webhook-Signature": `v1,${signature}`,
   };
 }
 

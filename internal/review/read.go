@@ -303,7 +303,7 @@ func (e *Engine) read(parent context.Context, key string) {
 		e.setActivity(key, "Reading the change")
 
 		prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Slice: slice != nil, Previous: previous != nil, Self: self,
-			Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice()})
+			Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice(), Tool: e.Tool})
 		for attempt := 0; ; attempt++ {
 			entry.Tries = attempt + 1
 			stop, err := client.Prompt(ctx, session, prompt, h)
@@ -324,7 +324,9 @@ func (e *Engine) read(parent context.Context, key string) {
 				if err != nil {
 					problems = []string{err.Error()}
 				} else {
+					found := settle(b, ws, files)
 					problems = append(brief.Validate(b, files, ruleIDs), brief.ValidateLenses(b, lensIDs)...)
+					problems = append(problems, found...)
 				}
 			}
 			if len(problems) == 0 {

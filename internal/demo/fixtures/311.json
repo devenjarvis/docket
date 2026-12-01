@@ -32,15 +32,7 @@
          "output": "FAIL  scratch/half-even.test.ts\n  expected 13 to be 12\n  expected 3 to be 2\n  (0.135 passes: 14)",
          "passed": false}
       ],
-      "beforeAfter": {
-        "kind": "table", "title": "toMinor() on base, on head, and under the spec", "scenario": "Amounts chosen to land on and around half a minor unit. The third column is head.", "measured": true,
-        "rows": [
-          {"label": "toMinor(10.019, USD)", "before": "1001", "after": "1002", "changed": true},
-          {"label": "toMinor(0.125, USD)", "before": "12", "after": "13 (spec: 12)", "changed": true},
-          {"label": "toMinor(2.5, JPY)", "before": "2", "after": "3 (spec: 2)", "changed": true},
-          {"label": "toMinor(12, USD)", "before": "1200", "after": "1200", "changed": false}
-        ]
-      },
+      "beforeAfter": {"run": "to-minor", "title": "toMinor() on base, on head, and under the spec", "scenario": "Amounts chosen to land on and around half a minor unit. The third column is head."},
       "rule": "R09"
     }
   ],

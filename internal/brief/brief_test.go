@@ -97,3 +97,12 @@ func TestCodeownersSlice(t *testing.T) {
 		t.Error("a reviewer the file never names has no slice")
 	}
 }
+
+func TestTheSidesCommandQuotesPathsAShellWouldSplit(t *testing.T) {
+	ws := repo.Workspace{Dir: "/r", Head: "/r/head", Base: "/r/base", Scratch: "/r/scratch", Out: "/Users/d/Application Support/docket/out"}
+	p := Prompt(PromptData{Workspace: ws, RunCode: true, Tool: "/Applications/Docket.app/Contents/MacOS/docket"})
+	want := "/Applications/Docket.app/Contents/MacOS/docket sides --base /r/base --head /r/head --out '/Users/d/Application Support/docket/out' --name"
+	if !strings.Contains(p, want) {
+		t.Errorf("the prompt should carry %q", want)
+	}
+}

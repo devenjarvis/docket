@@ -90,7 +90,7 @@ Pick the case first:
 {{if and .RunCode .Tool}}You do not draw the figure and you do not copy output into the brief. You write one probe, Docket runs it on both sides, and Docket draws what each side printed:
 
 ```
-{{.Tool}} sides --base {{.Base}} --head {{.Head}} --out {{.Out}} --name NAME --as FORM -- COMMAND ARGS...
+{{sh .Tool}} sides --base {{sh .Base}} --head {{sh .Head}} --out {{sh .Out}} --name NAME --as FORM -- COMMAND ARGS...
 ```
 
 It runs COMMAND once with the base checkout as its working directory and once with the head, with `DOCKET_SIDE` set to `base` or `head`, and records what each printed. Keep the probe under `{{.Scratch}}` and name it by its full path in COMMAND, so the same probe runs against both sides. NAME is lowercase letters, digits and hyphens. Run it from one of the checkouts.

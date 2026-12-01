@@ -258,7 +258,9 @@ func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, 
 			if err != nil {
 				problems = []string{err.Error()}
 			} else {
+				found := settle(nb, ws, files)
 				problems = append(brief.Validate(nb, files, ruleIDs), brief.ValidateLenses(nb, lensIDs)...)
+				problems = append(problems, found...)
 			}
 		}
 		if len(problems) == 0 {

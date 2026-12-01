@@ -45,7 +45,7 @@ const trim = (n) => String(Math.round(n * 10) / 10);
 // width is the scale.
 function timeline(ba) {
   const W = 520, pad = 14, plot = W - pad * 2;
-  const laneH = 46, axisH = 26;
+  const laneH = 54, axisH = 26;
   const max = ba.max > 0 ? ba.max : 1;
   const unit = ba.unit || "";
   const x = (t) => pad + (Math.min(Math.max(t, 0), max) / max) * plot;
@@ -89,9 +89,12 @@ function timeline(ba) {
         parts.push(svg("path", { d: `M${cx} ${mid - 7} L${cx + 6} ${mid} L${cx} ${mid + 7} L${cx - 6} ${mid} Z`, fill: isBase ? "var(--sheet)" : "var(--ink)", stroke, "stroke-width": 1.5 },
           svg("title", {}, `${m.label || "An instant"} at ${trim(m.at)} ${unit}`)));
         const w = (m.label || "").length * 6.2;
-        if (m.label && cx + 9 > clear && cx + 9 + w < W - 2) {
-          parts.push(svg("text", { x: cx + 9, y: mid - 9, style: `font-size:10px;fill:${stroke}` }, m.label));
-          clear = cx + 9 + w + 6;
+        // Under the lane, clear of its name; flipped to end at the diamond
+        // when it would run off the page.
+        const flip = cx + w / 2 > W - 2, lx = flip ? cx + 6 - w : Math.max(cx - w / 2, 2);
+        if (m.label && lx > clear) {
+          parts.push(svg("text", { x: lx, y: mid + 19, style: `font-size:10px;fill:${stroke}` }, m.label));
+          clear = lx + w + 4;
         }
       }
     });

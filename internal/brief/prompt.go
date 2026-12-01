@@ -23,11 +23,27 @@ var criticText string
 var mergeText string
 
 var (
-	promptTmpl = style.Define(template.Must(template.New("prompt").Parse(promptText)))
+	promptTmpl = style.Define(template.Must(template.New("prompt").Funcs(template.FuncMap{"sh": shellQuote}).Parse(promptText)))
 	lensTmpl   = template.Must(template.New("lens").Parse(lensText))
 	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
 	mergeTmpl  = style.Define(template.Must(template.New("merge").Parse(mergeText)))
 )
+
+// shellQuote writes a path so a shell reads it as one word: as it is when it
+// is plain, in single quotes when it holds a space or anything else a shell
+// would act on (a review under "Application Support", say).
+func shellQuote(s string) string {
+	plain := s != ""
+	for _, r := range s {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("/._-+:@%,=", r)) {
+			plain = false
+		}
+	}
+	if plain {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
 
 // PromptData fills the reading prompt.
 type PromptData struct {
