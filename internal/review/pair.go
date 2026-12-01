@@ -85,6 +85,7 @@ func (e *Engine) runPair(ctx context.Context, j pairJob) (res pairResult, err er
 		reader model.PairReader
 		brief  *model.Brief
 		tries  int
+		err    error
 		// own says the checkouts were made for this read and are released
 		// at its end.
 		own bool
@@ -118,6 +119,7 @@ func (e *Engine) runPair(ctx context.Context, j pairJob) (res pairResult, err er
 			var rerr error
 			o.brief, o.reader.Model, o.tries, rerr = e.runReader(ctx, j, o.reader.Role, o.ws)
 			if rerr != nil {
+				o.err = rerr
 				o.reader.Failed, o.reader.Error = true, rerr.Error()
 				return
 			}
@@ -132,6 +134,13 @@ func (e *Engine) runPair(ctx context.Context, j pairJob) (res pairResult, err er
 	}
 	if ctx.Err() != nil {
 		return res, ctx.Err()
+	}
+	// An agent that is not signed in fails both readers the same way: say
+	// so once, rather than as two readers' failures.
+	for _, o := range outs {
+		if errors.Is(o.err, acp.ErrAuthRequired) {
+			return res, o.err
+		}
 	}
 
 	// Keep each finished reader's brief beside the brief.
@@ -230,6 +239,12 @@ func (e *Engine) runOneReader(ctx context.Context, j pairJob) (pairResult, error
 	})
 	res.tries = max(tries, 1)
 	if err != nil {
+		if errors.Is(err, acp.ErrAuthRequired) {
+			err = signInError{agent: j.agentName, err: err}
+			rd.Failed, rd.Error = true, err.Error()
+			res.run.Readers = []model.PairReader{rd}
+			return res, err
+		}
 		rd.Failed, rd.Error = true, err.Error()
 		res.run.Readers = []model.PairReader{rd}
 		return res, fmt.Errorf("%s %w", j.agentName, err)
@@ -307,6 +322,9 @@ func (e *Engine) runReader(ctx context.Context, j pairJob, role string, rws repo
 		found := settle(b, rws, j.files)
 		return append(append(brief.Validate(b, j.files, j.ruleIDs), brief.ValidateLenses(b, nil)...), found...)
 	})
+	if errors.Is(err, acp.ErrAuthRequired) {
+		err = signInError{agent: j.agentName, err: err}
+	}
 	return b, modelName, tries, err
 }
 

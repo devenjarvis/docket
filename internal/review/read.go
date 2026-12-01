@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/devenjarvis/docket/internal/acp"
+	"github.com/devenjarvis/docket/internal/agents"
 	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/diff"
@@ -237,7 +238,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	defer client.Close()
 	session, err = client.NewSession(ctx, ws.Head)
 	if err != nil {
-		fail(fmt.Errorf("%s would not open a session: %w%s", agentName, err, tail(stderr.String())))
+		fail(agentFailed(agentName, "would not open a session", err, stderr.String()))
 		return
 	}
 	client.SetPolicy(session, runsCode(acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
@@ -311,7 +312,7 @@ func (e *Engine) read(parent context.Context, key string) {
 				if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 					return // superseded by a newer push or a re-read
 				}
-				fail(fmt.Errorf("%s stopped before finishing: %w%s", agentName, err, tail(stderr.String())))
+				fail(agentFailed(agentName, "stopped before finishing", err, stderr.String()))
 				return
 			}
 			var problems []string
@@ -459,6 +460,29 @@ func plural(n int) string {
 	}
 	return "s"
 }
+
+// agentFailed is the error for an agent call that failed while doing what
+// doing says. An agent that needs its user to sign in gets a line that says
+// how, without the log tail (which, for claude-agent-acp, is only its own
+// session bookkeeping); any other failure keeps the tail of stderr.
+func agentFailed(agentName, doing string, err error, stderr string) error {
+	if errors.Is(err, acp.ErrAuthRequired) {
+		return signInError{agent: agentName, err: err}
+	}
+	return fmt.Errorf("%s %s: %w%s", agentName, doing, err, tail(stderr))
+}
+
+// signInError says the agent is not signed in, and how to sign it in.
+type signInError struct {
+	agent string
+	err   error
+}
+
+func (e signInError) Error() string {
+	return fmt.Sprintf("%s is not signed in. %s, then run it again.", e.agent, agents.SignInHint(e.agent))
+}
+
+func (e signInError) Unwrap() error { return e.err }
 
 func tail(s string) string {
 	s = strings.TrimSpace(s)
@@ -615,7 +639,7 @@ func (e *Engine) askAgent(ctx context.Context, command string, ws repo.Workspace
 	defer client.Close()
 	session, err := client.NewSession(ctx, ws.Head)
 	if err != nil {
-		return "", err
+		return "", agentFailed(agents.DisplayName(command), "would not open a session", err, stderr.String())
 	}
 	repoName := repoOf(key)
 	runCode := e.runsIn(repoName)
@@ -629,6 +653,9 @@ func (e *Engine) askAgent(ctx context.Context, command string, ws repo.Workspace
 		Seconds: int(time.Since(started).Seconds()), Failed: err != nil, Usage: client.Usage()}
 	e.record(en)
 	if err != nil {
+		if errors.Is(err, acp.ErrAuthRequired) {
+			return "", signInError{agent: agents.DisplayName(command), err: err}
+		}
 		return "", err
 	}
 	if a := h.reply(); a != "" {

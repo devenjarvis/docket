@@ -2,6 +2,7 @@ package acp_test
 
 import (
 	"context"
+	"errors"
 	"io"
 	"testing"
 	"time"
@@ -153,5 +154,25 @@ func TestModelsNilWhenNotReported(t *testing.T) {
 	}
 	if got := c.Models(); got != nil {
 		t.Fatalf("Models = %v, want nil", got)
+	}
+}
+
+func TestPromptAuthRequired(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	c := connect(t, &acptest.Agent{RequireAuth: true})
+	if _, err := c.Initialize(ctx); err != nil {
+		t.Fatal(err)
+	}
+	sid, err := c.NewSession(ctx, "/tmp")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Prompt(ctx, sid, "hi", nopHandler{})
+	if !errors.Is(err, acp.ErrAuthRequired) {
+		t.Fatalf("Prompt error = %v, want one matching acp.ErrAuthRequired", err)
+	}
+	if errors.Is(&acp.RPCError{Code: -32603, Message: "internal"}, acp.ErrAuthRequired) {
+		t.Fatal("an internal error matched ErrAuthRequired")
 	}
 }

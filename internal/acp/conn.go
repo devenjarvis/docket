@@ -38,6 +38,19 @@ type RPCError struct {
 
 func (e *RPCError) Error() string { return fmt.Sprintf("acp: %s (code %d)", e.Message, e.Code) }
 
+// Is makes errors.Is(err, ErrAuthRequired) match an agent's auth_required
+// error, whatever message the agent put with it.
+func (e *RPCError) Is(target error) bool {
+	return target == ErrAuthRequired && e.Code == CodeAuthRequired
+}
+
+// CodeAuthRequired is ACP's auth_required error code: the agent needs its
+// user to sign in (or to set an API key) before it can run a prompt.
+const CodeAuthRequired = -32000
+
+// ErrAuthRequired matches, with errors.Is, an agent's auth_required error.
+var ErrAuthRequired = errors.New("acp: authentication required")
+
 // JSON-RPC error codes this client sends back.
 const (
 	codeMethodNotFound = -32601

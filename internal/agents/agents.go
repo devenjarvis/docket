@@ -26,6 +26,9 @@ type Agent struct {
 	Command string `json:"command"`
 	// Install tells the reader how to get the ACP command when it is missing.
 	Install string `json:"install"`
+	// SignIn tells the reader how to sign the agent in when it says it needs
+	// authentication.
+	SignIn string `json:"-"`
 	// Skills is the user-level skills dir, relative to the home dir, that the
 	// agent reads SKILL.md files from (nil when it has none). The hosted agent
 	// gets the skill text in its prompt, so this is informational only.
@@ -39,30 +42,35 @@ var Registry = []Agent{
 		ID: "claude", Name: "Claude Code", Bin: "claude",
 		Command: "claude-agent-acp",
 		Install: "npm install -g @agentclientprotocol/claude-agent-acp",
+		SignIn:  "Run `claude` in a terminal and type /login (or set ANTHROPIC_API_KEY)",
 		Skills:  []string{".claude", "skills"},
 	},
 	{
 		ID: "codex", Name: "Codex", Bin: "codex",
 		Command: "codex-acp",
 		Install: "Install Zed's codex-acp adapter: https://github.com/zed-industries/codex-acp",
+		SignIn:  "Run `codex login` in a terminal (or set OPENAI_API_KEY)",
 		Skills:  []string{".agents", "skills"},
 	},
 	{
 		ID: "gemini", Name: "Gemini CLI", Bin: "gemini",
 		Command: "gemini --experimental-acp",
 		Install: "npm install -g @google/gemini-cli",
+		SignIn:  "Run `gemini` in a terminal and pick a sign-in method (or set GEMINI_API_KEY)",
 		Skills:  []string{".gemini", "skills"},
 	},
 	{
 		ID: "opencode", Name: "opencode", Bin: "opencode",
 		Command: "opencode acp",
 		Install: "npm install -g opencode-ai",
+		SignIn:  "Run `opencode auth login` in a terminal",
 		Skills:  []string{".config", "opencode", "skills"},
 	},
 	{
 		ID: "goose", Name: "Goose", Bin: "goose",
 		Command: "goose acp",
 		Install: "Install Goose: https://block.github.io/goose/docs/getting-started/installation",
+		SignIn:  "Run `goose configure` in a terminal",
 	},
 }
 
@@ -87,6 +95,17 @@ func ByCommand(command string) (Agent, bool) {
 		}
 	}
 	return Agent{}, false
+}
+
+// SignInHint says how to sign in the agent named name (a registry Name, as
+// DisplayName gives it), or a generic hint for an agent Docket doesn't know.
+func SignInHint(name string) string {
+	for _, a := range Registry {
+		if a.Name == name && a.SignIn != "" {
+			return a.SignIn
+		}
+	}
+	return "Sign it in from a terminal the way its own docs say"
 }
 
 // DisplayName names a hosted agent command: the registry name when it is a
