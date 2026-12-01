@@ -168,7 +168,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 			"agent": c.Agent, "agentCommand": c.AgentCommand, "pollSeconds": c.Poll(),
 			"theme": c.Theme, "receipt": c.Receipt(), "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
 			"agentPath": nonNil(c.AgentPath), "concurrency": c.Workers(), "notifyOff": nonNil(c.NotifyOff),
-			"prices": c.Prices, "strategy": c.StrategyMode(), "instructions": c.Instructions,
+			"prices": c.Prices, "strategy": c.StrategyMode(), "instructions": c.Instructions, "pairLines": c.Pair(),
 			"voice": voice, "voiceMax": config.MaxVoice,
 		},
 		"strategies":  config.Strategies,
@@ -447,6 +447,7 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		Voice        *string                  `json:"voice"`
 		AgentPath    *[]string                `json:"agentPath"`
 		Concurrency  *int                     `json:"concurrency"`
+		PairLines    *int                     `json:"pairLines"`
 		NotifyOff    *[]string                `json:"notifyOff"`
 		Prices       *map[string]config.Price `json:"prices"`
 	}](w, r)
@@ -483,6 +484,14 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		c.Concurrency = *in.Concurrency
+	}
+	if in.PairLines != nil {
+		if *in.PairLines < 0 {
+			fail(w, 400, fmt.Errorf("the pair's line limit is 0 or more"))
+			return
+		}
+		n := *in.PairLines
+		c.PairLines = &n
 	}
 	if in.NotifyOff != nil {
 		c.NotifyOff = *in.NotifyOff

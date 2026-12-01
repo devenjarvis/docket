@@ -39,9 +39,13 @@ type Config struct {
 	// way it reads others': auto (every new head), ask (when the user asks)
 	// or off.
 	SelfReview string `json:"self_review,omitempty"`
-	// Strategy is how a pull request is read: single, panel, swarm or
-	// critic (see the Strategy* constants).
+	// Strategy is how a pull request is read: single, panel, swarm, critic
+	// or pair (see the Strategy* constants).
 	Strategy string `json:"strategy,omitempty"`
+	// PairLines is the pair's line limit: under the pair strategy, a change
+	// with fewer changed lines (additions plus deletions) gets one reader
+	// instead of two. Nil means DefaultPairLines; 0 pairs every change.
+	PairLines *int `json:"pair_lines,omitempty"`
 	// Instructions are the user's standing instructions, given to every
 	// reading session after Docket's own prompt.
 	Instructions string `json:"instructions,omitempty"`
@@ -170,7 +174,18 @@ const (
 )
 
 // Strategies lists every strategy, in the order Settings shows them.
-var Strategies = []string{StrategySingle, StrategyPanel, StrategySwarm, StrategyCritic}
+var Strategies = []string{StrategySingle, StrategyPanel, StrategySwarm, StrategyCritic, StrategyPair}
+
+// DefaultPairLines is the pair's line limit when the user has not set one.
+const DefaultPairLines = 100
+
+// Pair is PairLines with its default, DefaultPairLines.
+func (c Config) Pair() int {
+	if c.PairLines == nil || *c.PairLines < 0 {
+		return DefaultPairLines
+	}
+	return *c.PairLines
+}
 
 // ValidStrategy reports whether s names a strategy.
 func ValidStrategy(s string) bool {

@@ -19,10 +19,14 @@ var lensText string
 //go:embed critic.md
 var criticText string
 
+//go:embed merge.md
+var mergeText string
+
 var (
 	promptTmpl = style.Define(template.Must(template.New("prompt").Parse(promptText)))
 	lensTmpl   = template.Must(template.New("lens").Parse(lensText))
 	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
+	mergeTmpl  = style.Define(template.Must(template.New("merge").Parse(mergeText)))
 )
 
 // PromptData fills the reading prompt.
@@ -63,14 +67,23 @@ type MergeData struct {
 	// reader that did not finish.
 	Blind, Sighted string
 	RunCode, Self  bool
-	Instructions   string
-	Voice          string
+	// Previous says previous.json holds the brief for an earlier head.
+	Previous     bool
+	Instructions string
+	Voice        string
+	// Prefix is set by MergePrompt to MergePrefix.
+	Prefix string
 }
 
 // MergePrompt is the instruction for the session that merges a pair's
 // briefs into one, written to Out/brief.json.
 func MergePrompt(d MergeData) string {
-	return MergePrefix // stub: the coder writes the prompt
+	d.Prefix = MergePrefix
+	var b strings.Builder
+	if err := mergeTmpl.Execute(&b, d); err != nil {
+		panic(err) // the template is embedded; a failure is a build error
+	}
+	return b.String()
 }
 
 // SelfPrefix starts every self-review prompt, so a scripted agent can tell

@@ -173,3 +173,56 @@ func criticize(body []byte) string {
 	}
 	return string(out)
 }
+
+// mergeBriefs is the scripted merge of a pair: the sighted reader's brief
+// (else the blind reader's), with each decision credited to the readers.
+// With both briefs, the first decision is credited to both, then they
+// alternate. The paths come from the merge prompt.
+func mergeBriefs(prompt string) string {
+	paths := map[string]string{}
+	for _, ln := range strings.Split(prompt, "\n") {
+		for _, role := range []string{"blind", "sighted"} {
+			if strings.Contains(ln, "is the "+role+" reader's brief") {
+				parts := strings.Split(ln, "`")
+				if len(parts) >= 2 {
+					paths[role] = parts[1]
+				}
+			}
+		}
+	}
+	src := paths["sighted"]
+	if src == "" {
+		src = paths["blind"]
+	}
+	body, err := os.ReadFile(src)
+	if src == "" || err != nil {
+		return ""
+	}
+	var br map[string]any
+	if json.Unmarshal(body, &br) != nil {
+		return string(body)
+	}
+	decs, _ := br["decisions"].([]any)
+	for i, d := range decs {
+		m, ok := d.(map[string]any)
+		if !ok {
+			continue
+		}
+		switch {
+		case paths["blind"] == "":
+			m["readers"] = []string{"sighted"}
+		case paths["sighted"] == "":
+			m["readers"] = []string{"blind"}
+		case i == 0:
+			m["readers"] = []string{"blind", "sighted"}
+		case i%2 == 1:
+			m["readers"] = []string{"sighted"}
+		default:
+			m["readers"] = []string{"blind"}
+		}
+	}
+	work, _ := br["work"].([]any)
+	br["work"] = append(work, map[string]any{"did": "Merged the two readers' briefs", "result": "Matched their findings, reran the probes they cite and kept what held."})
+	out, _ := json.MarshalIndent(br, "", "  ")
+	return string(out)
+}

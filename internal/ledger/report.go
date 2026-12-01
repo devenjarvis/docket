@@ -404,9 +404,15 @@ func Summarize(all []Entry, from, to time.Time, prices map[string]config.Price) 
 				sr.Failed++
 			} else {
 				sr.Decisions += e.Decisions
+				sr.OnlyBlind += e.OnlyBlind
+				sr.OnlySighted += e.OnlySighted
+				sr.Both += e.Both
 				stratReads[sr.Strategy] = append(stratReads[sr.Strategy], e.Seconds)
 			}
 			sr.Dropped += e.Dropped
+			if e.Readers == 1 {
+				sr.OneReader++
+			}
 			for _, lr := range e.Lenses {
 				l := lensOf(lr.ID, lr.Name)
 				l.Runs++

@@ -112,6 +112,19 @@ func (c Checkout) Prepare(_ context.Context, pr model.PR) (repo.Workspace, strin
 
 func (Checkout) Release(context.Context, model.PR, repo.Workspace) {}
 
+var _ repo.Againer = Checkout{}
+
+// PrepareAgain makes a second reader's directories; the demo has no code to
+// check out.
+func (Checkout) PrepareAgain(_ context.Context, _ model.PR, ws repo.Workspace) error {
+	for _, d := range []string{ws.Head, ws.Base, ws.Scratch, ws.Out} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 var _ repo.Shower = Checkout{}
 
 // Show returns a sample pull request's file at its head, for the files the

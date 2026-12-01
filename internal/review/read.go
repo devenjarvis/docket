@@ -217,82 +217,111 @@ func (e *Engine) read(parent context.Context, key string) {
 	h := &handler{runCode: runCode, onActivity: func(s string) { e.setActivity(key, s) }}
 
 	strategy := e.strategyIn(repoName)
-	var lensRuns []model.LensRun
-	lensIDs := map[string]bool{}
-	if strategy == config.StrategyPanel || strategy == config.StrategySwarm {
-		lenses := e.activeLenses()
-		if len(lenses) == 0 {
-			e.Logf("%s: the %s strategy has no lens turned on, so one reader reads it", key, strategy)
-			strategy = config.StrategySingle
-		} else {
-			_ = os.Remove(filepath.Join(ws.Dir, "lenses.json"))
-			lensRuns, lensIDs, err = e.runPanel(ctx, key, client, ws, lenses, self, slice != nil)
-			if err != nil {
-				if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
-					return // superseded by a newer push or a re-read
-				}
-				e.fail(key, fmt.Errorf("the lenses could not finish: %w", err))
-				return
-			}
-			if len(lensIDs) == 0 {
-				e.Logf("%s: every lens failed, so the lead reads without leads", key)
-			}
-		}
-	}
-	entry.Strategy, entry.Lenses = strategy, lensRuns
-	if strategy == config.StrategySwarm {
-		useSmallest(ctx, client, session)
-	}
-	e.setActivity(key, "Reading the change")
-
-	prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Slice: slice != nil, Previous: previous != nil, Self: self,
-		Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice()})
-	var b *model.Brief
-	for attempt := 0; ; attempt++ {
-		entry.Tries = attempt + 1
-		stop, err := client.Prompt(ctx, session, prompt, h)
+	var (
+		lensRuns []model.LensRun
+		critic   *model.CriticRun
+		pair     *model.PairRun
+		b        *model.Brief
+		// readModel wrote the brief, when that is not the read's session.
+		readModel string
+	)
+	if strategy == config.StrategyPair {
+		entry.Strategy = strategy
+		res, err := e.runPair(ctx, pairJob{key: key, agentName: agentName, client: client, session: session, ws: ws, pr: pr,
+			inputs: inputs, files: files, ruleIDs: ruleIDs, h: h,
+			runCode: runCode, self: self, slice: slice != nil, previous: previous != nil})
+		b, pair, readModel, entry.Tries = res.brief, res.run, res.model, res.tries
+		entry.Readers = len(pair.Readers)
 		if err != nil {
 			if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 				return // superseded by a newer push or a re-read
 			}
-			e.fail(key, fmt.Errorf("%s stopped before finishing: %w%s", agentName, err, tail(stderr.String())))
+			e.mu.Lock()
+			if r := e.reviews[key]; r != nil {
+				r.Pair = pair
+			}
+			e.mu.Unlock()
+			e.fail(key, err)
 			return
 		}
-		var problems []string
-		raw, rerr := os.ReadFile(briefPath)
-		switch {
-		case rerr != nil:
-			problems = []string{"there is no file at " + briefPath + " (the agent stopped with: " + stop + ")"}
-		default:
-			b, err = brief.Parse(raw)
-			if err != nil {
-				problems = []string{err.Error()}
+		if pair.Stood == stoodMerged {
+			entry.OnlyBlind, entry.OnlySighted, entry.Both = pairCounts(b)
+		}
+	} else {
+		lensIDs := map[string]bool{}
+		if strategy == config.StrategyPanel || strategy == config.StrategySwarm {
+			lenses := e.activeLenses()
+			if len(lenses) == 0 {
+				e.Logf("%s: the %s strategy has no lens turned on, so one reader reads it", key, strategy)
+				strategy = config.StrategySingle
 			} else {
-				problems = append(brief.Validate(b, files, ruleIDs), brief.ValidateLenses(b, lensIDs)...)
+				_ = os.Remove(filepath.Join(ws.Dir, "lenses.json"))
+				lensRuns, lensIDs, err = e.runPanel(ctx, key, client, ws, lenses, self, slice != nil)
+				if err != nil {
+					if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
+						return // superseded by a newer push or a re-read
+					}
+					e.fail(key, fmt.Errorf("the lenses could not finish: %w", err))
+					return
+				}
+				if len(lensIDs) == 0 {
+					e.Logf("%s: every lens failed, so the lead reads without leads", key)
+				}
 			}
 		}
-		if len(problems) == 0 {
-			break
+		entry.Strategy, entry.Lenses = strategy, lensRuns
+		if strategy == config.StrategySwarm {
+			useSmallest(ctx, client, session)
 		}
-		if attempt >= maxRetries {
-			e.fail(key, fmt.Errorf("%s wrote a brief Docket could not use after %d tries: %s", agentName, attempt+1, strings.Join(problems, "; ")))
-			return
-		}
-		e.setActivity(key, "Asking the agent to fix its brief")
-		prompt = brief.RetryPrompt(ws.Out, problems)
-	}
-	var critic *model.CriticRun
-	if strategy == config.StrategyCritic {
-		b, critic = e.runCritic(ctx, key, client, ws, files, ruleIDs, lensIDs, b, runCode, self)
-		if ctx.Err() != nil {
-			if parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
-				return // superseded by a newer push or a re-read
+		e.setActivity(key, "Reading the change")
+
+		prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Slice: slice != nil, Previous: previous != nil, Self: self,
+			Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice()})
+		for attempt := 0; ; attempt++ {
+			entry.Tries = attempt + 1
+			stop, err := client.Prompt(ctx, session, prompt, h)
+			if err != nil {
+				if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
+					return // superseded by a newer push or a re-read
+				}
+				e.fail(key, fmt.Errorf("%s stopped before finishing: %w%s", agentName, err, tail(stderr.String())))
+				return
 			}
-			e.fail(key, fmt.Errorf("%s stopped before finishing: %w", agentName, ctx.Err()))
-			return
+			var problems []string
+			raw, rerr := os.ReadFile(briefPath)
+			switch {
+			case rerr != nil:
+				problems = []string{"there is no file at " + briefPath + " (the agent stopped with: " + stop + ")"}
+			default:
+				b, err = brief.Parse(raw)
+				if err != nil {
+					problems = []string{err.Error()}
+				} else {
+					problems = append(brief.Validate(b, files, ruleIDs), brief.ValidateLenses(b, lensIDs)...)
+				}
+			}
+			if len(problems) == 0 {
+				break
+			}
+			if attempt >= maxRetries {
+				e.fail(key, fmt.Errorf("%s wrote a brief Docket could not use after %d tries: %s", agentName, attempt+1, strings.Join(problems, "; ")))
+				return
+			}
+			e.setActivity(key, "Asking the agent to fix its brief")
+			prompt = brief.RetryPrompt(ws.Out, problems)
 		}
-		if critic != nil {
-			entry.Dropped = len(critic.Dropped)
+		if strategy == config.StrategyCritic {
+			b, critic = e.runCritic(ctx, key, client, ws, files, ruleIDs, lensIDs, b, runCode, self)
+			if ctx.Err() != nil {
+				if parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
+					return // superseded by a newer push or a re-read
+				}
+				e.fail(key, fmt.Errorf("%s stopped before finishing: %w", agentName, ctx.Err()))
+				return
+			}
+			if critic != nil {
+				entry.Dropped = len(critic.Dropped)
+			}
 		}
 	}
 	keptByLens(lensRuns, b)
@@ -323,7 +352,10 @@ func (e *Engine) read(parent context.Context, key string) {
 	if r.Model == "" {
 		r.Model = client.Model()
 	}
-	r.Strategy, r.Lenses, r.Critic = strategy, lensRuns, critic
+	if readModel != "" {
+		r.Model = readModel
+	}
+	r.Strategy, r.Lenses, r.Critic, r.Pair = strategy, lensRuns, critic, pair
 	r.ReadAt, r.ReadTook = time.Now(), int(time.Since(started).Seconds())
 	r.Isolation = client.Isolation().State
 	r.Posted = nil

@@ -199,6 +199,19 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 				finish(p.SessionID, f.ID, "critic")
 				continue
 			}
+			if strings.HasPrefix(prompt, brief.MergePrefix) {
+				_, out := dirsFromPrompt(prompt)
+				tool(p.SessionID, 1, "Matching the two readers' findings", "think")
+				tool(p.SessionID, 2, "Rerunning the probes they cite", "execute")
+				tool(p.SessionID, 3, "Writing the merged brief", "edit")
+				if body := mergeBriefs(prompt); body == "" {
+					say(p.SessionID, "The demo agent found no reader's brief to merge.")
+				} else if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "brief.json"), "content": body}); msg != "" {
+					say(p.SessionID, "Could not write the brief: "+msg)
+				}
+				finish(p.SessionID, f.ID, "merge")
+				continue
+			}
 			if strings.HasPrefix(prompt, "A reviewer is reading") {
 				time.Sleep(step)
 				tool(p.SessionID, 1, "Searching the three receiver repositories", "search")
@@ -343,4 +356,5 @@ var demoUsage = map[string]usage{
 	// A lens runs on the small model, which reports tokens and no cost.
 	"lens":   {map[string]int64{"totalTokens": 18500, "inputTokens": 17000, "outputTokens": 1500}, 0},
 	"critic": {map[string]int64{"totalTokens": 30400, "inputTokens": 27000, "outputTokens": 3400, "cachedReadTokens": 60000}, 0.38},
+	"merge":  {map[string]int64{"totalTokens": 34800, "inputTokens": 31000, "outputTokens": 3800, "cachedReadTokens": 52000}, 0.41},
 }
