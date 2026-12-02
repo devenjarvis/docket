@@ -1581,5 +1581,190 @@ var MINE_041 = &brine.ExampleSpec{
 	},
 }
 
+// MINE_042 is MINE-042: Which reads get risk findings
+var MINE_042 = &brine.ExampleSpec{
+	ID:      "MINE-042",
+	Hash:    "4c52",
+	Feature: "MINE",
+	Spec:    "specs/mine.feature",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
+	Title:   "Which reads get risk findings",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a <whose> pull request whose brief has 1 finding, overall risk <risk> and <ways> ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.Number(1.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("<whose>")}, {Value: brine.Number(1.0), Reads: []int{0}}, {Value: brine.String("<risk>")}, {Value: brine.String("<ways>")}, {Value: brine.String("low"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "the review has <total> findings", Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.String("<total>")}}},
+		{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "whose", Value: brine.String("my own")}, {Column: "risk", Value: brine.String("low")}, {Column: "ways", Value: brine.Number(1.0)}, {Column: "total", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a \"my own\" pull request whose brief has 1 finding, overall risk \"low\" and 1 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("my own"), brine.Number(1.0), brine.String("low"), brine.Number(1.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("my own"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("low"), Reads: []int{2}}, {Value: brine.Number(1.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review has 1 findings", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "whose", Value: brine.String("my own")}, {Column: "risk", Value: brine.String("medium")}, {Column: "ways", Value: brine.Number(1.0)}, {Column: "total", Value: brine.Number(2.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a \"my own\" pull request whose brief has 1 finding, overall risk \"medium\" and 1 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("my own"), brine.Number(1.0), brine.String("medium"), brine.Number(1.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("my own"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("medium"), Reads: []int{2}}, {Value: brine.Number(1.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review has 2 findings", Values: []brine.Value{brine.Number(2.0)}, Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.Number(2.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "whose", Value: brine.String("my own")}, {Column: "risk", Value: brine.String("high")}, {Column: "ways", Value: brine.Number(2.0)}, {Column: "total", Value: brine.Number(3.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a \"my own\" pull request whose brief has 1 finding, overall risk \"high\" and 2 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("my own"), brine.Number(1.0), brine.String("high"), brine.Number(2.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("my own"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("high"), Reads: []int{2}}, {Value: brine.Number(2.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review has 3 findings", Values: []brine.Value{brine.Number(3.0)}, Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.Number(3.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "d",
+			Values: []brine.Cell{{Column: "whose", Value: brine.String("my own")}, {Column: "risk", Value: brine.String("not scored")}, {Column: "ways", Value: brine.Number(0.0)}, {Column: "total", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a \"my own\" pull request whose brief has 1 finding, overall risk \"not scored\" and 0 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("my own"), brine.Number(1.0), brine.String("not scored"), brine.Number(0.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("my own"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("not scored"), Reads: []int{2}}, {Value: brine.Number(0.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review has 1 findings", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "e",
+			Values: []brine.Cell{{Column: "whose", Value: brine.String("someone's")}, {Column: "risk", Value: brine.String("high")}, {Column: "ways", Value: brine.Number(1.0)}, {Column: "total", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a \"someone's\" pull request whose brief has 1 finding, overall risk \"high\" and 1 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("someone's"), brine.Number(1.0), brine.String("high"), brine.Number(1.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("someone's"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("high"), Reads: []int{2}}, {Value: brine.Number(1.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
+				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+				{Keyword: brine.Then, Text: "the review has 1 findings", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
+// MINE_043 is MINE-043: What a risk finding says and offers
+var MINE_043 = &brine.ExampleSpec{
+	ID:      "MINE-043",
+	Hash:    "8a0e",
+	Feature: "MINE",
+	Spec:    "specs/mine.feature",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
+	Title:   "What a risk finding says and offers",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "my pull request whose brief rates reversibility \"high\", word \"One-way\", why \"It drops last_status, and a rollback won't bring it back.\"", Values: []brine.Value{brine.String("high"), brine.String("One-way"), brine.String("It drops last_status, and a rollback won't bring it back.")}, Pattern: "my pull request whose brief rates reversibility {}, word {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("One-way"), Reads: []int{1}}, {Value: brine.String("It drops last_status, and a rollback won't bring it back."), Reads: []int{2}}}},
+		{Keyword: brine.And, Text: "one way to lower it: \"Keep last_status and drop it in a later release.\", bringing reversibility to \"low\"", Values: []brine.Value{brine.String("Keep last_status and drop it in a later release."), brine.String("low")}, Pattern: "one way to lower it: {}, bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("Keep last_status and drop it in a later release."), Reads: []int{0}}, {Value: brine.String("low"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "finding \"risk-reversibility-1\" has headline \"One-way\"", Values: []brine.Value{brine.String("risk-reversibility-1"), brine.String("One-way")}, Pattern: "finding {} has headline {}", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.String("One-way"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "its title is \"Reversibility is high. It drops last_status, and a rollback won't bring it back.\"", Values: []brine.Value{brine.String("Reversibility is high. It drops last_status, and a rollback won't bring it back.")}, Pattern: "its title is {}", Slots: []brine.SlotSpec{{Value: brine.String("Reversibility is high. It drops last_status, and a rollback won't bring it back."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its question is \"Make this change before anyone reviews it?\"", Values: []brine.Value{brine.String("Make this change before anyone reviews it?")}, Pattern: "its question is {}", Slots: []brine.SlotSpec{{Value: brine.String("Make this change before anyone reviews it?"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its options are \"Fix first, Note for reviewers, Fine as is\"", Values: []brine.Value{brine.String("Fix first, Note for reviewers, Fine as is")}, Pattern: "its options are {}", Slots: []brine.SlotSpec{{Value: brine.String("Fix first, Note for reviewers, Fine as is"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its Fix first comment is \"Keep last_status and drop it in a later release.\"", Values: []brine.Value{brine.String("Keep last_status and drop it in a later release.")}, Pattern: "its Fix first comment is {}", Slots: []brine.SlotSpec{{Value: brine.String("Keep last_status and drop it in a later release."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its Note for reviewers comment is \"Reversibility is high. It drops last_status, and a rollback won't bring it back.\"", Values: []brine.Value{brine.String("Reversibility is high. It drops last_status, and a rollback won't bring it back.")}, Pattern: "its Note for reviewers comment is {}", Slots: []brine.SlotSpec{{Value: brine.String("Reversibility is high. It drops last_status, and a rollback won't bring it back."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its Fine as is comment is \"\"", Values: []brine.Value{brine.String("")}, Pattern: "its Fine as is comment is {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+	},
+}
+
+// MINE_044 is MINE-044: Ids follow the axis and the place among its ways
+var MINE_044 = &brine.ExampleSpec{
+	ID:      "MINE-044",
+	Hash:    "59ca",
+	Feature: "MINE",
+	Spec:    "specs/mine.feature",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
+	Title:   "Ids follow the axis and the place among its ways",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "my pull request whose brief rates reversibility \"high\" and reach \"medium\"", Values: []brine.Value{brine.String("high"), brine.String("medium")}, Pattern: "my pull request whose brief rates reversibility {} and reach {}", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("medium"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "ways to lower it bringing, in order, reversibility to \"low\", reach to \"low\" and reversibility to \"medium\"", Values: []brine.Value{brine.String("low"), brine.String("low"), brine.String("medium")}, Pattern: "ways to lower it bringing, in order, reversibility to {}, reach to {} and reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("low"), Reads: []int{0}}, {Value: brine.String("low"), Reads: []int{1}}, {Value: brine.String("medium"), Reads: []int{2}}}},
+		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
+		{Keyword: brine.Then, Text: "the risk findings are \"risk-reversibility-1, risk-reach-1, risk-reversibility-2\"", Values: []brine.Value{brine.String("risk-reversibility-1, risk-reach-1, risk-reversibility-2")}, Pattern: "the risk findings are {}", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1, risk-reach-1, risk-reversibility-2"), Reads: []int{0}}}},
+	},
+}
+
+// MINE_045 is MINE-045: Handing a risk fix to the agent
+var MINE_045 = &brine.ExampleSpec{
+	ID:      "MINE-045",
+	Hash:    "848e",
+	Feature: "MINE",
+	Spec:    "specs/mine.feature",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
+	Title:   "Handing a risk fix to the agent",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "my pull request read with one way to lower its risk: \"Keep last_status and drop it in a later release.\", bringing reversibility to \"low\"", Values: []brine.Value{brine.String("Keep last_status and drop it in a later release."), brine.String("low")}, Pattern: "my pull request read with one way to lower its risk: {}, bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("Keep last_status and drop it in a later release."), Reads: []int{0}}, {Value: brine.String("low"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "\"risk-reversibility-1\" answered Fix first", Values: []brine.Value{brine.String("risk-reversibility-1")}, Pattern: "{} answered Fix first", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "I hand the fixes to \"agent\"", Values: []brine.Value{brine.String("agent")}, Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("agent"), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the run's trigger is \"Fixing one finding from your self-review.\"", Values: []brine.Value{brine.String("Fixing one finding from your self-review.")}, Pattern: "the run's trigger is {}", Slots: []brine.SlotSpec{{Value: brine.String("Fixing one finding from your self-review."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the run's tasks are \"risk-reversibility-1\"", Values: []brine.Value{brine.String("risk-reversibility-1")}, Pattern: "the run's tasks are {}", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the task's ask is \"Keep last_status and drop it in a later release.\"", Values: []brine.Value{brine.String("Keep last_status and drop it in a later release.")}, Pattern: "the task's ask is {}", Slots: []brine.SlotSpec{{Value: brine.String("Keep last_status and drop it in a later release."), Reads: []int{0}}}},
+	},
+}
+
+// MINE_046 is MINE-046: After the fix is pushed
+var MINE_046 = &brine.ExampleSpec{
+	ID:      "MINE-046",
+	Hash:    "f171",
+	Feature: "MINE",
+	Spec:    "specs/mine.feature",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
+	Title:   "After the fix is pushed",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "my pull request read with reversibility \"high\" and one way to lower it, and \"risk-reversibility-1\" answered Fix first", Values: []brine.Value{brine.String("high"), brine.String("risk-reversibility-1")}, Pattern: "my pull request read with reversibility {} and one way to lower it, and {} answered Fix first", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("risk-reversibility-1"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "the next read rates reversibility <level> with <ways> ways to lower it", Pattern: "the next read rates reversibility {} with {} ways to lower it", Slots: []brine.SlotSpec{{Value: brine.String("<level>")}, {Value: brine.String("<ways>")}}},
+		{Keyword: brine.Then, Text: "\"risk-reversibility-1\" is a finding <present>", Values: []brine.Value{brine.String("risk-reversibility-1")}, Pattern: "{} is a finding {}", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.String("<present>")}}},
+		{Keyword: brine.And, Text: "\"risk-reversibility-1\" has <answers> answers", Values: []brine.Value{brine.String("risk-reversibility-1")}, Pattern: "{} has {} answers", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.String("<answers>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "level", Value: brine.String("high")}, {Column: "ways", Value: brine.Number(1.0)}, {Column: "present", Value: brine.String("yes")}, {Column: "answers", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "my pull request read with reversibility \"high\" and one way to lower it, and \"risk-reversibility-1\" answered Fix first", Values: []brine.Value{brine.String("high"), brine.String("risk-reversibility-1")}, Pattern: "my pull request read with reversibility {} and one way to lower it, and {} answered Fix first", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("risk-reversibility-1"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the next read rates reversibility \"high\" with 1 ways to lower it", Values: []brine.Value{brine.String("high"), brine.Number(1.0)}, Pattern: "the next read rates reversibility {} with {} ways to lower it", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+				{Keyword: brine.Then, Text: "\"risk-reversibility-1\" is a finding \"yes\"", Values: []brine.Value{brine.String("risk-reversibility-1"), brine.String("yes")}, Pattern: "{} is a finding {}", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.String("yes"), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "\"risk-reversibility-1\" has 1 answers", Values: []brine.Value{brine.String("risk-reversibility-1"), brine.Number(1.0)}, Pattern: "{} has {} answers", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "level", Value: brine.String("low")}, {Column: "ways", Value: brine.Number(0.0)}, {Column: "present", Value: brine.String("no")}, {Column: "answers", Value: brine.Number(0.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "my pull request read with reversibility \"high\" and one way to lower it, and \"risk-reversibility-1\" answered Fix first", Values: []brine.Value{brine.String("high"), brine.String("risk-reversibility-1")}, Pattern: "my pull request read with reversibility {} and one way to lower it, and {} answered Fix first", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("risk-reversibility-1"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "the next read rates reversibility \"low\" with 0 ways to lower it", Values: []brine.Value{brine.String("low"), brine.Number(0.0)}, Pattern: "the next read rates reversibility {} with {} ways to lower it", Slots: []brine.SlotSpec{{Value: brine.String("low"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
+				{Keyword: brine.Then, Text: "\"risk-reversibility-1\" is a finding \"no\"", Values: []brine.Value{brine.String("risk-reversibility-1"), brine.String("no")}, Pattern: "{} is a finding {}", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.String("no"), Reads: []int{1}}}},
+				{Keyword: brine.And, Text: "\"risk-reversibility-1\" has 0 answers", Values: []brine.Value{brine.String("risk-reversibility-1"), brine.Number(0.0)}, Pattern: "{} has {} answers", Slots: []brine.SlotSpec{{Value: brine.String("risk-reversibility-1"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
+			},
+		},
+	},
+}
+
+// MINE_047 is MINE-047: Risk findings put the row under a closer look
+var MINE_047 = &brine.ExampleSpec{
+	ID:      "MINE-047",
+	Hash:    "e980",
+	Feature: "MINE",
+	Spec:    "specs/mine.feature",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
+	Title:   "Risk findings put the row under a closer look",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "my pull request whose only blocker is \"review-required\", and a ready self-review whose brief has no findings and overall risk \"high\" with 1 way to lower it", Values: []brine.Value{brine.String("review-required"), brine.String("high"), brine.Number(1.0)}, Pattern: "my pull request whose only blocker is {}, and a ready self-review whose brief has no findings and overall risk {} with {} way to lower it", Slots: []brine.SlotSpec{{Value: brine.String("review-required"), Reads: []int{0}}, {Value: brine.String("high"), Reads: []int{1}}, {Value: brine.Number(1.0), Reads: []int{2}}}},
+		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
+		{Keyword: brine.Then, Text: "the row's band is \"closer\"", Values: []brine.Value{brine.String("closer")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("closer"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the row's action is \"Self-review\"", Values: []brine.Value{brine.String("Self-review")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Self-review"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the row's reason is \"Your agent reviewed it the way you review others and found one thing to settle before anyone else looks.\"", Values: []brine.Value{brine.String("Your agent reviewed it the way you review others and found one thing to settle before anyone else looks.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("Your agent reviewed it the way you review others and found one thing to settle before anyone else looks."), Reads: []int{0}}}},
+	},
+}
+
 // MINE_EXAMPLES is every example in specs/mine.feature.
-var MINE_EXAMPLES = []*brine.ExampleSpec{MINE_001, MINE_002, MINE_003, MINE_004, MINE_005, MINE_006, MINE_007, MINE_008, MINE_009, MINE_010, MINE_011, MINE_012, MINE_013, MINE_014, MINE_015, MINE_016, MINE_017, MINE_018, MINE_019, MINE_020, MINE_021, MINE_022, MINE_023, MINE_024, MINE_025, MINE_026, MINE_027, MINE_028, MINE_029, MINE_030, MINE_031, MINE_032, MINE_033, MINE_034, MINE_035, MINE_036, MINE_037, MINE_038, MINE_039, MINE_040, MINE_041}
+var MINE_EXAMPLES = []*brine.ExampleSpec{MINE_001, MINE_002, MINE_003, MINE_004, MINE_005, MINE_006, MINE_007, MINE_008, MINE_009, MINE_010, MINE_011, MINE_012, MINE_013, MINE_014, MINE_015, MINE_016, MINE_017, MINE_018, MINE_019, MINE_020, MINE_021, MINE_022, MINE_023, MINE_024, MINE_025, MINE_026, MINE_027, MINE_028, MINE_029, MINE_030, MINE_031, MINE_032, MINE_033, MINE_034, MINE_035, MINE_036, MINE_037, MINE_038, MINE_039, MINE_040, MINE_041, MINE_042, MINE_043, MINE_044, MINE_045, MINE_046, MINE_047}

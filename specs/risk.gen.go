@@ -750,7 +750,7 @@ var RISK_017 = &brine.ExampleSpec{
 // RISK_018 is RISK-018: Nothing to decide, but high risk
 var RISK_018 = &brine.ExampleSpec{
 	ID:      "RISK-018",
-	Hash:    "7fb1",
+	Hash:    "333d",
 	Feature: "RISK",
 	Spec:    "specs/risk.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A review with a high overall risk and nothing to decide needs a closer look, and its why line says the risk is high and why"},
@@ -798,7 +798,7 @@ var RISK_018 = &brine.ExampleSpec{
 // RISK_019 is RISK-019: Contradicted claims still lead
 var RISK_019 = &brine.ExampleSpec{
 	ID:      "RISK-019",
-	Hash:    "20ae",
+	Hash:    "ee3e",
 	Feature: "RISK",
 	Spec:    "specs/risk.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A review with a high overall risk and nothing to decide needs a closer look, and its why line says the risk is high and why"},
@@ -816,7 +816,7 @@ var RISK_019 = &brine.ExampleSpec{
 // RISK_020 is RISK-020: High risk on a review that already has a place
 var RISK_020 = &brine.ExampleSpec{
 	ID:      "RISK-020",
-	Hash:    "0f60",
+	Hash:    "f25d",
 	Feature: "RISK",
 	Spec:    "specs/risk.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A review with a high overall risk and nothing to decide needs a closer look, and its why line says the risk is high and why"},
@@ -858,7 +858,7 @@ var RISK_020 = &brine.ExampleSpec{
 // RISK_021 is RISK-021: Medium, low or not scored stays put
 var RISK_021 = &brine.ExampleSpec{
 	ID:      "RISK-021",
-	Hash:    "37f5",
+	Hash:    "c6dd",
 	Feature: "RISK",
 	Spec:    "specs/risk.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "A review with a high overall risk and nothing to decide needs a closer look, and its why line says the risk is high and why"},

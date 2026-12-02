@@ -232,7 +232,7 @@ Feature: Rating the risk of a pull request
     Always: a review that has a why line already keeps it, followed by " The risk is high. " and the axis's why
     Not: a review with a medium or low risk, or one whose risk is not scored, moves or changes its why line
     Not: a review whose questions are all answered leaves Quick
-    Not: one of my own pull requests moves for its self-review's risk
+    Not: one of my own pull requests moves for its self-review's risk itself; its ways to lower it come as findings instead (MINE R18)
 
     @RISK-018 @unit
     Scenario Outline: Nothing to decide, but high risk
