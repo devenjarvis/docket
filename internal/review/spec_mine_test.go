@@ -1324,8 +1324,11 @@ func TestMINE_030(t *testing.T) {
 		}))
 }
 
-// mineSelfReady starts a world with a ready self-review of key, in auto mode.
-// acme/payments-api#4127 reads with three findings, #4140 with two.
+// mineSelfReady starts a world with a ready self-review of key, in auto mode,
+// read by the demo agent: acme/payments-api#4140 reads with two findings and
+// no risk. (The demo's #4127 is rated high risk with a way to lower it, so it
+// would also get a risk finding; mineSelfStaged gives a set of findings
+// exactly.)
 func mineSelfReady(t *testing.T, key string, branches bool) *mineWorld {
 	t.Helper()
 	w := newMineWorld(t, "devenjarvis")
@@ -1335,6 +1338,26 @@ func mineSelfReady(t *testing.T, key string, branches bool) *mineWorld {
 	w.look()
 	w.readySelf(key)
 	return w
+}
+
+// mineSelfStaged starts a world with a ready self-review of key whose brief
+// has exactly the findings ids, each offering Fix first, Note for reviewers
+// and Fine as is, and no risk. It is read through the staged agent of the
+// risk examples; the world it returns has no poller of its own to drive.
+func mineSelfStaged(t *testing.T, key string, ids ...string) *mineWorld {
+	t.Helper()
+	rw := newMineRiskWorld(t, false)
+	rw.gh.addOwn(key)
+	rw.setHead(key, "h1")
+	var decs []model.Decision
+	for i, id := range ids {
+		decs = append(decs, mineFinding(t, id, 5+5*i, []string{"a", "b", "c"}))
+	}
+	rw.stage(key, "h1", mineBrief(decs...))
+	if v := rw.read(key, "h1"); !v.Self {
+		t.Fatalf("%s is not a self-review", key)
+	}
+	return &mineWorld{t: t, gh: rw.gh, eng: rw.eng, home: rw.prep.home}
 }
 
 func mineFindings(t *testing.T, w *mineWorld, key string, want []string) {
@@ -1364,7 +1387,7 @@ func TestMINE_031(t *testing.T) {
 	var d *review.Draft
 	brine.Scenario(t, specs.MINE_031, "3727", brine.NewSteps().
 		Given("a ready self-review with findings {findings}, {text} and {text2}", func(s *brine.Step) {
-			w = mineSelfReady(t, key, false)
+			w = mineSelfStaged(t, key, s.Str("findings"), s.Str("text"), s.Str("text2"))
 			mineFindings(t, w, key, []string{s.Str("findings"), s.Str("text"), s.Str("text2")})
 		}).
 		When("I answer {answer} Fix first, {first} Note for reviewers with {text} and {text2} Fine as is", func(s *brine.Step) {
@@ -1407,7 +1430,7 @@ func TestMINE_032(t *testing.T) {
 	var d *review.Draft
 	brine.Scenario(t, specs.MINE_032, "c7ab", brine.NewSteps().
 		Given("a ready self-review with findings {findings}, {text} and {text2}", func(s *brine.Step) {
-			w = mineSelfReady(t, key, false)
+			w = mineSelfStaged(t, key, s.Str("findings"), s.Str("text"), s.Str("text2"))
 			mineFindings(t, w, key, []string{s.Str("findings"), s.Str("text"), s.Str("text2")})
 		}).
 		When("I answer only {only} Fix first", func(s *brine.Step) {
