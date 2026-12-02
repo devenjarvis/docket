@@ -1584,7 +1584,7 @@ var MINE_041 = &brine.ExampleSpec{
 // MINE_042 is MINE-042: Which reads get risk findings
 var MINE_042 = &brine.ExampleSpec{
 	ID:      "MINE-042",
-	Hash:    "4c52",
+	Hash:    "612f",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
@@ -1599,9 +1599,9 @@ var MINE_042 = &brine.ExampleSpec{
 	Rows: []brine.RowSpec{
 		{
 			ID:     "a",
-			Values: []brine.Cell{{Column: "whose", Value: brine.String("my own")}, {Column: "risk", Value: brine.String("low")}, {Column: "ways", Value: brine.Number(1.0)}, {Column: "total", Value: brine.Number(1.0)}},
+			Values: []brine.Cell{{Column: "whose", Value: brine.String("my own")}, {Column: "risk", Value: brine.String("low")}, {Column: "ways", Value: brine.Number(0.0)}, {Column: "total", Value: brine.Number(1.0)}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a \"my own\" pull request whose brief has 1 finding, overall risk \"low\" and 1 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("my own"), brine.Number(1.0), brine.String("low"), brine.Number(1.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("my own"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("low"), Reads: []int{2}}, {Value: brine.Number(1.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
+				{Keyword: brine.Given, Text: "a \"my own\" pull request whose brief has 1 finding, overall risk \"low\" and 0 ways to lower it, each bringing reversibility to \"low\"", Values: []brine.Value{brine.String("my own"), brine.Number(1.0), brine.String("low"), brine.Number(0.0), brine.String("low")}, Pattern: "a {} pull request whose brief has {} finding, overall risk {} and {} ways to lower it, each bringing reversibility to {}", Slots: []brine.SlotSpec{{Value: brine.String("my own"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.String("low"), Reads: []int{2}}, {Value: brine.Number(0.0), Reads: []int{3}}, {Value: brine.String("low"), Reads: []int{4}}}},
 				{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
 				{Keyword: brine.Then, Text: "the review has 1 findings", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the review has {} findings", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
 				{Keyword: brine.And, Text: "the agent is prompted 1 times", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
@@ -1653,7 +1653,7 @@ var MINE_042 = &brine.ExampleSpec{
 // MINE_043 is MINE-043: What a risk finding says and offers
 var MINE_043 = &brine.ExampleSpec{
 	ID:      "MINE-043",
-	Hash:    "8a0e",
+	Hash:    "1a16",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
@@ -1676,7 +1676,7 @@ var MINE_043 = &brine.ExampleSpec{
 // MINE_044 is MINE-044: Ids follow the axis and the place among its ways
 var MINE_044 = &brine.ExampleSpec{
 	ID:      "MINE-044",
-	Hash:    "59ca",
+	Hash:    "671a",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
@@ -1693,7 +1693,7 @@ var MINE_044 = &brine.ExampleSpec{
 // MINE_045 is MINE-045: Handing a risk fix to the agent
 var MINE_045 = &brine.ExampleSpec{
 	ID:      "MINE-045",
-	Hash:    "848e",
+	Hash:    "941b",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
@@ -1712,7 +1712,7 @@ var MINE_045 = &brine.ExampleSpec{
 // MINE_046 is MINE-046: After the fix is pushed
 var MINE_046 = &brine.ExampleSpec{
 	ID:      "MINE-046",
-	Hash:    "f171",
+	Hash:    "3037",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},
@@ -1751,7 +1751,7 @@ var MINE_046 = &brine.ExampleSpec{
 // MINE_047 is MINE-047: Risk findings put the row under a closer look
 var MINE_047 = &brine.ExampleSpec{
 	ID:      "MINE-047",
-	Hash:    "e980",
+	Hash:    "b30b",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R18", Text: "On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks"},

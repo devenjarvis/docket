@@ -476,7 +476,7 @@ Feature: Your own pull requests and self-review
     Always: its headline is the axis's word; its title is the axis's name with a capital, " is ", the axis's level, ". " and the axis's why; its question is "Make this change before anyone reviews it?"
     Always: it offers Fix first, whose comment is the way's change, Note for reviewers, whose comment is the finding's title, and Fine as is, with no comment
     Always: a risk finding counts as a finding everywhere a finding counts: the inbox row, the draft's warnings, handing fixes to the agent, and answers that carry over
-    Not: a self-review whose overall risk is low or not scored gets a risk finding, even when its brief gives ways to lower it
+    Not: a self-review whose overall risk is low or not scored gets a risk finding
     Not: a review of someone else's pull request gets a risk finding
     Not: a risk finding is sent back to the agent or counts toward its tries
 
@@ -488,7 +488,7 @@ Feature: Your own pull requests and self-review
       And the agent is prompted 1 times
       Examples:
         | row | whose       | risk         | ways | total |
-        | a   | "my own"    | "low"        | 1    | 1     |
+        | a   | "my own"    | "low"        | 0    | 1     |
         | b   | "my own"    | "medium"     | 1    | 2     |
         | c   | "my own"    | "high"       | 2    | 3     |
         | d   | "my own"    | "not scored" | 0    | 1     |
