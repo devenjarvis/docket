@@ -36,8 +36,8 @@ description = "Check every spec example has a passing, sealed, current test"
 run = "brine gate"
 
 [tasks.verify]
-description = "Everything CI would check: specs formatted and generated, tests through brine, the gate, vet"
-run = ["brine fmt --check", "brine lint", "brine gen go --check", "brine run -- go test -count=1 ./...", "brine gate", "go vet ./...", "go vet -tags desktop ./..."]
+description = "What CI checks (.github/workflows/ci.yml), less the desktop builds and govulncheck: gofmt, tidy modules, specs formatted and generated, tests through brine, the gate, vet"
+run = ["test -z \"$(gofmt -l .)\" || { gofmt -l .; exit 1; }", "go mod tidy -diff", "brine fmt --check", "brine lint", "brine gen go --check", "brine run -- go test -count=1 ./...", "brine gate", "go vet ./...", "go vet -tags desktop ./..."]
 
 [tasks.vet]
 description = "Vet the code"

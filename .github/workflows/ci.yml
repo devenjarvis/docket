@@ -1,0 +1,297 @@
+# Docket's CI. The same checks as `mise run verify`, plus the desktop builds and a
+# vulnerability scan, split so the Brine gate can be trusted (see "Trusting the gate in CI"
+# in Brine's README):
+#
+# - trusted-brine: the pinned `brine` binary, with the base branch's seal manifest,
+#   config and CODEOWNERS. Runs no code from the PR.
+# - test: every test, through the trusted `brine run`.
+# - gate: the trusted `brine gate` on a fresh runner, against the base branch's manifest
+#   and config unless a code owner has approved a re-seal.
+#
+# For the gate to bind, protect main: require a pull request, require review from code
+# owners, and require these checks (at least `gate`, `go`, `specs` and `desktop-linux`).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # A code owner's approving review is what lets a PR change brine.seals.json or
+  # brine.toml (see the gate job), so a review re-runs CI.
+  pull_request_review:
+    types: [submitted, dismissed]
+  # New advisories land without a push; scan main once a week.
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'schedule' && 'schedule' || 'ci' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_review' }}
+
+env:
+  # The Go line from mise.toml; setup-go takes its latest patch release.
+  GO_VERSION: '1.26'
+  # The brine release CI uses. Bump it here (a .github/ change, so a code owner reviews it).
+  BRINE_VERSION: v0.1.1
+
+jobs:
+  # Formatting, module hygiene, vet, build, and a syntax check of the web UI's scripts.
+  go:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - name: gofmt
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "::error::These files need gofmt -w:"
+            echo "$unformatted"
+            exit 1
+          fi
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+      - run: go mod verify
+      - run: go vet ./...
+      - run: go build ./...
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Web UI scripts parse
+        run: |
+          for f in internal/web/static/*.js; do
+            node --check "$f"
+          done
+
+  # The desktop shell (Wails 3, cgo) on Linux: GTK4 and WebKitGTK 6.0.
+  desktop-linux:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - name: GTK4 and WebKitGTK
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: go vet -tags desktop ./...
+      - name: Build the desktop app
+        env:
+          CGO_ENABLED: '1'
+        run: go build -tags desktop,production -o docket .
+
+  # The desktop shell on macOS, where it ships as Docket.app.
+  desktop-macos:
+    if: github.event_name != 'schedule'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - run: go vet -tags desktop ./...
+      - name: Build the desktop app
+        env:
+          CGO_ENABLED: '1'
+        run: go build -tags desktop,production -o docket .
+
+  # Known vulnerabilities in the code paths Docket calls, in its modules and Go itself.
+  govulncheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  # The trusted side: the pinned brine binary, checked against its published digest, and
+  # the base branch's seal manifest, config and CODEOWNERS (on a push to main, the pushed
+  # commit's, which is already trusted). No code from the PR runs in this job.
+  trusted-brine:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && github.event.pull_request.base.ref || github.sha }}
+          persist-credentials: false
+      - name: brine, pinned
+        run: |
+          set -euo pipefail
+          name="brine-$BRINE_VERSION-x86_64-unknown-linux-musl"
+          base="https://github.com/devenjarvis/brine/releases/download/$BRINE_VERSION"
+          cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 --remote-name-all "$base/$name.tar.gz" "$base/$name.tar.gz.sha256"
+          sha256sum -c "$name.tar.gz.sha256"
+          tar -xzf "$name.tar.gz"
+          mkdir -p "$GITHUB_WORKSPACE/trusted"
+          cp "$name/brine" "$GITHUB_WORKSPACE/trusted/brine"
+      - name: Collect the trusted files
+        run: |
+          set -euo pipefail
+          cp brine.seals.json brine.toml trusted/
+          if [ -f .github/CODEOWNERS ]; then cp .github/CODEOWNERS trusted/CODEOWNERS; fi
+          git rev-parse HEAD > trusted/REV
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trusted-brine
+          path: trusted/
+          if-no-files-found: error
+
+  # The specs are formatted, lint clean, and specs/*.gen.go is current.
+  specs:
+    needs: trusted-brine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: trusted-brine
+          path: ${{ runner.temp }}/trusted
+      - run: chmod +x "$RUNNER_TEMP/trusted/brine"
+      - run: '"$RUNNER_TEMP/trusted/brine" fmt --check'
+      - run: '"$RUNNER_TEMP/trusted/brine" lint'
+      - run: '"$RUNNER_TEMP/trusted/brine" gen go --check'
+
+  # Every test, run through the trusted `brine run`, which gives them a fresh results
+  # directory and run ID; the gate reads only this run's records.
+  test:
+    needs: trusted-brine
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: trusted-brine
+          path: ${{ runner.temp }}/trusted
+      - run: chmod +x "$RUNNER_TEMP/trusted/brine"
+      - run: '"$RUNNER_TEMP/trusted/brine" run -- go test -count=1 ./...'
+      # Uploaded even when tests fail, so the gate can say which cases failed.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: brine-results
+          path: .brine/results/
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # The trusted gate judges the PR's tree on a fresh runner that runs no PR code: the
+  # binary, manifest and config come from trusted-brine, the results from test.
+  gate:
+    needs: [trusted-brine, test]
+    if: always() && needs.trusted-brine.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read # to read the reviews that approve a re-seal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: trusted-brine
+          path: ${{ runner.temp }}/trusted
+      - uses: actions/download-artifact@v4
+        with:
+          name: brine-results
+          path: .brine/results
+      - run: chmod +x "$RUNNER_TEMP/trusted/brine"
+      - id: trust
+        name: Choose the seal manifest and config
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          T="$RUNNER_TEMP/trusted"
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != pull_request_review ]; then
+            # main is the trusted ref: its manifest is used as is.
+            echo "seals=brine.seals.json" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Trusted ref: $(cat "$T/REV")"
+          if cmp -s "$T/brine.seals.json" brine.seals.json && cmp -s "$T/brine.toml" brine.toml; then
+            echo "seals=$T/brine.seals.json" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # The PR changes the manifest or the config: a re-seal. It is gated with the PR's
+          # copies only once a code owner of brine.seals.json (per the base branch's
+          # CODEOWNERS) has approved the PR's head commit.
+          approvers=""
+          if [ -f "$T/CODEOWNERS" ]; then
+            approvers=$(awk '$1 == "/brine.seals.json" || $1 == "brine.seals.json" { line = $0 }
+              END { n = split(line, f, " "); for (i = 2; i <= n; i++) if (f[i] ~ /^@[^\/]+$/) print substr(f[i], 2) }' "$T/CODEOWNERS")
+          fi
+          approved=""
+          if [ -n "$approvers" ]; then
+            # Each approver's latest review that is not a plain comment; an APPROVED one on
+            # the head commit counts (a later push or a dismissal undoes it).
+            approved=$(gh api --paginate "repos/$REPO/pulls/$PR/reviews?per_page=100" \
+              | jq -rs --arg head "$HEAD_SHA" --arg who "$approvers" '
+                  ($who | split("\n")) as $ok
+                  | [ .[][] | select(.state != "COMMENTED") | select(.user.login as $u | $ok | index($u)) ]
+                  | group_by(.user.login) | map(last)
+                  | map(select(.state == "APPROVED" and .commit_id == $head) | .user.login) | join(", ")')
+          fi
+          if [ -n "$approved" ]; then
+            echo "::notice title=Re-seal approved::Approved by $approved on $HEAD_SHA: gating with the PR's brine.seals.json and brine.toml."
+            echo "seals=brine.seals.json" >> "$GITHUB_OUTPUT"
+          else
+            # Gate with the base branch's copies (so the report says what they make of the
+            # tree), then fail regardless: a change to the manifest or config that passed
+            # here would merge and become the trusted copy for every later PR.
+            owners="none listed in the base branch's .github/CODEOWNERS"
+            if [ -n "$approvers" ]; then owners=$(echo "$approvers" | paste -sd, -); fi
+            echo "::error title=Re-seal needs a code owner::This PR changes brine.seals.json or brine.toml. It fails until a code owner of brine.seals.json ($owners) approves its head commit; meanwhile it is gated with the base branch's copies."
+            cp "$T/brine.toml" brine.toml
+            echo "seals=$T/brine.seals.json" >> "$GITHUB_OUTPUT"
+            echo "unapproved=true" >> "$GITHUB_OUTPUT"
+          fi
+      - run: '"$RUNNER_TEMP/trusted/brine" gate --seals "$SEALS" --report reports/gate.json'
+        env:
+          SEALS: ${{ steps.trust.outputs.seals }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-report
+          path: reports/gate.json
+          if-no-files-found: ignore
+      - if: steps.trust.outputs.unapproved == 'true'
+        run: |
+          echo "::error::Changes to brine.seals.json or brine.toml need a code owner's approving review of the head commit."
+          exit 1
