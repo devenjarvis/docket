@@ -31,7 +31,7 @@ Reviews you were asked for and your own pull requests share one list, sorted by 
 
 Inside each group, a row that merges on your action comes first, then a review by someone who is reviewing one of yours, then anyone who has waited more than a day, then the shortest, then the oldest. Pick how much time you have (15 minutes, 30, an hour, or all of it) and a line shows where it runs out. Once you post a review, the sign-off sheet takes you to whatever is next, review or not.
 
-**Snooze** a row (or press `s` on it) to put it aside until the pull request has new commits or comments, or until 8 the next morning. It waits under **Waiting on others** with what the agent, CI or other reviewers have, and you can wake it there. The reviews you posted are under **Back issues**. When nothing is left, the inbox is stamped closed and says what the last day came to.
+**Snooze** a row (or press `s` on it) to put it aside until the pull request has new commits or comments, or until 8 the next morning. It waits under **Waiting on others** with what the agent, CI or other reviewers have, and you can wake it there. Someone else's draft waits there too, unread by your agent, until its author marks it ready (your answers and its brief stay if it turns back into a draft); one you add by hand is read and placed like any review. The reviews you posted are under **Back issues**. When nothing is left, the inbox is stamped closed and says what the last day came to.
 
 Every page can be driven from the keyboard, and `?` lists the keys. In a review, a number key answers a decision and shows what it drafted, `z` takes that answer back, and on Sign-off Cmd+Enter (Ctrl+Enter off a Mac) picks the suggested verdict and Enter posts it.
 

@@ -280,7 +280,7 @@ function others(items, band) {
       h("thead", h("tr", h("th", "Pull request"), h("th", "Status"), h("th", "What's happening"), h("th.r", "Updated"))),
       h("tbody", list.map((it) => h("tr.go", { tabindex: 0, "data-row": "", onclick: () => go(itemHref(it)), onkeydown: (e) => { if (e.key === "Enter") go(itemHref(it)); } },
         h("td", pullRef(it), h("div", { class: "item-title" }, it.pr.title)),
-        h("td", it.live && h("span.live"), h("span.stamp.sm" + (it.band === "done" ? ".solid" : it.snoozed ? ".faint" : ".open"), it.status || "Posted"),
+        h("td", it.live && h("span.live"), h("span.stamp.sm" + (it.band === "done" ? ".solid" : it.snoozed || it.status === "Draft" ? ".faint" : ".open"), it.status || "Posted"),
           it.snoozed && h("div", { class: "mt" }, h("button.btn.small", { onclick: async (e) => {
             e.stopPropagation();
             try { await post("/api/snooze", { key: it.key, kind: "" }); toast("Back in today's issue."); refresh(true); } catch (err) { toast(err.message); }

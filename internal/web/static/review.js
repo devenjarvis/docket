@@ -199,15 +199,19 @@ export function renderReview(S) {
     h("a.brand", { href: "#/", title: "Back to today's issue, your inbox" }, "Docket"),
     h("a.back", { href: "#/", title: "Back to your inbox" }, "← Today's issue"),
     h("span.ref.narrow-hide", `${p.owner}/${p.repo} #${p.number}`),
+    p.draft && !v.self && h("span.stamp.faint", { title: `${p.author} hasn't marked it ready for review` }, "Draft"),
     h("span.grow"),
     h("a.top-link", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "On GitHub"),
     v.self ? h("a.top-link", { href: mineHref(v.key) }, "Your pull request")
       : h("a.top-link", { href: "#/", onclick: (ev) => { ev.preventDefault(); post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)); } }, "Remove from the queue"));
 
+  const held = heldDraft(v);
   const banners = [
     v.summary.pushed && v.status !== "reading" && v.status !== "queued" && h("div.banner.red", v.self
       ? ["You pushed since this was read. Your answers carry over to the next read for every finding that still stands. ", h("button.btn.small", { onclick: () => post("/api/self", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again")]
+      : held ? `${p.author} pushed since this was read and it is a draft again. Your agent reads it once it's marked ready; your answers carry over for every decision that still stands.`
       : "The author pushed since this was read. A fresh read is queued; your answers carry over for every decision that still stands."),
+    held && !v.summary.pushed && b && h("div.banner", `${p.author} turned it back into a draft. Your agent reads it again if it changes by the time it's marked ready.`),
     b && (v.status === "reading" || v.status === "queued") && h("div.banner", h("span.live"), "Reading again: ", h("span", { "data-activity": v.key }, v.activity || "queued"), ". What you see is the earlier read."),
     b && b.since && h("div.banner", h("b", "Since your last look: "), prose(b.since.summary)),
     v.status === "posted" && v.posted && h("div.banner", `You posted this review ${ago(v.posted.at)} (${v.posted.event.toLowerCase().replace("_", " ")}). `, h("a", { href: v.posted.url, target: "_blank", rel: "noreferrer", onclick: openExternal }, "See it on GitHub")),
@@ -508,7 +512,18 @@ function classifieds(v) {
     h("a.small", { href: "#/rules" }, "Open the rulebook"));
 }
 
+// heldDraft is someone else's draft the agent leaves unread until it is
+// marked ready, unless the user added it by hand.
+const heldDraft = (v) => !!v.pr.draft && !v.self && !(v.pr.why || []).includes("added by hand");
+
 function waiting(v) {
+  if (heldDraft(v) && v.status === "queued") {
+    return h("div.block",
+      h("h1.title", `${v.pr.author} is still drafting this`),
+      h("p.lede", "Your agent reads it once it's marked ready for review, so you don't spend a read on work in progress. It comes back to your inbox then."),
+      h("div.row", h("a.btn.quiet", { href: v.pr.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "See it on GitHub"),
+        h("button.btn.quiet", { onclick: () => post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)) }, "Remove from the queue")));
+  }
   if (v.status === "failed") {
     return h("div.block",
       h("h1.title", "This one could not be read"),
