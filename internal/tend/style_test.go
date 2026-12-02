@@ -7,7 +7,7 @@ import (
 
 func TestTheTendPromptCarriesTheWritingGuide(t *testing.T) {
 	p := Prompt(PromptData{Dir: "/d", Work: "/w", Scratch: "/s", Out: "/o", Head: "abc", Login: "octocat", Voice: "Lead with the ask."})
-	g, v := strings.Index(p, "Orwell's rules"), strings.Index(p, "Lead with the ask.")
+	g, v := strings.Index(p, "Explain it like a teammate"), strings.Index(p, "Lead with the ask.")
 	if g < 0 {
 		t.Fatal("the tend prompt should carry the writing guide")
 	}
