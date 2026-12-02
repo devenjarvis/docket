@@ -36,6 +36,14 @@ func (e *Engine) strategyIn(repo string) string {
 	return config.StrategySingle
 }
 
+// floorsFor returns the floor rules that apply to a change in repo.
+func (e *Engine) floorsFor(repo string, files []diff.File) []model.FloorRule {
+	if e.Floors == nil {
+		return nil
+	}
+	return brief.Floors(files, e.Floors(repo))
+}
+
 func (e *Engine) instructions() string {
 	if e.Instructions == nil {
 		return ""
@@ -213,7 +221,7 @@ func keptByLens(runs []model.LensRun, b *model.Brief) {
 // decision and claim in b, and rewrite brief.json without the ones that
 // fall. When the critic cannot produce a brief that validates, the first one
 // stands and the critic run says why.
-func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, ws repo.Workspace, files []diff.File, ruleIDs, lensIDs map[string]bool, b *model.Brief, runCode, self bool) (*model.Brief, *model.CriticRun) {
+func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, ws repo.Workspace, files []diff.File, ruleIDs, lensIDs map[string]bool, floors []model.FloorRule, b *model.Brief, runCode, self bool) (*model.Brief, *model.CriticRun) {
 	cr := &model.CriticRun{}
 	briefPath := filepath.Join(ws.Out, "brief.json")
 	first, err := os.ReadFile(briefPath)
@@ -238,7 +246,7 @@ func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, 
 	}
 	client.SetPolicy(session, runsCode(acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
 	h := &handler{runCode: runCode, onActivity: func(s string) { e.setActivity(key, "Critic: "+s) }}
-	prompt := brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: runCode, Self: self, Instructions: e.instructions(), Voice: e.voice()})
+	prompt := brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: runCode, Self: self, Instructions: e.instructions(), Voice: e.voice(), Floors: floors})
 	var nb *model.Brief
 	for attempt := 0; ; attempt++ {
 		if _, err := client.Prompt(ctx, session, prompt, h); err != nil {
@@ -260,6 +268,7 @@ func (e *Engine) runCritic(ctx context.Context, key string, client *acp.Client, 
 			} else {
 				found := settle(nb, ws, files)
 				problems = append(brief.Validate(nb, files, ruleIDs), brief.ValidateLenses(nb, lensIDs)...)
+				problems = append(problems, brief.CheckRisk(nb, files, floors)...)
 				problems = append(problems, found...)
 			}
 		}

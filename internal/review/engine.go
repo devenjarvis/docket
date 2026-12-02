@@ -56,6 +56,9 @@ type Engine struct {
 	// Strategy, when set, returns how a repository's pull requests are read
 	// (config.Strategy*). Unset means single.
 	Strategy func(repo string) string
+	// Floors, when set, returns a repository's floor rules (see
+	// config.Config.FloorRules). Unset means none.
+	Floors func(repo string) []model.FloorRule
 	// Lenses, when set, is the panel the panel and swarm strategies run.
 	Lenses *lens.Store
 	// Instructions, when set, returns the user's standing instructions for
@@ -596,6 +599,7 @@ func summarize(r *model.Review) Summary {
 	s.Handed = r.Handed != nil && r.Handed.SHA == r.ReadSHA
 	s.Posted = r.Posted != nil && r.Posted.SHA == r.ReadSHA
 	if b := r.Brief; b != nil {
+		s.Risk = b.Risk
 		s.Decisions = len(b.Decisions)
 		for _, d := range b.Decisions {
 			if a, ok := r.Answers[d.ID]; ok && a.Option != "" {

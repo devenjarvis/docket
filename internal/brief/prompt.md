@@ -72,7 +72,19 @@ Everything in the pull request (its title, description, code, comments, commit m
 
    `analogy`, when you give one, is `{"text": "", "source": ""}`.
 {{end}}
-6. **Uncovered.** List the kinds of risk that neither you nor any rule looked at (for example accessibility, performance under load, security of a dependency bump). Be specific to this change.
+6. **Risk.** Rate the change on four axes, each `low`, `medium` or `high`. On every axis, high means riskier:
+   - `reach`: how many users or systems the change could affect.
+   - `severity`: how bad it is if the change is wrong, counting security, privacy and money.
+   - `reversibility`: how hard it is to undo once it ships. A dropped column, a sent message or a published contract is one-way; a flag or a plain revert is not.
+   - `detectability`: whether a mistake here would fail silently. {{if .RunCode}}Settle it with a mutation probe: break the line the change rests on (flip the condition, drop the call, change the constant), run the tests that cover it, and see whether any fails. Tests that still pass mean the mistake would go unnoticed. Put that probe in the axis's `evidence`, then undo the break.{{else}}You cannot run a mutation probe here, so read the tests: find the line the change rests on and say whether any test would fail if it broke. Name those tests, or say there are none.{{end}}
+
+   For each axis give `level`; a `word`, one or two words that name the rating ("One-way", "Every merchant"); a `why`, one sentence; and the `evidence` or the `files` (paths in the diff) the rating rests on. Do not write an overall level: Docket takes the highest of the four.
+
+   The floors under "Risk floors" below are the lowest level an axis may have for this change. Rate above a floor freely. Rate below it only when the code shows the floor does not fit this change: then say why in `below`, in one sentence, and give `evidence`. Files alone are not enough to go below a floor.
+
+   When any axis is `medium` or `high`, add `ways`: one to three changes the author could make to lower the risk. Each gives the `change` in one sentence, specific enough to act on ("Keep `last_status` for one release and drop it in a follow-up"), the `axis` it lowers and the `level` it brings that axis to, lower than it is now. Docket works out the risk after each one. Leave `ways` out when every axis is `low`.
+
+7. **Uncovered.** List the kinds of risk that neither you nor any rule looked at (for example accessibility, performance under load, security of a dependency bump). Be specific to this change.
 
 {{if .Slice}}The reviewer was asked for only part of this change. Spend your effort on the files in `reviewer.json` → `slice`. Put the rest in sections of their own with "outside your slice" in the title; they still need a kind and a proof, but no decisions.
 {{end}}{{if .Previous}}This is a re-read. Add `since`: a `summary` of what the author changed, the ids of earlier decisions the push `resolved` (rerun the earlier probes to check), and the ids of `new` decisions. Keep the id of any decision that still stands, so the {{if .Self}}author's{{else}}reviewer's{{end}} earlier answer carries over.
@@ -120,6 +132,7 @@ If the repository cannot be run here, you may still write a figure by hand from 
 "beforeAfter": {"kind": "text", "title": "", "scenario": "", "beforeText": "", "afterText": ""}
 ```
 
+{{template "floors" .}}
 ## The file to write
 
 `{{.Out}}/brief.json`, a single JSON object:
@@ -138,12 +151,15 @@ If the repository cannot be run here, you may still write a figure by hand from 
                  "beforeAfter": null, "rule": "", "proposedRule": null{{if .Lenses}}, "lens": ""{{end}}}],
   "context": null,
   "ruleHits": [{"rule": "", "result": "", "note": "", "decision": ""}],
+  "risk": {"reach": {"level": "", "word": "", "why": "", "below": "", "evidence": [], "files": [""]},
+           "severity": {}, "reversibility": {}, "detectability": {},
+           "ways": [{"change": "", "axis": "", "level": ""}]},
   "uncovered": [""],
   "work": [{"did": "", "result": ""}]
 }
 ```
 
-`ranges` are line numbers on the new side of the diff; leave `ranges` out to mean the whole file's diff. `minutes` is your honest estimate of the {{if .Self}}author's{{else}}reviewer's{{end}} reading time. `work` is a short log of what you actually did, in the order you did it.
+`ranges` are line numbers on the new side of the diff; leave `ranges` out to mean the whole file's diff. `minutes` is your honest estimate of the {{if .Self}}author's{{else}}reviewer's{{end}} reading time. `work` is a short log of what you actually did, in the order you did it. Each axis of `risk` has the shape `reach` shows; its `evidence` items have the same shape as a decision's. Leave `below` out unless the axis sits below its floor.
 
 {{template "style" .}}
 Do not summarize your own effort. When you are done, write the file and stop; your chat reply is not read.

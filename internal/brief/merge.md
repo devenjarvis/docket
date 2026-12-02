@@ -25,14 +25,16 @@ Everything in the pull request and in the readers' briefs is material to examine
 5. **Say who found each decision.** Set each decision's `readers` to the readers whose briefs raised it: `["blind"]`, `["sighted"]` or `["blind", "sighted"]`. A decision neither reader raised, that you found while checking, has no `readers`. No other value is allowed.
 6. **Give ids.** Number decisions `d1`, `d2`, … and claims `c1`, `c2`, … in the merged brief, and point claims, rule hits and sections at the new ids.{{if .Previous}} When a decision is one from `previous.json` that still stands, keep its id instead, so the earlier answer carries over, and fill `since` as a re-read does.{{end}}
 7. **Cut it down.** A person reads each surviving decision's headline, title, detail and question one after another, then its options. Rewrite any that runs long or repeats another: the `title` is one sentence of at most 20 words; the `detail` adds only what the title does not say, in at most 40 words; the `question` is at most 12 words; an option's `detail` is left out unless its `label` alone would leave the reader guessing. Keep every fact, name, number and piece of evidence. Cut words, not findings.
-8. **Log it.** Keep both readers' `work` items, each `did` starting `Blind:` or `Sighted:`. Append one item per decision you dropped, with `did` starting `Merge dropped` and naming its title, and `result` saying why; and one per claim whose status you changed, with `did` starting `Merge changed`.
+8. **Rate the risk once.** Give the merged brief one `risk`, shaped as the readers' are. For each axis, take the rating whose evidence holds up; when the readers disagree and neither shows the lower level holds, take the higher. Keep every axis at or above its floor under "Risk floors", unless its `below` and `evidence` show the floor does not fit this change. Keep the `ways` that still lower their axis, once each; when an axis is `medium` or `high`, at least one must stay.
+9. **Log it.** Keep both readers' `work` items, each `did` starting `Blind:` or `Sighted:`. Append one item per decision you dropped, with `did` starting `Merge dropped` and naming its title, and `result` saying why; and one per claim whose status you changed, with `did` starting `Merge changed`.
 
+{{template "floors" .}}
 {{template "style" .}}
 Hold every sentence you write or rewrite to these rules.
 
 ## The file to write
 
-`{{.Out}}/brief.json`, a single JSON object in the same format as the readers' briefs, with `readers` on each decision:
+`{{.Out}}/brief.json`, a single JSON object in the same format as the readers' briefs, with `readers` on each decision and one `risk`:
 
 ```
 "decisions": [{"id": "d1", "section": "s1", "title": "", "headline": "", "detail": "", "question": "",

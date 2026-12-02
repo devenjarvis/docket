@@ -23,12 +23,23 @@ var criticText string
 //go:embed merge.md
 var mergeText string
 
+//go:embed floors.md
+var floorsText string
+
 var (
-	promptTmpl = style.Define(template.Must(template.New("prompt").Funcs(template.FuncMap{"sh": shellQuote}).Parse(promptText)))
+	promptTmpl = defineFloors(style.Define(template.Must(template.New("prompt").Funcs(template.FuncMap{"sh": shellQuote}).Parse(promptText))))
 	lensTmpl   = style.Define(template.Must(template.New("lens").Parse(lensText)))
-	criticTmpl = style.Define(template.Must(template.New("critic").Parse(criticText)))
-	mergeTmpl  = style.Define(template.Must(template.New("merge").Parse(mergeText)))
+	criticTmpl = defineFloors(style.Define(template.Must(template.New("critic").Parse(criticText))))
+	mergeTmpl  = defineFloors(style.Define(template.Must(template.New("merge").Parse(mergeText))))
 )
+
+// defineFloors adds the "## Risk floors" section to t's template set as
+// "floors": one line per floor rule that applies, or a line saying none
+// does. It reads .Floors and .Self.
+func defineFloors(t *template.Template) *template.Template {
+	template.Must(t.New("floors").Parse(floorsText))
+	return t
+}
 
 // shellQuote writes a path so a shell reads it as one word: as it is when it
 // is plain, in single quotes when it holds a space or anything else a shell

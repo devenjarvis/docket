@@ -84,11 +84,62 @@ type FloorRule struct {
 
 // AxisOf returns the rating of one axis by name, or nil.
 func (r *Risk) AxisOf(axis string) *Axis {
-	panic("not implemented")
+	if r == nil {
+		return nil
+	}
+	switch axis {
+	case Reach:
+		return r.Reach
+	case Severity:
+		return r.Severity
+	case Reversibility:
+		return r.Reversibility
+	case Detectability:
+		return r.Detectability
+	}
+	return nil
+}
+
+// RiskRank orders the risk levels: 0 for low, 1 for medium, 2 for high, and
+// -1 for anything else.
+func RiskRank(level string) int {
+	switch level {
+	case RiskLow:
+		return 0
+	case RiskMedium:
+		return 1
+	case RiskHigh:
+		return 2
+	}
+	return -1
+}
+
+// HighestRisk returns the highest of the given levels, ignoring any that is
+// not low, medium or high; low when none is.
+func HighestRisk(levels ...string) string {
+	top := RiskLow
+	for _, l := range levels {
+		if RiskRank(l) > RiskRank(top) {
+			top = l
+		}
+	}
+	return top
 }
 
 // Overall returns a risk's overall level: r.Overall when set, else the
 // highest level of the four axes, or NotScored when r is nil.
 func Overall(r *Risk) string {
-	panic("not implemented")
+	if r == nil {
+		return NotScored
+	}
+	if r.Overall != "" {
+		return r.Overall
+	}
+	var levels []string
+	for _, a := range Axes {
+		if x := r.AxisOf(a); x != nil {
+			levels = append(levels, x.Level)
+		}
+	}
+	return HighestRisk(levels...)
 }

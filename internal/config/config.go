@@ -92,7 +92,34 @@ type Repo struct {
 // FloorRules returns the floor rules for a repository (owner/name): the
 // rules for every repository, then the repository's own.
 func (c Config) FloorRules(repo string) []model.FloorRule {
-	panic("not implemented")
+	out := slices.Clone(c.Floors)
+	return append(out, c.Repos[repo].Floors...)
+}
+
+// CleanFloors checks a list of floor rules as Settings posts it and returns
+// it with its glob and why trimmed. The error names the first rule that is
+// refused by its place in the list, from 0.
+func CleanFloors(rules []model.FloorRule) ([]model.FloorRule, error) {
+	out := make([]model.FloorRule, 0, len(rules))
+	for i, r := range rules {
+		r.Axis, r.Level = strings.TrimSpace(r.Axis), strings.TrimSpace(r.Level)
+		r.Glob, r.Why = strings.TrimSpace(r.Glob), strings.TrimSpace(r.Why)
+		switch {
+		case !slices.Contains(model.Axes, r.Axis):
+			return nil, fmt.Errorf("floors[%d]: axis must be reach, severity, reversibility or detectability", i)
+		case r.Level != model.RiskMedium && r.Level != model.RiskHigh:
+			return nil, fmt.Errorf("floors[%d]: level must be medium or high", i)
+		case r.Glob == "":
+			return nil, fmt.Errorf("floors[%d]: the glob is empty", i)
+		case r.Why == "":
+			return nil, fmt.Errorf("floors[%d]: say why the floor is there", i)
+		}
+		out = append(out, r)
+	}
+	if len(out) == 0 {
+		return nil, nil
+	}
+	return out, nil
 }
 
 // Price is a model's price in US dollars per million tokens.

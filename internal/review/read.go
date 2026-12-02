@@ -175,6 +175,7 @@ func (e *Engine) read(parent context.Context, key string) {
 		slice = nil
 	}
 
+	floors := e.floorsFor(repoName, files)
 	ruleList, _ := e.Rules.ForRepo(pr.Owner + "/" + pr.Repo)
 	ruleIDs := map[string]bool{}
 	for _, rl := range ruleList {
@@ -256,7 +257,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	if strategy == config.StrategyPair {
 		entry.Strategy = strategy
 		res, err := e.runPair(ctx, pairJob{key: key, agentName: agentName, client: client, session: session, ws: ws, pr: pr,
-			inputs: inputs, files: files, ruleIDs: ruleIDs, h: h,
+			inputs: inputs, files: files, ruleIDs: ruleIDs, floors: floors, h: h,
 			runCode: runCode, self: self, slice: slice != nil, previous: previous != nil})
 		b, pair, readModel, entry.Tries = res.brief, res.run, res.model, res.tries
 		entry.Readers = len(pair.Readers)
@@ -304,7 +305,7 @@ func (e *Engine) read(parent context.Context, key string) {
 		e.setActivity(key, "Reading the change")
 
 		prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Slice: slice != nil, Previous: previous != nil, Self: self,
-			Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice(), Tool: e.Tool})
+			Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice(), Floors: floors, Tool: e.Tool})
 		for attempt := 0; ; attempt++ {
 			entry.Tries = attempt + 1
 			stop, err := client.Prompt(ctx, session, prompt, h)
@@ -327,6 +328,7 @@ func (e *Engine) read(parent context.Context, key string) {
 				} else {
 					found := settle(b, ws, files)
 					problems = append(brief.Validate(b, files, ruleIDs), brief.ValidateLenses(b, lensIDs)...)
+					problems = append(problems, brief.CheckRisk(b, files, floors)...)
 					problems = append(problems, found...)
 				}
 			}
@@ -341,7 +343,7 @@ func (e *Engine) read(parent context.Context, key string) {
 			prompt = brief.RetryPrompt(ws.Out, problems)
 		}
 		if strategy == config.StrategyCritic {
-			b, critic = e.runCritic(ctx, key, client, ws, files, ruleIDs, lensIDs, b, runCode, self)
+			b, critic = e.runCritic(ctx, key, client, ws, files, ruleIDs, lensIDs, floors, b, runCode, self)
 			if ctx.Err() != nil {
 				if parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 					return // superseded by a newer push or a re-read

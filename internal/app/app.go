@@ -14,6 +14,7 @@ import (
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/ledger"
 	"github.com/devenjarvis/docket/internal/lens"
+	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
 	"github.com/devenjarvis/docket/internal/rules"
@@ -143,6 +144,10 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 	eng.Strategy = func(repo string) string {
 		c, _ := config.Read()
 		return c.StrategyIn(repo)
+	}
+	eng.Floors = func(repo string) []model.FloorRule {
+		c, _ := config.Read()
+		return c.FloorRules(repo)
 	}
 	eng.Instructions = func() string {
 		c, _ := config.Read()

@@ -99,8 +99,10 @@ type RepoRow struct {
 	Self    string `json:"self"`    // default, auto, ask or off
 	// Strategy is default or one of config.Strategies.
 	Strategy string `json:"strategy"`
-	Reviews  int    `json:"reviews"` // reviews posted, from the ledger
-	Open     int    `json:"open"`    // in the queue or among yours now
+	// Floors are the repository's own floor rules.
+	Floors  []model.FloorRule `json:"floors"`
+	Reviews int               `json:"reviews"` // reviews posted, from the ledger
+	Open    int               `json:"open"`    // in the queue or among yours now
 }
 
 // knownRepos lists every repository Docket has met: in the queue, among the
@@ -115,7 +117,7 @@ func (s *Server) knownRepos() []RepoRow {
 		}
 		r := rows[repo]
 		if r == nil {
-			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default", Strategy: "default"}
+			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default", Strategy: "default", Floors: []model.FloorRule{}}
 			rows[repo] = r
 		}
 		return r
@@ -151,6 +153,9 @@ func (s *Server) knownRepos() []RepoRow {
 		if rc.Strategy != "" {
 			r.Strategy = rc.Strategy
 		}
+		if len(rc.Floors) > 0 {
+			r.Floors = rc.Floors
+		}
 	}
 	out := make([]RepoRow, 0, len(rows))
 	for _, r := range rows {
@@ -180,6 +185,9 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 		Self    *string `json:"self"`
 		// Strategy is default or a strategy.
 		Strategy *string `json:"strategy"`
+		// Floors replaces the repository's own floor rules; an empty list
+		// clears them.
+		Floors *[]model.FloorRule `json:"floors"`
 	}](w, r)
 	if !ok {
 		return
@@ -237,6 +245,13 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 			default:
 				return badRequest{fmt.Errorf("strategy must be default or one of %s", strings.Join(config.Strategies, ", "))}
 			}
+		}
+		if in.Floors != nil {
+			floors, err := config.CleanFloors(*in.Floors)
+			if err != nil {
+				return badRequest{err}
+			}
+			rc.Floors = floors
 		}
 		if reflect.DeepEqual(rc, config.Repo{}) {
 			delete(c.Repos, repo)
