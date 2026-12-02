@@ -303,6 +303,7 @@ function whyOf(v, d) {
   return claims.some((c) => c.status === "contradicted") ? "the description says otherwise"
     : claims.some((c) => c.status === "unproven") ? "the description claims it, nothing proved it"
     : claims.some((c) => c.status === "unstated") ? "the pull request doesn't mention it"
+    : d.risk ? `the ${d.risk} rating suggests it`
     : rule ? `your rule ${rule.id} raised it` : d.rule === "repo" ? "the repository's conventions"
     : d.lens ? `the ${lensName(v, d.lens)} lens raised it` : readersWhy(d.readers)
     || (v.self ? "a reviewer would stop on it" : "only you can answer it");
@@ -826,7 +827,7 @@ function decision(v, sheet, list) {
       h("header", h("span", "What the pull request says")), said) : null,
     beforeAfter(d.beforeAfter, (f) => outURL(v, f)),
     (v.hotDiffs[d.id] || []).length ? h("div.block", { class: "gap-u" },
-      h("div.row", { class: "spread base" }, h("div.label.ink", "The lines that matter"), h("a.small", { href: href(v.key, "diff") + "/" + d.section }, "See the whole section")),
+      h("div.row", { class: "spread base" }, h("div.label.ink", "The lines that matter"), d.section && h("a.small", { href: href(v.key, "diff") + "/" + d.section }, "See the whole section")),
       (v.hotDiffs[d.id] || []).map((fd) => code(v, true)(fd, { wrap: true }))) : null,
     evidence.length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "What the agent found"), evidence) : null,
   ];

@@ -181,3 +181,66 @@ func overallOf(levels map[string]string, axis, level string) string {
 	}
 	return model.HighestRisk(all...)
 }
+
+// RiskPrefix starts the id of every finding RiskFindings adds. The agent's
+// own decisions may not use it.
+const RiskPrefix = "risk-"
+
+// RiskQuestion is the question every risk finding asks.
+const RiskQuestion = "Make this change before anyone reviews it?"
+
+// RiskFindings returns one self-review finding for each way to lower a
+// brief's risk, when its overall risk is medium or high: none for a lower
+// risk, one not scored, or a way whose axis is not rated. Call it on a
+// brief CheckRisk has passed. A finding's id is RiskPrefix, the axis, "-"
+// and the way's place among that axis's ways, from 1; it offers Fix first
+// (the way's change), Note for reviewers (the finding's title) and Fine as
+// is.
+func RiskFindings(b *model.Brief) []model.Decision {
+	if b == nil || b.Risk == nil || model.RiskRank(model.Overall(b.Risk)) < model.RiskRank(model.RiskMedium) {
+		return nil
+	}
+	var out []model.Decision
+	seen := map[string]int{}
+	for _, w := range b.Risk.Ways {
+		a := b.Risk.AxisOf(w.Axis)
+		if a == nil {
+			continue
+		}
+		seen[w.Axis]++
+		change := strings.TrimSpace(w.Change)
+		sentence := change
+		if !strings.HasSuffix(sentence, ".") && !strings.HasSuffix(sentence, "!") && !strings.HasSuffix(sentence, "?") {
+			sentence += "."
+		}
+		title := capital(w.Axis) + " is " + a.Level + ". " + strings.TrimSpace(a.Why)
+		detail := fmt.Sprintf("One way to lower the risk: %s It brings %s to %s", sentence, w.Axis, w.Level)
+		if w.After != "" {
+			detail += fmt.Sprintf(", and the change's overall risk to %s", w.After)
+		}
+		detail += "."
+		out = append(out, model.Decision{
+			ID:       fmt.Sprintf("%s%s-%d", RiskPrefix, w.Axis, seen[w.Axis]),
+			Title:    title,
+			Headline: strings.TrimSpace(a.Word),
+			Detail:   detail,
+			Question: RiskQuestion,
+			Options: []model.Option{
+				{ID: "fix", Label: "Make the change", Effect: model.Blocking, Comment: change},
+				{ID: "note", Label: "Keep it, and tell reviewers", Effect: model.Ask, Comment: title},
+				{ID: "fine", Label: "Leave it as it is", Effect: model.Accept},
+			},
+			Evidence: append([]model.Evidence(nil), a.Evidence...),
+			Risk:     w.Axis,
+		})
+	}
+	return out
+}
+
+// capital returns s with its first letter in upper case.
+func capital(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}

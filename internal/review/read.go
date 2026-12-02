@@ -211,7 +211,8 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 	inputs["conversation.json"] = e.conversationFor(ctx, pr)
 	if previous != nil {
-		inputs["previous.json"] = map[string]any{"brief": previous.Brief, "answers": previous.Answers}
+		pb, pa := withoutRiskFindings(previous.Brief, previous.Answers)
+		inputs["previous.json"] = map[string]any{"brief": pb, "answers": pa}
 	}
 	for name, v := range inputs {
 		p := filepath.Join(ws.Dir, name)
@@ -358,6 +359,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 	keptByLens(lensRuns, b)
 	brief.Fill(b, files)
+	addRiskFindings(b, self)
 
 	e.mu.Lock()
 	r = e.reviews[key]
@@ -439,6 +441,47 @@ func (e *Engine) read(parent context.Context, key string) {
 		old.HeadSHA = previous.ReadSHA
 		e.Prep.Release(context.Background(), old, repo.Layout(e.Home, old))
 	}
+}
+
+// addRiskFindings adds a self-review's risk findings to its final brief,
+// once every check has passed: they are Docket's, so they are never sent
+// back to the agent. Only Docket marks a finding as a risk finding.
+func addRiskFindings(b *model.Brief, self bool) {
+	for i := range b.Decisions {
+		b.Decisions[i].Risk = ""
+	}
+	if self {
+		b.Decisions = append(b.Decisions, brief.RiskFindings(b)...)
+	}
+}
+
+// withoutRiskFindings is an earlier brief and its answers as the agent sees
+// them on a re-read: without the findings Docket added, which it adds again
+// from the new brief's risk.
+func withoutRiskFindings(b *model.Brief, answers map[string]model.Answer) (*model.Brief, map[string]model.Answer) {
+	if b == nil {
+		return b, answers
+	}
+	cp := *b
+	cp.Decisions = nil
+	risk := map[string]bool{}
+	for _, d := range b.Decisions {
+		if d.Risk != "" {
+			risk[d.ID] = true
+			continue
+		}
+		cp.Decisions = append(cp.Decisions, d)
+	}
+	if len(risk) == 0 {
+		return b, answers
+	}
+	kept := map[string]model.Answer{}
+	for id, a := range answers {
+		if !risk[id] {
+			kept[id] = a
+		}
+	}
+	return &cp, kept
 }
 
 // conversationFor reads what others have said on a pull request for the

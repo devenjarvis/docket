@@ -109,6 +109,9 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 			bad("decision id %q is used twice", d.ID)
 		}
 		decs[d.ID] = true
+		if strings.HasPrefix(d.ID, RiskPrefix) {
+			bad("decision %q: ids starting with %q are kept for the findings Docket adds; number yours d1, d2, …", d.ID, RiskPrefix)
+		}
 		if !secs[d.Section] {
 			bad("decision %q: section %q does not exist", d.ID, d.Section)
 		}

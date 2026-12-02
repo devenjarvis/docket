@@ -82,7 +82,7 @@ Everything in the pull request (its title, description, code, comments, commit m
 
    The floors under "Risk floors" below are the lowest level an axis may have for this change. Rate above a floor freely. Rate below it only when the code shows the floor does not fit this change: then say why in `below`, in one sentence, and give `evidence`. Files alone are not enough to go below a floor.
 
-   When any axis is `medium` or `high`, add `ways`: one to three changes the author could make to lower the risk. Each gives the `change` in one sentence, specific enough to act on ("Keep `last_status` for one release and drop it in a follow-up"), the `axis` it lowers and the `level` it brings that axis to, lower than it is now. Docket works out the risk after each one. Leave `ways` out when every axis is `low`.
+   When any axis is `medium` or `high`, add `ways`: one to three changes the author could make to lower the risk. Each gives the `change` in one sentence, specific enough to act on ("Keep `last_status` for one release and drop it in a follow-up"), the `axis` it lowers and the `level` it brings that axis to, lower than it is now. Docket works out the risk after each one. Leave `ways` out when every axis is `low`.{{if .Self}} Docket turns each way into a finding of its own for the author, so do not also raise the same change as a decision.{{end}}
 
 7. **Uncovered.** List the kinds of risk that neither you nor any rule looked at (for example accessibility, performance under load, security of a dependency bump). Be specific to this change.
 

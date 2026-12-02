@@ -61,6 +61,8 @@ Settle each finding on the same spreads you use for reviews, with the evidence, 
 - **Note for reviewers.** It stays as it is, and you explain why.
 - **Fine as is.**
 
+When the change's overall risk is medium or high, each way the agent gives to lower it becomes a finding of its own, headed by the axis it lowers: **Fix first** hands that change to your agent, and **Note for reviewers** tells them the risk you chose to keep.
+
 Then **Wrap up**. Fixes you hand to your agent become a run on your branch that names the findings. Each commit goes through the same gate as any other step: small, clearly asked fixes go ahead on their own, and anything bigger waits for your OK, with Undo either way. Notes post together as one comment review on your pull request, in your words. Nothing is ever approved. When the fix is pushed, Docket reads the branch again, carries your answers over for findings that still stand, and says which ones the push resolved.
 
 In the inbox, a self-review with open findings puts the pull request under Needs a closer look (**Self-review**), unless a failing check, a conflict or a reviewer's request comes first. A settled one that is not wrapped up yet goes under Quick (**Wrap up**). While a draft is being self-reviewed, it waits rather than offering Mark ready. Pasting one of your own pull requests under Read another starts its self-review.

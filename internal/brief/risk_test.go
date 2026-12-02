@@ -75,3 +75,59 @@ func TestCheckRiskFillsTheFloor(t *testing.T) {
 		t.Fatalf("overall %q, after %q", b.Risk.Overall, b.Risk.Ways[0].After)
 	}
 }
+
+func riskAt(level string, ways ...model.Way) *model.Risk {
+	r := &model.Risk{Ways: ways}
+	for _, a := range model.Axes {
+		x := &model.Axis{Level: model.RiskLow, Word: "Small", Why: "It is small."}
+		switch a {
+		case model.Reach:
+			r.Reach = x
+		case model.Severity:
+			r.Severity = x
+		case model.Reversibility:
+			x.Level, x.Word, x.Why = level, "One-way", "It drops a column."
+			x.Evidence = []model.Evidence{{Kind: "read", Title: "The migration"}}
+			r.Reversibility = x
+		case model.Detectability:
+			r.Detectability = x
+		}
+	}
+	return r
+}
+
+func TestRiskFindingsComeFromTheWays(t *testing.T) {
+	b := &model.Brief{Risk: riskAt(model.RiskHigh,
+		model.Way{Change: "Keep the column for a release", Axis: model.Reversibility, Level: model.RiskLow, After: model.RiskLow},
+		model.Way{Change: "Back it up first.", Axis: model.Reversibility, Level: model.RiskMedium, After: model.RiskMedium})}
+	got := brief.RiskFindings(b)
+	if len(got) != 2 || got[0].ID != "risk-reversibility-1" || got[1].ID != "risk-reversibility-2" {
+		t.Fatalf("RiskFindings = %+v", got)
+	}
+	d := got[0]
+	if d.Headline != "One-way" || d.Title != "Reversibility is high. It drops a column." || d.Question != brief.RiskQuestion || d.Risk != model.Reversibility {
+		t.Errorf("finding = %+v", d)
+	}
+	if d.Detail != "One way to lower the risk: Keep the column for a release. It brings reversibility to low, and the change's overall risk to low." {
+		t.Errorf("detail = %q", d.Detail)
+	}
+	if len(d.Options) != 3 || d.Options[0].Effect != model.Blocking || d.Options[0].Comment != "Keep the column for a release" ||
+		d.Options[1].Effect != model.Ask || d.Options[1].Comment != d.Title || d.Options[2].Effect != model.Accept || d.Options[2].Comment != "" {
+		t.Errorf("options = %+v", d.Options)
+	}
+	if len(d.Evidence) != 1 || d.Section != "" || len(d.Hot) != 0 {
+		t.Errorf("evidence, section or hot lines = %+v", d)
+	}
+}
+
+func TestNoRiskFindingsBelowMedium(t *testing.T) {
+	for name, b := range map[string]*model.Brief{
+		"no brief":   nil,
+		"not scored": {},
+		"low":        {Risk: riskAt(model.RiskLow, model.Way{Change: "x", Axis: model.Reach, Level: model.RiskLow})},
+	} {
+		if got := brief.RiskFindings(b); len(got) != 0 {
+			t.Errorf("%s: RiskFindings = %+v, want none", name, got)
+		}
+	}
+}
