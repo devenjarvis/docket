@@ -1,0 +1,14 @@
+# The trust root for Docket's Brine gate (see "Trusting the gate in CI" in Brine's README).
+# These paths decide what the gate checks and how, so a change to them needs the owner's
+# review. CI also reads this file from the base branch: the owners listed for
+# /brine.seals.json are the ones whose approving review lets a PR re-seal.
+# This only binds with branch protection's "Require review from Code Owners" on main.
+
+/specs/                          @devenjarvis
+/brine.seals.json                @devenjarvis
+/brine.toml                      @devenjarvis
+/internal/**/spec_*_test.go      @devenjarvis
+/go.mod                          @devenjarvis
+/go.sum                          @devenjarvis
+/mise.toml                       @devenjarvis
+/.github/                        @devenjarvis

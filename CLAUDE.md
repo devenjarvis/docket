@@ -22,7 +22,9 @@ agent implements. Copy, visual and refactor work needs no spec.
 - Gate: `mise run spec:gate` (`brine gate`)
 - Repo checks: `mise run verify` (fmt/lint/gen checks, the spec tests, the gate, both vets)
 - Format test files: `gofmt -w <files>`
-- CI gates with the base branch's manifest and config: no (no CI yet)
+- CI gates with the base branch's manifest and config: yes (`.github/workflows/ci.yml`:
+  pinned `brine` release, base branch's `brine.seals.json`/`brine.toml`; a re-seal needs a
+  code owner's approval of the head commit, per `.github/CODEOWNERS`)
 - Protected (only the tester touches tests; nobody else edits these): `specs/**`,
   `specs/*.gen.go`, `brine.toml`, `brine.seals.json`, sealed test files
   (`internal/**/spec_*_test.go`, every file listed in `brine.seals.json`)
