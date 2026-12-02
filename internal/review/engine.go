@@ -56,6 +56,9 @@ type Engine struct {
 	// Strategy, when set, returns how a repository's pull requests are read
 	// (config.Strategy*). Unset means single.
 	Strategy func(repo string) string
+	// Floors, when set, returns a repository's floor rules (see
+	// config.Config.FloorRules). Unset means none.
+	Floors func(repo string) []model.FloorRule
 	// Lenses, when set, is the panel the panel and swarm strategies run.
 	Lenses *lens.Store
 	// Instructions, when set, returns the user's standing instructions for
@@ -561,11 +564,13 @@ type Summary struct {
 	// For a self-review: Fixes and Notes count the findings the author chose
 	// to fix and to explain to reviewers; Handed says the fixes went to the
 	// agent or the author for this read, and Posted that the notes went up.
-	Self   bool `json:"self,omitempty"`
-	Fixes  int  `json:"fixes,omitempty"`
-	Notes  int  `json:"notes,omitempty"`
-	Handed bool `json:"handed,omitempty"`
-	Posted bool `json:"posted,omitempty"`
+	// Risk is the read's risk, nil when the brief gives none.
+	Risk   *model.Risk `json:"risk,omitempty"`
+	Self   bool        `json:"self,omitempty"`
+	Fixes  int         `json:"fixes,omitempty"`
+	Notes  int         `json:"notes,omitempty"`
+	Handed bool        `json:"handed,omitempty"`
+	Posted bool        `json:"posted,omitempty"`
 }
 
 // Status is everything the queue screen shows.
@@ -594,6 +599,7 @@ func summarize(r *model.Review) Summary {
 	s.Handed = r.Handed != nil && r.Handed.SHA == r.ReadSHA
 	s.Posted = r.Posted != nil && r.Posted.SHA == r.ReadSHA
 	if b := r.Brief; b != nil {
+		s.Risk = b.Risk
 		s.Decisions = len(b.Decisions)
 		for _, d := range b.Decisions {
 			if a, ok := r.Answers[d.ID]; ok && a.Option != "" {

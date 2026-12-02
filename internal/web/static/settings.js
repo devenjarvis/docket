@@ -659,6 +659,7 @@ function policy(S) {
       h("div.row", { class: "one-line gap-u" }, addRepo,
         h("button.btn", { onclick: () => { if (addRepo.value.trim()) setRepo(addRepo.value.trim(), { off: true }); } }, "Turn off"),
         h("button.btn.quiet", { onclick: () => { if (addRepo.value.trim()) setRepo(addRepo.value.trim(), { runCode: "off" }); } }, "Never run its code"))),
+    floorsSection(c, repos, setRepo),
     h("div.block.rule-top",
       h("h2.h2", "Your pull requests"),
       h("p.lede", "When a reviewer comments or a check fails on a pull request you wrote, the agent can fix it, answer, and bring the branch up to date. It pushes new commits on top of your branch and never rewrites it."),
@@ -680,6 +681,42 @@ function policy(S) {
           h("input", { type: "radio", name: "self", checked: selfMode === v, onchange: () => save({ selfReview: v }) }),
           h("span", h("b", label), h("div.small.muted", { class: "measure" }, text))))),
   ];
+}
+
+// floorsSection lists the risk floor rules, for every repository and for
+// each one, with a form to add one. Posting a scope's list replaces it.
+const AXES = ["reach", "severity", "reversibility", "detectability"];
+function floorsSection(c, repos, setRepo) {
+  const saveScope = async (repo, list) => {
+    if (repo) { await setRepo(repo, { floors: list }); return; }
+    try { await post("/api/settings", { floors: list }); refresh(true); } catch (e) { toast(e.message); }
+  };
+  const scopes = [["", "Every repository", c.floors || []],
+    ...repos.filter((r) => (r.floors || []).length).map((r) => [r.repo, r.repo, r.floors])];
+  const field = (tag, attrs, opts) => h(tag, attrs, opts && opts.map((v) => h("option", { value: v }, v)));
+  const axis = field("select.field", { "aria-label": "Axis" }, AXES);
+  const level = field("select.field", { "aria-label": "Level" }, ["high", "medium"]);
+  const glob = h("input.field.mono", { placeholder: "**/migrations/**", "aria-label": "Paths, as a glob" });
+  const why = h("input.field", { placeholder: "Why the floor is there: Migrations are one-way.", "aria-label": "Why" });
+  const scope = h("select.field", { "aria-label": "For" },
+    h("option", { value: "" }, "Every repository"), repos.map((r) => h("option", { value: r.repo }, r.repo)));
+  const add = () => {
+    const cur = scopes.find(([k]) => k === scope.value);
+    const list = cur ? cur[2] : [];
+    saveScope(scope.value, [...list, { axis: axis.value, level: level.value, glob: glob.value, why: why.value }]);
+  };
+  return h("div.block.rule-top",
+    h("h2.h2", "Risk floors"),
+    h("p.lede", "The agent rates every pull request on reach, severity, reversibility and detectability. A floor is the lowest level an axis can have when the change touches certain paths. The agent can rate an axis above its floor, and below it only with a reason and evidence."),
+    h("div.scroll-x", h("table.reg.floors",
+      h("thead", h("tr", h("th", "For"), h("th", "Axis"), h("th", "Level"), h("th", "Paths"), h("th", "Why"), h("th.r", ""))),
+      h("tbody", scopes.some(([, , list]) => list.length)
+        ? scopes.flatMap(([key, label, list]) => list.map((f, i) => h("tr",
+          h("td", key ? h("span.mono", label) : label), h("td", f.axis), h("td", f.level),
+          h("td.mono", f.glob), h("td", f.why),
+          h("td.r", h("button.btn.small.quiet", { onclick: () => saveScope(key, list.filter((_, j) => j !== i)) }, "Remove")))))
+        : h("tr", h("td", { colspan: 6 }, h("span.small.muted", "No floor rules yet. The agent rates each axis on the code alone.")))))),
+    h("div.row", { class: "one-line gap-u" }, scope, axis, level, glob, why, h("button.btn", { onclick: add }, "Add floor")));
 }
 
 // --- Reviews ------------------------------------------------------------------

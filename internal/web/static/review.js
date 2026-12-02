@@ -10,6 +10,7 @@ import { href, go, refresh, itemHref } from "./app.js";
 import { act } from "./conversation.js";
 import { mineHref } from "./mine.js";
 import { diffBlock, diffTools } from "./code.js";
+import { riskBox, riskLine, riskSpread, overallOf } from "./risk.js";
 
 const KIND = { judgment: "Needs you", skim: "Verified, skim", mechanical: "Mechanical, proven" };
 // A claim's status, in a fact-checker's words.
@@ -26,13 +27,14 @@ export const words = (v) => (v && v.self ? SELF_WORDS : REVIEW_WORDS);
 
 // PLAIN is what a spread is in plain words, for a tooltip: the page keeps the
 // zine's name for it.
-const PLAIN = { cover: "The summary", brief: "Contents and the fact check", context: "Background on the code", diff: "The diff", conversation: "The conversation", signoff: "Post your review" };
+const PLAIN = { cover: "The summary", brief: "Contents and the fact check", risk: "The risk, axis by axis", context: "Background on the code", diff: "The diff", conversation: "The conversation", signoff: "Post your review" };
 
 function sheetsOf(v) {
   const b = v.brief;
   if (!b) return [];
   const W = words(v);
   const out = [{ sheet: "cover", label: "Cover" }, { sheet: "brief", label: "Contents" }];
+  if (overallOf(b.risk)) out.push({ sheet: "risk", label: "The risk" });
   if (b.context) out.push({ sheet: "context", label: "Previously" });
   (b.decisions || []).forEach((d, i) => out.push({ sheet: "d", id: d.id, n: i + 1, label: `${W.decision} ${i + 1}`, decision: d }));
   out.push({ sheet: "diff", label: "The full text" });
@@ -56,7 +58,7 @@ const at = (S, list) => Math.max(0, list.findIndex((s) => s.sheet === S.route.sh
 export function currentTimeTarget(S) {
   const r = S.route;
   if (r.sheet === "d") return r.id;
-  if (r.sheet === "cover" || r.sheet === "brief") return "brief";
+  if (r.sheet === "cover" || r.sheet === "brief" || r.sheet === "risk") return "brief";
   if (r.sheet === "context") return "context";
   if (r.sheet === "diff") {
     // The section whose heading most recently passed the top of the window.
@@ -217,6 +219,7 @@ export function renderReview(S) {
 
   let sp;
   if (cur.sheet === "cover") sp = cover(S, v, list);
+  else if (cur.sheet === "risk" && overallOf(b.risk)) sp = riskSpread(v);
   else if (cur.sheet === "context" && b.context) sp = context(v);
   else if (cur.sheet === "d") sp = decision(v, cur, list);
   else if (cur.sheet === "diff") sp = { full: fullDiff(v) };
@@ -368,6 +371,8 @@ function cover(S, v, list) {
   const claims = b.claims || [];
   const count = (st) => claims.filter((c) => c.status === st).length;
   const factPage = pageOf(list, "brief") + 1;
+  const riskPage = pageOf(list, "risk");
+  const riskAt = riskLine(b.risk, riskPage, href(v.key, "risk"));
   const minutes = Math.max(sum.minutes || 0, 1);
   const also = list.filter((s) => s.sheet === "context" || s.sheet === "diff" || s.sheet === "conversation");
   const alsoNote = { context: "What the change leans on, if you have not read it lately.", diff: "Every changed line, in reading order.", conversation: "What everyone else wrote." };
@@ -381,6 +386,7 @@ function cover(S, v, list) {
       h("div.label.ink", `The fact check, p. ${factPage} · ${plural(claims.length, "claim")}`),
       h("div.tally-cells", Object.entries(CLAIM).map(([st, [word, cls]]) => h("div", h("b", count(st)), h("span.stamp" + cls, word)))))
       : h("p.muted", "The description makes no checkable claims."),
+    riskBox(b.risk, riskPage),
     attn(b),
     also.length > 0 && h("div.also", also.map((s) => h("a", { href: href(v.key, s.sheet) }, h("b", `${s.label}, p. ${pageOf(list, s.sheet)}`), h("small", alsoNote[s.sheet])))),
     h("div.colophon",
@@ -402,10 +408,11 @@ function cover(S, v, list) {
         : h("a.btn.red", { href: href(v.key, first.sheet) }, "Open the issue →"),
       firstDec && h("a.small", { href: href(v.key, "d", firstDec.id) }, `Straight to ${W.decisions} 1`),
       fast && !v.self && h("button.btn", { onclick: () => spotAndApprove(S, v, fast) }, "Spot-check and approve")),
-    (decs.length > 0 || count("contradicted") > 0) && h("div.cv-lines",
+    (decs.length > 0 || count("contradicted") > 0 || riskAt) && h("div.cv-lines",
       decs.map((d, k) => h("a.cv-line", { href: href(v.key, "d", d.id) },
         ticket(k + 1, isDone(v, d.id)),
         h("span.cvt", h("b", d.headline || d.title), h("small", `p. ${pageOf(list, "d", d.id)} · ${whyOf(v, d)}`)))),
+      riskAt,
       count("contradicted") > 0 && h("a.cv-line", { href: href(v.key, "brief") }, h("span.stamp.contra", "False"),
         h("span.cvt", h("b", "The fact check"), h("small", `p. ${factPage} · ${CLAIMS_LINE(count)}`)))),
     fast && fast.el,
@@ -425,6 +432,7 @@ function contents(S, v, list) {
   const howMuch = sum.decisions ? `${plural(sum.decisions, W.decisions)}, about ${Math.max(sum.minutes, 1)} min`
     : v.self ? "Nothing a reviewer would stop on" : "No decisions for you";
   const sub = (s) => s.decision ? prose(s.decision.title)
+    : s.sheet === "risk" ? `Reach, severity, reversibility and detectability, and how to lower it.`
     : s.sheet === "context" ? prose(b.context.title)
     : s.sheet === "diff" ? `${plural(b.sections.length, "part")}, ${plural(b.sections.reduce((n, x) => n + x.lines, 0), "changed line")}, in reading order.` + (looseCount(v) ? ` ${plural(looseCount(v), "line")} in no part.` : "")
     : s.sheet === "conversation" ? "Reviews, threads and comments from everyone on it."

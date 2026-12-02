@@ -355,7 +355,7 @@ var RISK_008 = &brine.ExampleSpec{
 // RISK_009 is RISK-009: Rules for every repository and for one
 var RISK_009 = &brine.ExampleSpec{
 	ID:      "RISK-009",
-	Hash:    "b794",
+	Hash:    "7d4c",
 	Feature: "RISK",
 	Spec:    "specs/risk.feature",
 	Rule:    brine.RuleSpec{ID: "R5", Text: "A floor rule applies when a changed file's new or old path matches its glob; an axis's floor is the highest level among the rules that apply, from every repository's list and the repository's own"},
@@ -396,13 +396,13 @@ var RISK_009 = &brine.ExampleSpec{
 		},
 		{
 			ID:     "c",
-			Values: []brine.Cell{{Column: "repo", Value: brine.String("acme/ledger")}, {Column: "reversibility", Value: brine.String("low")}, {Column: "severity", Value: brine.String("high")}},
+			Values: []brine.Cell{{Column: "repo", Value: brine.String("acme/ledger")}, {Column: "reversibility", Value: brine.String("medium")}, {Column: "severity", Value: brine.String("high")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "a floor rule for every repository: reversibility \"medium\" on \"**/*.proto\", why \"Contracts reach other teams.\"", Values: []brine.Value{brine.String("medium"), brine.String("**/*.proto"), brine.String("Contracts reach other teams.")}, Pattern: "a floor rule for every repository: reversibility {} on {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("medium"), Reads: []int{0}}, {Value: brine.String("**/*.proto"), Reads: []int{1}}, {Value: brine.String("Contracts reach other teams."), Reads: []int{2}}}},
 				{Keyword: brine.And, Text: "a floor rule for \"acme/api\": reversibility \"high\" on \"api/**\", why \"Mobile clients pin this API.\"", Values: []brine.Value{brine.String("acme/api"), brine.String("high"), brine.String("api/**"), brine.String("Mobile clients pin this API.")}, Pattern: "a floor rule for {}: reversibility {} on {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api"), Reads: []int{0}}, {Value: brine.String("high"), Reads: []int{1}}, {Value: brine.String("api/**"), Reads: []int{2}}, {Value: brine.String("Mobile clients pin this API."), Reads: []int{3}}}},
 				{Keyword: brine.And, Text: "a floor rule for \"acme/ledger\": severity \"high\" on \"**\", why \"The ledger is money.\"", Values: []brine.Value{brine.String("acme/ledger"), brine.String("high"), brine.String("**"), brine.String("The ledger is money.")}, Pattern: "a floor rule for {}: severity {} on {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}, {Value: brine.String("high"), Reads: []int{1}}, {Value: brine.String("**"), Reads: []int{2}}, {Value: brine.String("The ledger is money."), Reads: []int{3}}}},
 				{Keyword: brine.When, Text: "the floors are computed for \"acme/ledger\" and a diff that changes \"api/v1/user.proto\"", Values: []brine.Value{brine.String("acme/ledger"), brine.String("api/v1/user.proto")}, Pattern: "the floors are computed for {} and a diff that changes {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}, {Value: brine.String("api/v1/user.proto"), Reads: []int{1}}}},
-				{Keyword: brine.Then, Text: "the floor of reversibility is \"low\"", Values: []brine.Value{brine.String("low")}, Pattern: "the floor of reversibility is {}", Slots: []brine.SlotSpec{{Value: brine.String("low"), Reads: []int{0}}}},
+				{Keyword: brine.Then, Text: "the floor of reversibility is \"medium\"", Values: []brine.Value{brine.String("medium")}, Pattern: "the floor of reversibility is {}", Slots: []brine.SlotSpec{{Value: brine.String("medium"), Reads: []int{0}}}},
 				{Keyword: brine.And, Text: "the floor of severity is \"high\"", Values: []brine.Value{brine.String("high")}, Pattern: "the floor of severity is {}", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}}},
 			},
 		},

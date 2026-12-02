@@ -303,6 +303,79 @@
         "READ-016@7ddf"
       ]
     },
+    "internal/brief/spec_risk_test.go": {
+      "sha256": "07ba37fc086704d90e7b9650af55c538a9b638e47dbce7d46c6addbf04de26fe",
+      "examples": {
+        "RISK-001": "709887a7660cd3dceb9d0b33df1c97405e706678b3c412fcfb1b030f6697e8fa",
+        "RISK-002": "19a4be5df3b8c79f03ffec3f64a728d63b7b75007311b45b9a9c92a546b1d2a3",
+        "RISK-003": "8e6aabf75b631150edf3586cedbc927bf629630568e9b8dc8dd5b36bd362962b",
+        "RISK-004": "ea76c3779dd80317bf5e7e18178a5bc2a4e1a5df628e087d5cb3de24d2c6958f",
+        "RISK-005": "a195ce31dcb4581342d0bfd8eda37f9d4222402a24049da41c3335a0112b2ec4",
+        "RISK-006": "6f6f343ef794a77337c2ae52e7e78b30a2bab0822b95edcd83ff4a8d1e1dbe0f",
+        "RISK-007": "968fe5c95f9fd76ff27c10f7a5b4b9c8d78bee08fa80461deffc2f3755ccca1e",
+        "RISK-008": "422ce160cb1fd1119ab2ea77ff8d782599230a2190e0114249bfbd0e499bb410",
+        "RISK-009": "7d4c36f03eac3c3edd9148fe7250d71326c9df7438af61d96fba3a0cddf144a1",
+        "RISK-010": "2927203739d8ed3ba9d3393b4124c96f50e382e5313c69424094226c9f1afe94",
+        "RISK-011": "a95c3fe6ef3d5fabd53acfa7cfe6bf91ab6c5fed59d4556bc5bb55559b4fc1bc",
+        "RISK-012": "efc4e4a776d10037a3f0a94b73c0893f76e26e7d655b6ca9987abd1c868d4ce6",
+        "RISK-013": "6b2515db90cdd2b71ca410e1c360ac9999014151681e22755a13a79b92fb7667",
+        "RISK-016": "b3a081f75afa73d3c316c3e52ee10c8a997391294ec18ae2dcb640a1f2231583",
+        "RISK-017": "f0b5b3fe9ce8c94a15bcbbe786bd5631033e5036827b12cb93464af259dd264a"
+      },
+      "red": [],
+      "green": [
+        "RISK-001@7098",
+        "RISK-002a@19a4",
+        "RISK-002b@19a4",
+        "RISK-002c@19a4",
+        "RISK-002d@19a4",
+        "RISK-003a@8e6a",
+        "RISK-003b@8e6a",
+        "RISK-003c@8e6a",
+        "RISK-003d@8e6a",
+        "RISK-004@ea76",
+        "RISK-005a@a195",
+        "RISK-005b@a195",
+        "RISK-005c@a195",
+        "RISK-006a@6f6f",
+        "RISK-006b@6f6f",
+        "RISK-006c@6f6f",
+        "RISK-006d@6f6f",
+        "RISK-006e@6f6f",
+        "RISK-007a@968f",
+        "RISK-007b@968f",
+        "RISK-007c@968f",
+        "RISK-007d@968f",
+        "RISK-007e@968f",
+        "RISK-007f@968f",
+        "RISK-007g@968f",
+        "RISK-008@422c",
+        "RISK-009a@7d4c",
+        "RISK-009b@7d4c",
+        "RISK-009c@7d4c",
+        "RISK-010a@2927",
+        "RISK-010b@2927",
+        "RISK-010c@2927",
+        "RISK-010d@2927",
+        "RISK-011a@a95c",
+        "RISK-011b@a95c",
+        "RISK-011c@a95c",
+        "RISK-011d@a95c",
+        "RISK-012a@efc4",
+        "RISK-012b@efc4",
+        "RISK-012c@efc4",
+        "RISK-012d@efc4",
+        "RISK-013a@6b25",
+        "RISK-013b@6b25",
+        "RISK-013c@6b25",
+        "RISK-013d@6b25",
+        "RISK-016a@b3a0",
+        "RISK-016b@b3a0",
+        "RISK-016c@b3a0",
+        "RISK-016d@b3a0",
+        "RISK-017@f0b5"
+      ]
+    },
     "internal/config/spec_mine_test.go": {
       "sha256": "c5a1d2f8daf8de8fabd2464b2cddd8a344fc4bf3ee94109b3594bdf3b39b89fd",
       "examples": {
@@ -978,6 +1051,29 @@
         "READ-052d@3b5a"
       ]
     },
+    "internal/review/spec_risk_test.go": {
+      "sha256": "2803f09f62a7361492deaf31cf681fe093754a11de551f443ce9424bfb0c318e",
+      "examples": {
+        "RISK-014": "0851f712f67e048c296b4bbf671f65af9cb22b7172bca9576d7be0867deebfe9",
+        "RISK-015": "8508f4059813721465fc11201c2bb4da8cf0e523b50901d9356c0299dd58bd51",
+        "RISK-018": "7fb1301361583f851bc3af996c42bd40131508ac391f45f7cdc998dd066165da",
+        "RISK-019": "20ae5686b5f5866166843033fc18cef92c4af2ed4304cf80b2d0a4864f7cf7f7",
+        "RISK-020": "0f60b47f4f192b37a32c42bf6f5b07a9a45d3777c57aa585808196567de7d102",
+        "RISK-021": "37f563518578a27317d7e13c7605edb99fc35196f783ce594b91109308680975"
+      },
+      "red": [
+        "RISK-014@0851",
+        "RISK-015@8508",
+        "RISK-018a@7fb1",
+        "RISK-018b@7fb1",
+        "RISK-019@20ae",
+        "RISK-020a@0f60",
+        "RISK-020b@0f60",
+        "RISK-021a@37f5",
+        "RISK-021b@37f5",
+        "RISK-021c@37f5"
+      ]
+    },
     "internal/review/spec_sign_test.go": {
       "sha256": "3c940b2296e06b649dbfd6fe8758468ec2386196191217d3baf901d0a91505b6",
       "examples": {
@@ -1186,6 +1282,22 @@
         "READ-028c@7102",
         "READ-029@65ce",
         "READ-030@b4a8"
+      ]
+    },
+    "internal/server/spec_risk_test.go": {
+      "sha256": "0130d8a8671dd3016ce10cdeb7842957f07bbf0d6d404b62b0b58cbc96ead853",
+      "examples": {
+        "RISK-022": "cb716faaccdd173f16d0053167e7b0603471def2d76185c9efd8da5f5d8e15e6",
+        "RISK-023": "0d32dee49e51ce512ace11652abdd5b685bd94fdc50019ba30b83396f1520f20",
+        "RISK-024": "89210e6dbfc69e0e90db17d945209ce643aa33a7d29ac4626c4d0c5d6db3a720"
+      },
+      "red": [
+        "RISK-022a@cb71",
+        "RISK-022b@cb71",
+        "RISK-022c@cb71",
+        "RISK-022d@cb71",
+        "RISK-023@0d32",
+        "RISK-024@8921"
       ]
     },
     "internal/server/spec_server_test.go": {

@@ -44,6 +44,12 @@ type Item struct {
 	Activity  string `json:"activity,omitempty"`
 	Decisions int    `json:"decisions,omitempty"`
 	Answered  int    `json:"answered,omitempty"`
+	// Risk is a review's overall risk (low, medium, high or not scored),
+	// empty on the user's own pull requests.
+	Risk string `json:"risk,omitempty"`
+	// RiskLevels are the levels of reach, severity, reversibility and
+	// detectability, in that order, for a review with a risk.
+	RiskLevels []string `json:"riskLevels,omitempty"`
 	// Snoozed is the snooze's kind while the user has it put aside.
 	Snoozed string `json:"snoozed,omitempty"`
 
@@ -133,6 +139,17 @@ func BuildInbox(viewer string, reviews []Summary, mine []model.Mine, selfs map[s
 
 func reviewItem(s Summary, reviewing map[string]int, now time.Time) Item {
 	it := Item{Key: s.Key, PR: s.PR, Since: s.Found, Waiter: s.PR.Author, Decisions: s.Decisions, Answered: s.Answered, tier: 3}
+	it.Risk = model.Overall(s.Risk)
+	if s.Risk != nil {
+		for _, a := range model.Axes {
+			level := ""
+			if x := s.Risk.AxisOf(a); x != nil {
+				level = x.Level
+			}
+			it.RiskLevels = append(it.RiskLevels, level)
+		}
+	}
+	high := it.Risk == model.RiskHigh
 	who := s.PR.Author
 	var why []string
 	switch s.Lane {
@@ -174,12 +191,23 @@ func reviewItem(s Summary, reviewing map[string]int, now time.Time) Item {
 			}
 			why = append(why, q+".")
 		}
-	case "skim":
-		it.Band, it.Action, it.Minutes = BandSkim, "Read", max(s.Minutes, 1)
-		why = append(why, "No questions, but behaviour changes and a person should read it.")
-	default: // clear
-		it.Band, it.Action, it.Minutes = BandSkim, "Approve", max(s.Minutes, 1)
-		why = append(why, "Every claim checked out. Spot-check one change and approve.")
+	default: // skim or clear: nothing to decide
+		switch {
+		case high:
+			// Too risky to skim and approve.
+			it.Band, it.Action, it.Minutes = BandCloser, "Review", max(s.Minutes, 1)
+			why = append(why, "Nothing to decide, but the risk is high."+highWhy(s.Risk))
+			high = false // said already
+		case s.Lane == "skim":
+			it.Band, it.Action, it.Minutes = BandSkim, "Read", max(s.Minutes, 1)
+			why = append(why, "No questions, but behaviour changes and a person should read it.")
+		default:
+			it.Band, it.Action, it.Minutes = BandSkim, "Approve", max(s.Minutes, 1)
+			why = append(why, "Every claim checked out. Spot-check one change and approve.")
+		}
+	}
+	if high {
+		why[len(why)-1] += " The risk is high." + highWhy(s.Risk)
 	}
 	if s.Contra > 0 {
 		c := "One claim in the description didn't hold up."
@@ -202,6 +230,20 @@ func reviewItem(s Summary, reviewing map[string]int, now time.Time) Item {
 	}
 	it.Why = strings.Join(why, " ")
 	return it
+}
+
+// highWhy is the why of a high risk's high axis, after a space, taken
+// first from severity, then reversibility, then detectability, then reach.
+func highWhy(r *model.Risk) string {
+	for _, a := range []string{model.Severity, model.Reversibility, model.Detectability, model.Reach} {
+		if x := r.AxisOf(a); x != nil && x.Level == model.RiskHigh {
+			if why := sentence(x.Why); why != "" {
+				return " " + why
+			}
+			return ""
+		}
+	}
+	return ""
 }
 
 // selfState is where a self-review stands, as the row needs it.

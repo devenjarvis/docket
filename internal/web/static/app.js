@@ -2,6 +2,7 @@ import { h, get, post, toast, plural, ago, ticket } from "./dom.js";
 import { act } from "./conversation.js";
 import { renderReview, reviewKeys, reviewShortcut, currentTimeTarget, MOD } from "./review.js";
 import { renderRules } from "./rules.js";
+import { riskMeter } from "./risk.js";
 import { renderMine, mineHref } from "./mine.js";
 import { renderSettings, renderNumbers, loadSettings, loadNumbers, dur, TABS } from "./settings.js";
 
@@ -188,7 +189,8 @@ function pullRef(it) {
     h("span", `${p.owner}/${p.repo} #${p.number}`),
     it.mine ? h("span.stamp.sm.solid", "Yours") : h("span.stamp.sm", "Review"),
     !it.mine && h("span", p.author),
-    tickets.length > 0 && h("span.row", { class: "gap-s" }, tickets));
+    tickets.length > 0 && h("span.row", { class: "gap-s" }, tickets),
+    !it.mine && riskMeter(it.risk, it.riskLevels));
 }
 
 // item is one entry on the contents page: its number, what it is, why it is

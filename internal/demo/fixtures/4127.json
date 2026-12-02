@@ -143,6 +143,15 @@
     {"rule": "R03", "result": "passed", "note": "The two new exported functions in backoff.ts: backoff has a doc comment; sleep does not, but is one line."},
     {"rule": "repo", "result": "passed", "note": "CONTRIBUTING.md asks for a test per behaviour change: present."}
   ],
+  "risk": {
+    "reach": {"level": "medium", "word": "Every merchant", "why": "Every merchant with a webhook endpoint goes through the new retry loop.", "evidence": [{"kind": "search", "title": "Callers of deliver()", "command": "rg -n \"deliver\\(\" src", "output": "src/worker/pool.ts:88"}], "files": ["src/delivery/deliver.ts", "src/worker/pool.ts"]},
+    "severity": {"level": "medium", "word": "Late webhooks", "why": "If it's wrong, merchants get an event late or more than once. No money moves on this path.", "files": ["src/delivery/deliver.ts"]},
+    "reversibility": {"level": "high", "word": "One-way", "why": "The migration drops last_status. Rolling the code back won't bring the column or its data back.", "files": ["db/migrations/0142_attempts.sql"]},
+    "detectability": {"level": "low", "word": "Caught", "why": "The agent broke the backoff on purpose and the tests failed, so a mistake here shows up before merge.", "evidence": [{"kind": "probe", "title": "Backoff returns 0 instead of 2^n", "command": "npm test -- src/delivery", "output": "FAIL deliver.test.ts › retries with exponential backoff\ncaught: 1 of 1 mutations", "passed": false}]},
+    "ways": [
+      {"change": "Keep last_status for one release and drop it in a follow-up, once nothing reads it.", "axis": "reversibility", "level": "low"}
+    ]
+  },
   "uncovered": ["behaviour when the 60 s lease expires mid-retry (another worker may deliver the same event concurrently)", "load on customer endpoints that are down for hours"],
   "work": [
     {"did": "Installed dependencies in both checkouts", "result": "ok, 41 s"},

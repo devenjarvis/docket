@@ -182,7 +182,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 			"theme": c.Theme, "receipt": c.Receipt(), "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
 			"agentPath": nonNil(c.AgentPath), "concurrency": c.Workers(), "notifyOff": nonNil(c.NotifyOff),
 			"prices": c.Prices, "strategy": c.StrategyMode(), "instructions": c.Instructions, "pairLines": c.Pair(),
-			"voice": voice, "voiceMax": config.MaxVoice,
+			"voice": voice, "voiceMax": config.MaxVoice, "floors": nonNil(c.Floors),
 		},
 		"strategies":  config.Strategies,
 		"notifyKinds": config.NotifyKinds,
@@ -463,6 +463,8 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		PairLines    *int                     `json:"pairLines"`
 		NotifyOff    *[]string                `json:"notifyOff"`
 		Prices       *map[string]config.Price `json:"prices"`
+		// Floors replaces the floor rules for every repository.
+		Floors *[]model.FloorRule `json:"floors"`
 	}](w, r)
 	if !ok {
 		return
@@ -516,6 +518,13 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			if len(c.Prices) == 0 {
 				c.Prices = nil
 			}
+		}
+		if in.Floors != nil {
+			floors, err := config.CleanFloors(*in.Floors)
+			if err != nil {
+				return badRequest{err}
+			}
+			c.Floors = floors
 		}
 		if in.Theme != nil {
 			c.Theme = *in.Theme
@@ -798,9 +807,9 @@ func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-func nonNil(v []string) []string {
+func nonNil[T any](v []T) []T {
 	if v == nil {
-		return []string{}
+		return []T{}
 	}
 	return v
 }
