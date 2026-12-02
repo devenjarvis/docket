@@ -12,6 +12,12 @@
   ],
   "decisions": [],
   "ruleHits": [],
+  "risk": {
+    "reach": {"level": "low", "word": "One picker", "why": "Only the date picker reads this helper.", "files": ["src/components/datepicker/dates.ts"]},
+    "severity": {"level": "low", "word": "A wrong day", "why": "At worst a user sees the wrong day highlighted and picks again.", "files": ["src/components/datepicker/dates.ts"]},
+    "reversibility": {"level": "low", "word": "Rolls back", "why": "A front-end change with no stored data; a revert undoes it.", "files": ["src/components/datepicker/dates.ts"]},
+    "detectability": {"level": "low", "word": "Caught", "why": "The new test pins the UTC-negative case, and it failed on the base commit.", "files": ["src/components/datepicker/dates.test.ts"]}
+  },
   "uncovered": ["daylight-saving transitions, where a local day is 23 or 25 hours long"],
   "work": [
     {"did": "Ran the date picker tests on base and head", "result": "base: new test fails. head: all pass"},

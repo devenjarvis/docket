@@ -82,7 +82,7 @@ export function riskSpread(v) {
   const left = [
     h("div.kick", "The risk"),
     h("h1.pg-title.risk-title", (LEVEL[overall] || [overall])[0]),
-    l && h("p.lede", `The risk is the highest of the four. Here that's ${AXES.find(([k]) => k === l.axis)[1].toLowerCase()}: `, prose(l.why)),
+    l && h("p.lede", `The risk is the highest of the four. Here that's ${AXES.find(([k]) => k === l.axis)[1].toLowerCase()}. `, prose(l.why)),
     h("div.risk-max", { "aria-hidden": "true" },
       levels.map((x) => h("i." + (x === "high" ? "h" : x === "medium" ? "m" : "l"))), h("span", "→"), h("i." + (overall === "high" ? "h" : overall === "medium" ? "m" : "l")), h("span", "overall")),
     h("div.small.mono.muted", AXES.map(([, n]) => n).join(" · ")),

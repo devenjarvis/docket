@@ -39,6 +39,16 @@
   "ruleHits": [
     {"rule": "R09", "result": "violated", "note": "Money is rounded half up.", "decision": "d1"}
   ],
+  "risk": {
+    "reach": {"level": "medium", "word": "Every payout", "why": "Every settlement in a currency with a minor unit other than 2 goes through the new rounding.", "files": ["src/settlement/round.ts"]},
+    "severity": {"level": "high", "word": "Money", "why": "Rounding changes what merchants are paid, and a wrong cent multiplies across every payout.", "files": ["src/settlement/round.ts"]},
+    "reversibility": {"level": "low", "word": "Rolls back", "why": "No stored data changes shape; reverting the code restores the old rounding.", "files": ["src/settlement/round.ts"]},
+    "detectability": {"level": "medium", "word": "Partly tested", "why": "The tests cover JPY and USD but not the three-decimal currencies, where a mistake would pass silently.", "files": ["src/settlement/round.test.ts"]},
+    "ways": [
+      {"change": "Add test cases for KWD and BHD, the three-decimal currencies.", "axis": "detectability", "level": "low"},
+      {"change": "Ship the new rounding behind a per-currency flag, starting with JPY.", "axis": "severity", "level": "medium"}
+    ]
+  },
   "uncovered": ["floating-point error in amount * scale before rounding (for example 1.005 * 100)"],
   "work": [
     {"did": "Ran the settlement tests on base and head", "result": "base: 1 pass. head: 2 pass"},
