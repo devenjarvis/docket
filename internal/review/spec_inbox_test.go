@@ -7,12 +7,14 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/devenjarvis/brine/packages/brine"
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/model"
+	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
 	"github.com/devenjarvis/docket/specs"
 )
@@ -1207,5 +1209,248 @@ func TestINBOX_048(t *testing.T) {
 		}).
 		And("the checkout the brief was read at is {state}", func(s *brine.Step) {
 			s.Equal(state(filepath.Join(current, "out")), s.Str("state"))
+		}))
+}
+
+// R22: someone else's draft, as BuildInbox places it.
+
+// draftReview is a review by who in lane, of a pull request that is a draft.
+func (b *inbox) draftReview(who, lane string) *review.Summary {
+	r := b.review("o/r#1", who, lane)
+	r.PR.Draft = true
+	return r
+}
+
+// INBOX-051: A draft waits, wherever its read stands
+func TestINBOX_051(t *testing.T) {
+	brine.ScenarioRows(t, specs.INBOX_051, "780d", func(row *brine.RowSpec) *brine.Steps {
+		b := newInbox()
+		return brine.NewSteps().
+			Given("a review by {who} in lane {lane} of a pull request that is a draft", func(s *brine.Step) {
+				b.draftReview(s.Str("who"), s.Str("lane"))
+			}).
+			When("the inbox is built", built(b)).
+			Then("its row is in {group}", thenBand(b)).
+			And("its status is {status}", thenStatus(b)).
+			And("its button is {action}", thenButton(b)).
+			And("it is live {live}", thenLive(b)).
+			And("its why line is {why}", thenWhy(b))
+	})
+}
+
+// INBOX-052: A review you posted stays under Reviewed
+func TestINBOX_052(t *testing.T) {
+	b := newInbox()
+	brine.Scenario(t, specs.INBOX_052, "9852", brine.NewSteps().
+		Given("a review by {who} in lane {lane} of a pull request that is a draft", func(s *brine.Step) {
+			b.draftReview(s.Str("who"), s.Str("lane"))
+		}).
+		When("the inbox is built", built(b)).
+		Then("its row is in {group}", thenBand(b)).
+		And("its why line is {why}", thenWhy(b)))
+}
+
+// INBOX-053: A draft you added by hand is placed like any review
+func TestINBOX_053(t *testing.T) {
+	b := newInbox()
+	brine.Scenario(t, specs.INBOX_053, "f4e6", brine.NewSteps().
+		Given("a review by {who} in lane {lane} with {questions} questions, {answered} of them answered, of a pull request that is a draft I added by hand", func(s *brine.Step) {
+			r := b.draftReview(s.Str("who"), s.Str("lane"))
+			r.PR.Why = []string{"added by hand"}
+			r.Decisions, r.Answered = s.Int("questions"), s.Int("answered")
+		}).
+		When("the inbox is built", built(b)).
+		Then("its row is in {group}", thenBand(b)).
+		And("its button is {action}", thenButton(b)).
+		And("its why line is {why}", thenWhy(b)))
+}
+
+// R23: whether the agent reads someone else's draft. These run the real loop
+// through the SIGN harness (a fake GitHub, staged briefs and the scripted
+// agent), counting reads as the checkouts the engine asks for.
+
+const draftKey = "acme/api#21"
+
+// countingPrep is the SIGN checkout, counting the checkouts made per pull
+// request: one for each read the agent starts.
+type countingPrep struct {
+	*signPrep
+	mu sync.Mutex
+	n  map[string]int
+}
+
+func (p *countingPrep) Prepare(ctx context.Context, pr model.PR) (repo.Workspace, string, error) {
+	p.mu.Lock()
+	p.n[pr.Key()]++
+	p.mu.Unlock()
+	return p.signPrep.Prepare(ctx, pr)
+}
+
+func (p *countingPrep) count(key string) int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.n[key]
+}
+
+type draftWorld struct {
+	*signWorld
+	reads *countingPrep
+}
+
+func newDraftWorld(t *testing.T) *draftWorld {
+	w := &draftWorld{signWorld: newSign(t)}
+	w.reads = &countingPrep{signPrep: w.prep, n: map[string]int{}}
+	w.engine().Prep = w.reads
+	return w
+}
+
+// twoQuestions is a brief with two questions, d1 and d2.
+func twoQuestions() (*model.Brief, string) { return threeDecisions("d1", "d2") }
+
+// list puts a pull request by who on GitHub, waiting on my review when
+// waiting is true, with a brief staged for its head.
+func (w *draftWorld) list(key, who, head string, draft, waiting bool) {
+	b, p := twoQuestions()
+	w.add(key, head, b, p)
+	w.gh.mu.Lock()
+	defer w.gh.mu.Unlock()
+	pr := w.gh.prs[key]
+	pr.Author, pr.Draft = who, draft
+	w.gh.prs[key] = pr
+	if !waiting {
+		var order []string
+		for _, k := range w.gh.order {
+			if k != key {
+				order = append(order, k)
+			}
+		}
+		w.gh.order = order
+	}
+}
+
+// change edits the pull request on GitHub as its author who.
+func (w *draftWorld) change(key, who string, f func(*model.PR)) {
+	w.t.Helper()
+	w.gh.mu.Lock()
+	defer w.gh.mu.Unlock()
+	pr := w.gh.prs[key]
+	if pr.Author != who {
+		w.t.Fatalf("setup: %s is by %q, not %q", key, pr.Author, who)
+	}
+	f(&pr)
+	pr.UpdatedAt = time.Now()
+	w.gh.prs[key] = pr
+}
+
+// readsSettle is how many reads of key were started once the engine has had
+// time to start any it would: a count of none after a pause, any other count
+// once it is reached and a pause shows no more follow.
+func (w *draftWorld) readsSettle(key string, want int) int {
+	deadline := time.Now().Add(20 * time.Second)
+	for want > 0 && w.reads.count(key) < want && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	time.Sleep(time.Second)
+	return w.reads.count(key)
+}
+
+// answers is how many of the review's questions have an answer, once any
+// read under way has finished.
+func (w *draftWorld) answers(key string) int {
+	deadline := time.Now().Add(20 * time.Second)
+	var v *review.View
+	for time.Now().Before(deadline) {
+		var ok bool
+		if v, ok = w.engine().Get(key); ok && v.Status != "reading" && v.Status != "queued" {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if v == nil {
+		return -1
+	}
+	n := 0
+	for _, a := range v.Answers {
+		if a.Option != "" {
+			n++
+		}
+	}
+	return n
+}
+
+func thenReads(w **draftWorld, name string) func(s *brine.Step) {
+	return func(s *brine.Step) {
+		s.Equal((*w).readsSettle(draftKey, s.Int(name)), s.Int(name))
+	}
+}
+
+// INBOX-054: A draft is read once it is ready
+func TestINBOX_054(t *testing.T) {
+	brine.ScenarioRows(t, specs.INBOX_054, "f175", func(row *brine.RowSpec) *brine.Steps {
+		var w *draftWorld
+		return brine.NewSteps().
+			Given("a pull request by {who} waiting on my review that {draft} a draft", func(s *brine.Step) {
+				w = newDraftWorld(t)
+				w.list(draftKey, s.Str("who"), "aaa111", s.Str("draft") == "is", true)
+			}).
+			When("Docket syncs", func(s *brine.Step) { w.start() }).
+			Then("the agent has read it {before} times", thenReads(&w, "before")).
+			When("{who} marks it ready for review and Docket syncs again", func(s *brine.Step) {
+				w.change(draftKey, s.Str("who"), func(pr *model.PR) { pr.Draft = false })
+				s.NoError(w.engine().Sync(context.Background()))
+			}).
+			Then("the agent has read it {after} times", thenReads(&w, "after"))
+	})
+}
+
+// INBOX-055: A draft you added by hand is read at once
+func TestINBOX_055(t *testing.T) {
+	var w *draftWorld
+	brine.Scenario(t, specs.INBOX_055, "10bb", brine.NewSteps().
+		Given("a pull request by {who} that is a draft", func(s *brine.Step) {
+			w = newDraftWorld(t)
+			w.list(draftKey, s.Str("who"), "aaa111", true, false)
+			w.start()
+		}).
+		When("I add it by hand", func(s *brine.Step) {
+			_, err := w.engine().Add(context.Background(), draftKey)
+			s.NoError(err)
+		}).
+		Then("the agent has read it {times} times", thenReads(&w, "times")))
+}
+
+// INBOX-056: Turned back to a draft, with answers given
+func TestINBOX_056(t *testing.T) {
+	var w *draftWorld
+	brine.Scenario(t, specs.INBOX_056, "5155", brine.NewSteps().
+		Given("a review by {who} that has been read, with {answered} of its {questions} questions answered", func(s *brine.Step) {
+			w = newDraftWorld(t)
+			w.list(draftKey, s.Str("who"), "aaa111", false, true)
+			w.start()
+			v := w.waitReady(draftKey, "aaa111")
+			if len(v.Brief.Decisions) != s.Int("questions") {
+				t.Fatalf("setup: the brief has %d questions", len(v.Brief.Decisions))
+			}
+			for i := 0; i < s.Int("answered"); i++ {
+				s.NoError(w.answer(draftKey, v.Brief.Decisions[i].ID, "accept", ""))
+			}
+		}).
+		When("{who} turns it back into a draft, pushes a new commit, and Docket syncs", func(s *brine.Step) {
+			b, p := twoQuestions()
+			w.stage(draftKey, "bbb222", b, p)
+			w.change(draftKey, s.Str("who"), func(pr *model.PR) { pr.Draft, pr.HeadSHA = true, "bbb222" })
+			w.sync()
+		}).
+		Then("the agent has read it {times} times", thenReads(&w, "times")).
+		And("the review has {answers} answers", func(s *brine.Step) {
+			s.Equal(w.answers(draftKey), s.Int("answers"))
+		}).
+		When("{who} marks it ready for review and Docket syncs again", func(s *brine.Step) {
+			w.change(draftKey, s.Str("who"), func(pr *model.PR) { pr.Draft = false })
+			s.NoError(w.engine().Sync(context.Background()))
+		}).
+		Then("the agent has read it {times} times", thenReads(&w, "times")).
+		And("the review has {answers} answers", func(s *brine.Step) {
+			s.Equal(w.answers(draftKey), s.Int("answers"))
 		}))
 }

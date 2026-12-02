@@ -157,6 +157,14 @@ func reviewItem(s Summary, reviewing map[string]int, now time.Time) Item {
 		it.Band, it.Action, it.Waiter = BandDone, "Open", ""
 		it.Why = "You posted your review."
 		return it
+	}
+	if draftHeld(s.PR, s.Self) {
+		// Someone else's draft waits on its author, wherever its read stands.
+		it.Band, it.Status, it.Action, it.Waiter = BandWaiting, "Draft", "Open", ""
+		it.Why = who + " is still drafting it. It comes back here when it's ready for review."
+		return it
+	}
+	switch s.Lane {
 	case "failed":
 		it.Band, it.Status, it.Action, it.Waiter = BandWaiting, "Couldn't read", "Open", ""
 		it.Why = firstLine(s.Error)

@@ -742,7 +742,7 @@
       ]
     },
     "internal/review/spec_inbox_test.go": {
-      "sha256": "83c0ec81fcfb15aef3beab0c61581d5932a5c5187af0b30ae1a1058ec6f6d019",
+      "sha256": "950be16a18990d4020c7742de4f8c6e565249e9b098d25b26cdd6845b14f6616",
       "examples": {
         "INBOX-001": "b2e9e4b59c9afcf0427c26140f449908c1f6a36b118c53426ac69ba9d4518c6d",
         "INBOX-003": "a2210d47b01c876e30da5f5f46a6abc5c9d4d6dfe420f41221009fe7950a8dab",
@@ -789,10 +789,22 @@
         "INBOX-045": "9ad1edc679448f7333beea4bcaba745206b09b3066fb067fc0fdf68ae0f2147f",
         "INBOX-046": "4184f9ed9172926310766bf714c154ad67349c7f4e5ce936f3eda7f36c295da6",
         "INBOX-047": "662a038e448cd016f2e37bdb115e008834b60fa3324767ec267a056600ba6541",
-        "INBOX-048": "aac7dd1bcfc6e31b9ff2bff548c47cf398ecbb074ab5c0e74ac2bc316f1fa8ab"
+        "INBOX-048": "aac7dd1bcfc6e31b9ff2bff548c47cf398ecbb074ab5c0e74ac2bc316f1fa8ab",
+        "INBOX-051": "780d83fd2315aff8e93c4132740d371b3756053be5aad1ba461acd8218dce825",
+        "INBOX-052": "9852bc0e880d5c16c4f5c51c3b3db3cf624308c59410d2ad186230e688f6dc87",
+        "INBOX-053": "f4e6c9eef5b28b33b5c376effbb37c5e789d74ccdb0d85b42861819fae860ea3",
+        "INBOX-054": "f175193dfa3ec9075c069dea2ba8230370716060931cecb32c5fa69ea2f439f9",
+        "INBOX-055": "10bb1ecdc2c8fd93aad73fd0d6cc46f64e2962aea4861ea04c924c7928afd66c",
+        "INBOX-056": "5155705a98e6fbf0474269ea44f862e46a0aeaad29ee624ffa661f931fcf4098"
       },
       "red": [
-        "INBOX-027@35f2"
+        "INBOX-051a@780d",
+        "INBOX-051b@780d",
+        "INBOX-051c@780d",
+        "INBOX-051d@780d",
+        "INBOX-051e@780d",
+        "INBOX-054a@f175",
+        "INBOX-056@5155"
       ],
       "green": [
         "INBOX-001a@b2e9",
@@ -836,6 +848,7 @@
         "INBOX-024@8221",
         "INBOX-025@cd2c",
         "INBOX-026@4680",
+        "INBOX-027@35f2",
         "INBOX-028@0214",
         "INBOX-029@4245",
         "INBOX-030@19bb",
@@ -867,7 +880,11 @@
         "INBOX-046@4184",
         "INBOX-047a@662a",
         "INBOX-047b@662a",
-        "INBOX-048@aac7"
+        "INBOX-048@aac7",
+        "INBOX-052@9852",
+        "INBOX-053@f4e6",
+        "INBOX-054b@f175",
+        "INBOX-055@10bb"
       ]
     },
     "internal/review/spec_mine_test.go": {

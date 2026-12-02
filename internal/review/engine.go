@@ -233,7 +233,7 @@ func (e *Engine) Start(ctx context.Context, workers int, poll time.Duration) {
 	}
 	e.mu.Lock()
 	for k, r := range e.reviews {
-		if r.Status == "queued" {
+		if r.Status == "queued" && !heldDraft(r) {
 			e.enqueueLocked(k)
 		}
 	}
@@ -277,7 +277,7 @@ func (e *Engine) requeueWaiting() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for key, r := range e.reviews {
-		if r.Status == "queued" && e.cancels[key] == nil {
+		if r.Status == "queued" && e.cancels[key] == nil && !heldDraft(r) {
 			e.enqueueLocked(key)
 		}
 	}
@@ -427,6 +427,14 @@ func (e *Engine) dropClosed(ctx context.Context, held []model.PR, waiting map[st
 	}
 }
 
+// heldDraft reports whether r is someone else's draft the agent leaves alone
+// until it is marked ready: not the user's own and not added by hand.
+func heldDraft(r *model.Review) bool { return draftHeld(r.PR, r.Self) }
+
+func draftHeld(pr model.PR, self bool) bool {
+	return pr.Draft && !self && !contains(pr.Why, "added by hand")
+}
+
 func contains(list []string, s string) bool {
 	for _, v := range list {
 		if v == s {
@@ -436,7 +444,9 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// upsert records pr and queues a read when its head is new.
+// upsert records pr and queues a read when its head is new. Someone else's
+// draft waits unread, with any brief and answers it has, until it is marked
+// ready, unless the user added it by hand.
 func (e *Engine) upsert(pr model.PR) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -447,14 +457,27 @@ func (e *Engine) upsert(pr model.PR) {
 		fix(r)
 		e.reviews[key] = r
 		e.save(r)
-		e.enqueueLocked(key)
+		if !heldDraft(r) {
+			e.enqueueLocked(key)
+		}
 		return
 	}
 	pushed := r.ReadSHA != "" && r.ReadSHA != pr.HeadSHA
 	if len(pr.Why) == 0 {
 		pr.Why = r.PR.Why
+	} else if contains(r.PR.Why, "added by hand") && !contains(pr.Why, "added by hand") {
+		// The user asked for it by name; a sync does not forget that.
+		pr.Why = append(append([]string(nil), pr.Why...), "added by hand")
 	}
 	r.PR = pr
+	if heldDraft(r) {
+		e.save(r)
+		return
+	}
+	if r.Status == "queued" && e.cancels[key] == nil {
+		// A draft held unread until now: marked ready or added by hand.
+		e.enqueueLocked(key)
+	}
 	if pushed || (r.Status == "failed" && r.ReadSHA == "") {
 		if c := e.cancels[key]; c != nil {
 			c()
