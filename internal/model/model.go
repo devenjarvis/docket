@@ -138,6 +138,9 @@ type Decision struct {
 	// Readers names the readers of a pair that raised this decision
 	// (ReaderBlind, ReaderSighted); empty when the merge raised it itself.
 	Readers []string `json:"readers,omitempty"`
+	// Risk is the axis a finding lowers, set only on the findings Docket
+	// adds to a self-review from the brief's ways to lower its risk.
+	Risk string `json:"risk,omitempty"`
 }
 
 // Option effects.

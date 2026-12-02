@@ -45,6 +45,10 @@ func TestValidateNamesEachProblem(t *testing.T) {
 		"needs before, after":       func(b *model.Brief) { b.Decisions[0].BeforeAfter = &model.BeforeAfter{Kind: "timeline"} },
 		"summary is empty":          func(b *model.Brief) { b.Summary = " " },
 		"section \"nope\" does not": func(b *model.Brief) { b.Decisions[0].Section = "nope" },
+		"kept for the findings Docket adds": func(b *model.Brief) {
+			b.Decisions[0].ID = "risk-reach-1"
+			b.Claims[0].Decision = "risk-reach-1"
+		},
 		"keep it to a few words": func(b *model.Brief) {
 			b.Decisions[0].Headline = "A delivery that times out is sent again, so a slow endpoint receives it five times"
 		},

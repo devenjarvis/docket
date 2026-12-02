@@ -871,7 +871,7 @@
       ]
     },
     "internal/review/spec_mine_test.go": {
-      "sha256": "66d58f4ab6e75c7a1e2e505d0d55664adb377a874937570e6cf1d6eae2d31b6c",
+      "sha256": "1ae352e3d8d291bb7d0c1bb9fc600ac68514526a264862b8b7f5d16e745fae31",
       "examples": {
         "MINE-006": "f577d4ca19a8d075b568b3bfa046bbb7cf50b3c15b995767f9fa5ed9088510d2",
         "MINE-007": "a2729c879c3be688625cb9868bc128b5a81e606a38583f217983795ef930a54d",
@@ -907,7 +907,13 @@
         "MINE-038": "d98968a17d2806046a14823fa5c7f2c8503b95486a8541b02477765d98c8107c",
         "MINE-039": "de5e4261e4cbb206c8adfae943992b5acc2e5e2e65f6264780a4219c5f9ff362",
         "MINE-040": "1128060898edfaaa050b017e99c571e3dee214c138f4f7ee6afd1e8eb9a0c4ab",
-        "MINE-041": "96f5e7add258cfb77034e30af5d5ef3dbbea8e69eba5acd41a26867850c92d6d"
+        "MINE-041": "96f5e7add258cfb77034e30af5d5ef3dbbea8e69eba5acd41a26867850c92d6d",
+        "MINE-042": "612ff1138bcd467e20fc537f7d361817a85a7b89e5c05ada50da194a3f8382d0",
+        "MINE-043": "1a16e3726f45dd6f0ea8232c847b8505957fa2f1f10b6fde5448557613d5e13b",
+        "MINE-044": "671aca29e89bb7f049d5378a61666b60cbcd4b24863da40e07ef8281ca6defd0",
+        "MINE-045": "941bd217140af6fcbb7ec0864861637faa9074e98ce5f898bd3ed1894ef7cd07",
+        "MINE-046": "30373818f2d21bf3f3520a35ad2e171321d50f758d4c0080222657d4dcf0d02e",
+        "MINE-047": "b30b728d73488c4534f633c34c9f4bbcbf324736cea65dd70d2cad087ef55dea"
       },
       "red": [],
       "green": [
@@ -985,7 +991,18 @@
         "MINE-039e@de5e",
         "MINE-039f@de5e",
         "MINE-040@1128",
-        "MINE-041@96f5"
+        "MINE-041@96f5",
+        "MINE-042a@612f",
+        "MINE-042b@612f",
+        "MINE-042c@612f",
+        "MINE-042d@612f",
+        "MINE-042e@612f",
+        "MINE-043@1a16",
+        "MINE-044@671a",
+        "MINE-045@941b",
+        "MINE-046a@3037",
+        "MINE-046b@3037",
+        "MINE-047@b30b"
       ]
     },
     "internal/review/spec_reading_test.go": {
@@ -1052,26 +1069,27 @@
       ]
     },
     "internal/review/spec_risk_test.go": {
-      "sha256": "2803f09f62a7361492deaf31cf681fe093754a11de551f443ce9424bfb0c318e",
+      "sha256": "b61f10af7566abeb797489c45f4ece6d1496bb9ac0dc117b700181016b388b96",
       "examples": {
         "RISK-014": "0851f712f67e048c296b4bbf671f65af9cb22b7172bca9576d7be0867deebfe9",
         "RISK-015": "8508f4059813721465fc11201c2bb4da8cf0e523b50901d9356c0299dd58bd51",
-        "RISK-018": "7fb1301361583f851bc3af996c42bd40131508ac391f45f7cdc998dd066165da",
-        "RISK-019": "20ae5686b5f5866166843033fc18cef92c4af2ed4304cf80b2d0a4864f7cf7f7",
-        "RISK-020": "0f60b47f4f192b37a32c42bf6f5b07a9a45d3777c57aa585808196567de7d102",
-        "RISK-021": "37f563518578a27317d7e13c7605edb99fc35196f783ce594b91109308680975"
+        "RISK-018": "333daeeba20832c24ea1bdeefb99e3ca1b74672725ff64282486138aa165dead",
+        "RISK-019": "ee3e4f4eee6e71652775cd3129789fc84adb01b25354e0f4b5bbab5d1d7243c7",
+        "RISK-020": "f25d808f479cc34f76b6a1313214ef4948592fc0a52b20132004cea7f9885a88",
+        "RISK-021": "c6ddf4e53655a725db1cfe62b3c75d5e3b11074e99aafcdebc6e93394db48057"
       },
-      "red": [
+      "red": [],
+      "green": [
         "RISK-014@0851",
         "RISK-015@8508",
-        "RISK-018a@7fb1",
-        "RISK-018b@7fb1",
-        "RISK-019@20ae",
-        "RISK-020a@0f60",
-        "RISK-020b@0f60",
-        "RISK-021a@37f5",
-        "RISK-021b@37f5",
-        "RISK-021c@37f5"
+        "RISK-018a@333d",
+        "RISK-018b@333d",
+        "RISK-019@ee3e",
+        "RISK-020a@f25d",
+        "RISK-020b@f25d",
+        "RISK-021a@c6dd",
+        "RISK-021b@c6dd",
+        "RISK-021c@c6dd"
       ]
     },
     "internal/review/spec_sign_test.go": {

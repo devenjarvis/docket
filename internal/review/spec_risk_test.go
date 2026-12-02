@@ -120,7 +120,7 @@ func thenRisk(b *inbox) func(s *brine.Step) {
 
 // RISK-018: Nothing to decide, but high risk
 func TestRISK_018(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_018, "7fb1", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_018, "333d", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		var overall string
 		return brine.NewSteps().
@@ -146,7 +146,7 @@ func TestRISK_018(t *testing.T) {
 func TestRISK_019(t *testing.T) {
 	b := newInbox()
 	var overall string
-	brine.Scenario(t, specs.RISK_019, "20ae", brine.NewSteps().
+	brine.Scenario(t, specs.RISK_019, "ee3e", brine.NewSteps().
 		Given("a review by {text} in lane {lane} with no questions, an estimate of {minutes} minutes and overall risk {risk}", func(s *brine.Step) {
 			r := b.review("o/r#1", s.Str("text"), s.Str("lane"))
 			r.Minutes = s.Int("minutes")
@@ -164,7 +164,7 @@ func TestRISK_019(t *testing.T) {
 
 // RISK-020: High risk on a review that already has a place
 func TestRISK_020(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_020, "0f60", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_020, "f25d", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		var overall string
 		return brine.NewSteps().
@@ -186,7 +186,7 @@ func TestRISK_020(t *testing.T) {
 
 // RISK-021: Medium, low or not scored stays put
 func TestRISK_021(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_021, "37f5", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_021, "c6dd", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
 			Given("a review by {text} in lane {lane} with no questions, an estimate of {minutes} minutes and overall risk {risk}", func(s *brine.Step) {
