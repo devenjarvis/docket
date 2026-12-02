@@ -126,7 +126,7 @@ Feature: Rating the risk of a pull request
         | row | repo          | reversibility | severity |
         | a   | "acme/api"    | "high"        | "low"    |
         | b   | "acme/web"    | "medium"      | "low"    |
-        | c   | "acme/ledger" | "low"         | "high"   |
+        | c   | "acme/ledger" | "medium"      | "high"   |
 
   Rule: R6 An axis below its floor is a problem unless it says why it is lower and cites evidence
     Always: the problem names the level, the floor, the glob and the why of the rule that set the floor
