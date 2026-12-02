@@ -18,7 +18,7 @@ func TestEveryPromptAPersonReadsTheOutputOfCarriesTheWritingGuide(t *testing.T) 
 		"merge":       brief.MergePrompt(brief.MergeData{Workspace: ws, Blind: "/w/readers/blind/out/brief.json", Sighted: "/w/readers/sighted/out/brief.json"}),
 		"ask":         brief.AskPrompt(ws, "", "Does this retry forever?", true),
 	} {
-		if !strings.Contains(p, head) || !strings.Contains(p, "Orwell's rules") {
+		if !strings.Contains(p, head) || !strings.Contains(p, "Explain it like a teammate") {
 			t.Errorf("the %s prompt should carry the writing guide", name)
 		}
 	}
@@ -32,7 +32,7 @@ func TestEveryPromptAPersonReadsTheOutputOfCarriesTheWritingGuide(t *testing.T) 
 
 func TestTheWritingGuideComesBeforeTheVoice(t *testing.T) {
 	p := brief.Prompt(brief.PromptData{Workspace: ws, Voice: "Lead with the ask."})
-	if g, v := strings.Index(p, "Orwell's rules"), strings.Index(p, "Lead with the ask."); g < 0 || v < g {
+	if g, v := strings.Index(p, "Explain it like a teammate"), strings.Index(p, "Lead with the ask."); g < 0 || v < g {
 		t.Errorf("the guide says a later voice guide governs posted text, so the voice must come after it (guide at %d, voice at %d)", g, v)
 	}
 }
