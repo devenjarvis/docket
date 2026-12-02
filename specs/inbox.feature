@@ -544,3 +544,72 @@ Feature: The inbox
         | c   | "https://github.com/acme/api/pull/12/files" | "yes" | "acme/api#12" |
         | d   | "acme/api#0"                                | "no"  | ""            |
         | e   | "acme api 12"                               | "no"  | ""            |
+
+  Rule: R22 Someone else's draft waits on its author under Waiting on others until it is marked ready, unless you added it by hand
+    Always: a held draft's status is "Draft", its button is "Open", it is not live, and its why line is "<author> is still drafting it. It comes back here when it's ready for review."
+    Not: a review you posted moves out of Reviewed when its pull request becomes a draft
+    Not: a draft you added by hand is held: you asked for it by name
+
+    @INBOX-051 @unit
+    Scenario Outline: A draft waits, wherever its read stands
+      Given a review by "ana" in lane <lane> of a pull request that is a draft
+      When the inbox is built
+      Then its row is in "waiting"
+      And its status is "Draft"
+      And its button is "Open"
+      And it is live "no"
+      And its why line is "ana is still drafting it. It comes back here when it's ready for review."
+      Examples:
+        | row | lane       |
+        | a   | "judgment" |
+        | b   | "skim"     |
+        | c   | "clear"    |
+        | d   | "reading"  |
+        | e   | "failed"   |
+
+    @INBOX-052 @unit
+    Example: A review you posted stays under Reviewed
+      Given a review by "ana" in lane "done" of a pull request that is a draft
+      When the inbox is built
+      Then its row is in "done"
+      And its why line is "You posted your review."
+
+    @INBOX-053 @unit
+    Example: A draft you added by hand is placed like any review
+      Given a review by "ana" in lane "judgment" with 3 questions, 0 of them answered, of a pull request that is a draft I added by hand
+      When the inbox is built
+      Then its row is in "closer"
+      And its button is "Review"
+      And its why line is "Three questions for you."
+
+  Rule: R23 Your agent does not read someone else's draft until it is marked ready, unless you added it by hand, and your answers on it are kept
+    Not: pushes to a draft start a read
+    Not: a draft turning back from ready drops the brief or your answers
+
+    @INBOX-054 @unit
+    Scenario Outline: A draft is read once it is ready
+      Given a pull request by "ana" waiting on my review that <draft> a draft
+      When Docket syncs
+      Then the agent has read it <before> times
+      When "ana" marks it ready for review and Docket syncs again
+      Then the agent has read it <after> times
+      Examples:
+        | row | draft    | before | after |
+        | a   | "is"     | 0      | 1     |
+        | b   | "is not" | 1      | 1     |
+
+    @INBOX-055 @unit
+    Example: A draft you added by hand is read at once
+      Given a pull request by "ana" that is a draft
+      When I add it by hand
+      Then the agent has read it 1 times
+
+    @INBOX-056 @unit
+    Example: Turned back to a draft, with answers given
+      Given a review by "ana" that has been read, with 1 of its 2 questions answered
+      When "ana" turns it back into a draft, pushes a new commit, and Docket syncs
+      Then the agent has read it 1 times
+      And the review has 1 answers
+      When "ana" marks it ready for review and Docket syncs again
+      Then the agent has read it 2 times
+      And the review has 1 answers
