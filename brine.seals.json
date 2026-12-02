@@ -304,7 +304,7 @@
       ]
     },
     "internal/brief/spec_risk_test.go": {
-      "sha256": "75e36536bbdf6ee46891bc82da4f584bed5a6c39cf9b2240df9b15b634f9877b",
+      "sha256": "07ba37fc086704d90e7b9650af55c538a9b638e47dbce7d46c6addbf04de26fe",
       "examples": {
         "RISK-001": "709887a7660cd3dceb9d0b33df1c97405e706678b3c412fcfb1b030f6697e8fa",
         "RISK-002": "19a4be5df3b8c79f03ffec3f64a728d63b7b75007311b45b9a9c92a546b1d2a3",
@@ -314,7 +314,7 @@
         "RISK-006": "6f6f343ef794a77337c2ae52e7e78b30a2bab0822b95edcd83ff4a8d1e1dbe0f",
         "RISK-007": "968fe5c95f9fd76ff27c10f7a5b4b9c8d78bee08fa80461deffc2f3755ccca1e",
         "RISK-008": "422ce160cb1fd1119ab2ea77ff8d782599230a2190e0114249bfbd0e499bb410",
-        "RISK-009": "b79480da06d050d826f7444b9de2e2a732fc007cda16aa91dfabba9f7ef05bd3",
+        "RISK-009": "7d4c36f03eac3c3edd9148fe7250d71326c9df7438af61d96fba3a0cddf144a1",
         "RISK-010": "2927203739d8ed3ba9d3393b4124c96f50e382e5313c69424094226c9f1afe94",
         "RISK-011": "a95c3fe6ef3d5fabd53acfa7cfe6bf91ab6c5fed59d4556bc5bb55559b4fc1bc",
         "RISK-012": "efc4e4a776d10037a3f0a94b73c0893f76e26e7d655b6ca9987abd1c868d4ce6",
@@ -322,7 +322,8 @@
         "RISK-016": "b3a081f75afa73d3c316c3e52ee10c8a997391294ec18ae2dcb640a1f2231583",
         "RISK-017": "f0b5b3fe9ce8c94a15bcbbe786bd5631033e5036827b12cb93464af259dd264a"
       },
-      "red": [
+      "red": [],
+      "green": [
         "RISK-001@7098",
         "RISK-002a@19a4",
         "RISK-002b@19a4",
@@ -349,9 +350,9 @@
         "RISK-007f@968f",
         "RISK-007g@968f",
         "RISK-008@422c",
-        "RISK-009a@b794",
-        "RISK-009b@b794",
-        "RISK-009c@b794",
+        "RISK-009a@7d4c",
+        "RISK-009b@7d4c",
+        "RISK-009c@7d4c",
         "RISK-010a@2927",
         "RISK-010b@2927",
         "RISK-010c@2927",

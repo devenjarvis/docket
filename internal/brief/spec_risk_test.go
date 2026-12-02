@@ -274,7 +274,7 @@ func TestRISK_008(t *testing.T) {
 
 // RISK-009: Rules for every repository and for one
 func TestRISK_009(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_009, "b794", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_009, "7d4c", func(row *brine.RowSpec) *brine.Steps {
 		w := &riskFloorWorld{}
 		return brine.NewSteps().
 			Given("a floor rule for every repository: reversibility {reversibility} on {text}, why {why}", func(s *brine.Step) {
