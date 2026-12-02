@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
@@ -237,7 +238,7 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 				return badRequest{fmt.Errorf("strategy must be default or one of %s", strings.Join(config.Strategies, ", "))}
 			}
 		}
-		if rc == (config.Repo{}) {
+		if reflect.DeepEqual(rc, config.Repo{}) {
 			delete(c.Repos, repo)
 		} else {
 			c.Repos[repo] = rc

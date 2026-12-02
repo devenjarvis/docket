@@ -561,11 +561,13 @@ type Summary struct {
 	// For a self-review: Fixes and Notes count the findings the author chose
 	// to fix and to explain to reviewers; Handed says the fixes went to the
 	// agent or the author for this read, and Posted that the notes went up.
-	Self   bool `json:"self,omitempty"`
-	Fixes  int  `json:"fixes,omitempty"`
-	Notes  int  `json:"notes,omitempty"`
-	Handed bool `json:"handed,omitempty"`
-	Posted bool `json:"posted,omitempty"`
+	// Risk is the read's risk, nil when the brief gives none.
+	Risk   *model.Risk `json:"risk,omitempty"`
+	Self   bool        `json:"self,omitempty"`
+	Fixes  int         `json:"fixes,omitempty"`
+	Notes  int         `json:"notes,omitempty"`
+	Handed bool        `json:"handed,omitempty"`
+	Posted bool        `json:"posted,omitempty"`
 }
 
 // Status is everything the queue screen shows.

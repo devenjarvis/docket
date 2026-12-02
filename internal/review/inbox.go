@@ -44,6 +44,9 @@ type Item struct {
 	Activity  string `json:"activity,omitempty"`
 	Decisions int    `json:"decisions,omitempty"`
 	Answered  int    `json:"answered,omitempty"`
+	// Risk is a review's overall risk (low, medium, high or not scored),
+	// empty on the user's own pull requests.
+	Risk string `json:"risk,omitempty"`
 	// Snoozed is the snooze's kind while the user has it put aside.
 	Snoozed string `json:"snoozed,omitempty"`
 

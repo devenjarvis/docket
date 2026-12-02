@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/devenjarvis/docket/internal/loginenv"
+	"github.com/devenjarvis/docket/internal/model"
 )
 
 // Config is ~/.docket/config.json.
@@ -58,6 +59,10 @@ type Config struct {
 	// NotifyOff lists the kinds of desktop notification the user turned
 	// off (see the Notify* constants).
 	NotifyOff []string `json:"notify_off,omitempty"`
+	// Floors are the floor rules for every repository. The API takes and
+	// shows them as "floors", a list of {axis, level, glob, why}, in POST
+	// /api/settings and in the state's config; posting a list replaces it.
+	Floors []model.FloorRule `json:"floors,omitempty"`
 	// Prices are what each model costs, used to estimate a cost when the
 	// agent reports tokens but no cost. Keyed by the model's name as the
 	// agent reports it.
@@ -77,6 +82,17 @@ type Repo struct {
 	SelfReview string `json:"self_review,omitempty"`
 	// Strategy, when set, overrides Config.Strategy here.
 	Strategy string `json:"strategy,omitempty"`
+	// Floors are this repository's own floor rules, on top of
+	// Config.Floors. The API takes them as "floors" in POST /api/repo and
+	// shows them as "floors" in each row of GET /api/repos; posting a list
+	// replaces it, so an empty list clears it.
+	Floors []model.FloorRule `json:"floors,omitempty"`
+}
+
+// FloorRules returns the floor rules for a repository (owner/name): the
+// rules for every repository, then the repository's own.
+func (c Config) FloorRules(repo string) []model.FloorRule {
+	panic("not implemented")
 }
 
 // Price is a model's price in US dollars per million tokens.

@@ -51,6 +51,8 @@ type Brief struct {
 	Context *Context `json:"context,omitempty"`
 	// RuleHits says what each of the reviewer's rules found.
 	RuleHits []RuleHit `json:"ruleHits"`
+	// Risk rates the change on four axes; nil when the brief gives none.
+	Risk *Risk `json:"risk,omitempty"`
 	// Uncovered lists kinds of risk nothing here looked at.
 	Uncovered []string `json:"uncovered"`
 	// Work is the agent's own log: what it ran and what came back.

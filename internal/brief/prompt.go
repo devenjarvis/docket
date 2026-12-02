@@ -6,6 +6,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/style"
 )
@@ -64,6 +65,9 @@ type PromptData struct {
 	// Reader is the reader's role in a pair (model.ReaderBlind,
 	// model.ReaderSighted), or empty outside a pair.
 	Reader string
+	// Floors are the floor rules that apply to the change, listed under
+	// "## Risk floors".
+	Floors []model.FloorRule
 	// Tool is the path of the docket executable, whose "sides" command the
 	// agent runs to record a before and after. Empty leaves the command out.
 	Tool string
@@ -90,6 +94,8 @@ type MergeData struct {
 	Previous     bool
 	Instructions string
 	Voice        string
+	// Floors are the floor rules that apply to the change.
+	Floors []model.FloorRule
 	// Prefix is set by MergePrompt to MergePrefix.
 	Prefix string
 }
@@ -151,7 +157,9 @@ type CriticData struct {
 	RunCode, Self bool
 	Instructions  string
 	// Voice is the user's writing voice; the critic keeps posted text in it.
-	Voice  string
+	Voice string
+	// Floors are the floor rules that apply to the change.
+	Floors []model.FloorRule
 	Prefix string
 }
 
