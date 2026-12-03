@@ -44,10 +44,10 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
@@ -64,7 +64,7 @@ jobs:
       - run: go mod verify
       - run: go vet ./...
       - run: go build ./...
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - name: Web UI scripts parse
@@ -78,10 +78,10 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
@@ -100,10 +100,10 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
@@ -117,10 +117,10 @@ jobs:
   govulncheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
@@ -133,7 +133,7 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ (github.event_name == 'pull_request' || github.event_name == 'pull_request_review') && github.event.pull_request.base.ref || github.sha }}
           persist-credentials: false
@@ -154,7 +154,7 @@ jobs:
           cp brine.seals.json brine.toml trusted/
           if [ -f .github/CODEOWNERS ]; then cp .github/CODEOWNERS trusted/CODEOWNERS; fi
           git rev-parse HEAD > trusted/REV
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: trusted-brine
           path: trusted/
@@ -165,10 +165,10 @@ jobs:
     needs: trusted-brine
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: trusted-brine
           path: ${{ runner.temp }}/trusted
@@ -183,14 +183,14 @@ jobs:
     needs: trusted-brine
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: trusted-brine
           path: ${{ runner.temp }}/trusted
@@ -198,7 +198,7 @@ jobs:
       - run: '"$RUNNER_TEMP/trusted/brine" run -- go test -count=1 ./...'
       # Uploaded even when tests fail, so the gate can say which cases failed.
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: brine-results
           path: .brine/results/
@@ -215,14 +215,14 @@ jobs:
       contents: read
       pull-requests: read # to read the reviews that approve a re-seal
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: trusted-brine
           path: ${{ runner.temp }}/trusted
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: brine-results
           path: .brine/results
@@ -286,7 +286,7 @@ jobs:
         env:
           SEALS: ${{ steps.trust.outputs.seals }}
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: gate-report
           path: reports/gate.json
