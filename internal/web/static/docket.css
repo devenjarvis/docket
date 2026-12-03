@@ -1175,8 +1175,6 @@ table.reg.lanes th:nth-child(4) { width: 120px; }
   .page { padding: var(--u); }
   .sheet > .body { padding: calc(var(--u) * 2); }
   .title { font-size: 34px; }
-  .sheets { flex-wrap: nowrap; overflow-x: auto; }
-  .sheets a { flex: 0 0 auto; }
   .setting { grid-template-columns: 1fr; }
   .one-line { flex-wrap: wrap; }
   .mast .brand { font-size: 52px; }
