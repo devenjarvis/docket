@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/tend"
 )
 
@@ -26,8 +25,8 @@ type frame struct {
 
 // ServeAgent is the scripted agent: the agent half of ACP over r and w. For
 // a reading prompt it reports believable progress, then writes the sample
-// brief and the recordings its figures name through the client's
-// fs/write_text_file, so the same policy checks run as with a real agent. For a question it streams a canned answer.
+// brief through the client's fs/write_text_file, so the same policy checks
+// run as with a real agent. For a question it streams a canned answer.
 func ServeAgent(r io.Reader, w io.Writer) error {
 	step := 700 * time.Millisecond
 	if ms, err := strconv.Atoi(os.Getenv("DOCKET_DEMO_STEP_MS")); err == nil {
@@ -82,7 +81,7 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 	// finish ends a turn the way an agent that reports usage does: the
 	// session's running cost in a usage_update, and the turn's tokens on the
 	// prompt response (ACP's draft end-turn usage). The gate's small model
-	// reports tokens only, so Settings has something to price.
+	// reports tokens only.
 	costs := map[string]float64{}
 	finish := func(session string, id json.RawMessage, job string) {
 		u := demoUsage[job]
@@ -177,41 +176,6 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 				finish(p.SessionID, f.ID, "tend")
 				continue
 			}
-			if strings.HasPrefix(prompt, brief.LensPrefix) {
-				file := lensFile(prompt)
-				id := filepath.Base(filepath.Dir(file))
-				tool(p.SessionID, 1, "Reading the diff for "+id, "read")
-				if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": file, "content": lensFindings(id, prompt)}); msg != "" {
-					say(p.SessionID, "Could not write the findings: "+msg)
-				}
-				finish(p.SessionID, f.ID, "lens")
-				continue
-			}
-			if strings.HasPrefix(prompt, brief.CriticPrefix) {
-				_, out := dirsFromPrompt(prompt)
-				tool(p.SessionID, 1, "Rerunning the brief's probes", "execute")
-				tool(p.SessionID, 2, "Checking each decision against the code", "read")
-				if body, err := os.ReadFile(filepath.Join(out, "brief.json")); err == nil {
-					if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "brief.json"), "content": criticize(body)}); msg != "" {
-						say(p.SessionID, "Could not write the brief: "+msg)
-					}
-				}
-				finish(p.SessionID, f.ID, "critic")
-				continue
-			}
-			if strings.HasPrefix(prompt, brief.MergePrefix) {
-				_, out := dirsFromPrompt(prompt)
-				tool(p.SessionID, 1, "Matching the two readers' findings", "think")
-				tool(p.SessionID, 2, "Rerunning the probes they cite", "execute")
-				tool(p.SessionID, 3, "Writing the merged brief", "edit")
-				if body := mergeBriefs(prompt); body == "" {
-					say(p.SessionID, "The demo agent found no reader's brief to merge.")
-				} else if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "brief.json"), "content": body}); msg != "" {
-					say(p.SessionID, "Could not write the brief: "+msg)
-				}
-				finish(p.SessionID, f.ID, "merge")
-				continue
-			}
 			if strings.HasPrefix(prompt, "A reviewer is reading") {
 				time.Sleep(step)
 				tool(p.SessionID, 1, "Searching the three receiver repositories", "search")
@@ -242,7 +206,7 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 					{"Installing dependencies in both checkouts", "execute"},
 					{"Running the tests on head", "execute"},
 					{"Writing probes for what the description claims", "edit"},
-					{"Recording each probe on base and head", "execute"},
+					{"Running each probe on base and head", "execute"},
 					{"Checking your rules", "think"},
 					{"Writing the brief", "edit"},
 				} {
@@ -252,18 +216,6 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 			body := fixture(fmt.Sprintf("%d.json", pr.Number))
 			if f := fixedFixture(pr.Number, pr.HeadSHA, "json"); f != "" {
 				body = f
-			} else if !strings.Contains(prompt, "cannot be used yet") {
-				// What "docket sides" would have saved for each probe the
-				// brief's figures name.
-				for _, r := range recordings(pr.Number) {
-					rec, _ := json.MarshalIndent(r, "", "  ")
-					if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "sides", r.Name+".json"), "content": string(rec) + "\n"}); msg != "" {
-						say(p.SessionID, "Could not save the recording "+r.Name+": "+msg)
-					}
-				}
-			}
-			if body != "" && strings.Contains(prompt, "/lenses.json` is what a panel") {
-				body = credit(body, filepath.Join(dir, "lenses.json"))
 			}
 			if body == "" {
 				say(p.SessionID, "The demo agent has no brief for this pull request.")
@@ -348,7 +300,7 @@ func gateAnswer(prompt string) string {
 }
 
 // DemoSmallModel is the scripted agent's small model, which the gate picks.
-// It reports tokens and no cost; the demo's settings give it a price.
+// It reports tokens and no cost.
 const DemoSmallModel = "Scripted small model (mini)"
 
 type usage struct {
@@ -362,8 +314,4 @@ var demoUsage = map[string]usage{
 	"ask":  {map[string]int64{"totalTokens": 13400, "inputTokens": 12000, "outputTokens": 1400, "cachedReadTokens": 30000}, 0.16},
 	"tend": {map[string]int64{"totalTokens": 40500, "inputTokens": 34000, "outputTokens": 6500, "cachedReadTokens": 90000}, 0.52},
 	"gate": {map[string]int64{"totalTokens": 4300, "inputTokens": 4100, "outputTokens": 200}, 0},
-	// A lens runs on the small model, which reports tokens and no cost.
-	"lens":   {map[string]int64{"totalTokens": 18500, "inputTokens": 17000, "outputTokens": 1500}, 0},
-	"critic": {map[string]int64{"totalTokens": 30400, "inputTokens": 27000, "outputTokens": 3400, "cachedReadTokens": 60000}, 0.38},
-	"merge":  {map[string]int64{"totalTokens": 34800, "inputTokens": 31000, "outputTokens": 3800, "cachedReadTokens": 52000}, 0.41},
 }

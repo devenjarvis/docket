@@ -408,18 +408,14 @@ func TestRISK_013(t *testing.T) {
 	})
 }
 
-// riskPrompt writes the named prompt ("reading", "self", "critic" or
-// "merge") with the given floors.
+// riskPrompt writes the named prompt ("reading" or "self") with the given
+// floors.
 func riskPrompt(kind string, floors []model.FloorRule) string {
 	switch kind {
 	case "reading":
 		return brief.Prompt(brief.PromptData{Workspace: readWS, RunCode: true, Floors: floors})
 	case "self":
 		return brief.Prompt(brief.PromptData{Workspace: readWS, RunCode: true, Self: true, Floors: floors})
-	case "critic":
-		return brief.CriticPrompt(brief.CriticData{Workspace: readWS, RunCode: true, Floors: floors})
-	case "merge":
-		return brief.MergePrompt(brief.MergeData{Workspace: readWS, Blind: "/w/blind/out/brief.json", Sighted: "/w/sighted/out/brief.json", RunCode: true, Floors: floors})
 	}
 	panic("unknown prompt " + kind)
 }
@@ -431,7 +427,7 @@ func riskContains(s *brine.Step, prompt string) {
 
 // RISK-016: Floors in the prompt
 func TestRISK_016(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_016, "b3a0", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_016, "fb14", func(row *brine.RowSpec) *brine.Steps {
 		var floors []model.FloorRule
 		var prompt string
 		return brine.NewSteps().

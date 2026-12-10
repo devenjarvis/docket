@@ -13,7 +13,6 @@ import (
 
 	"github.com/devenjarvis/docket/internal/acp"
 	"github.com/devenjarvis/docket/internal/config"
-	"github.com/devenjarvis/docket/internal/ledger"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/tend"
@@ -277,27 +276,6 @@ func (e *Engine) runTend(parent context.Context, key string, m model.Mine, comma
 	defer cancel()
 	repoName := m.PR.Owner + "/" + m.PR.Repo
 	runCode := e.runsIn(repoName)
-	started := time.Now()
-	var client *acp.Client
-	entry := ledger.Entry{Kind: ledger.KindTend, Repo: repoName, Number: m.PR.Number, Agent: agentName,
-		Auto: m.AutoRuns > 0, Stopped: m.AutoRuns >= maxAutoRuns}
-	recorded := false
-	record := func(failed bool) {
-		if recorded {
-			return
-		}
-		recorded = true
-		entry.Failed, entry.Seconds = failed, int(time.Since(started).Seconds())
-		if client != nil {
-			entry.Model, entry.Usage = client.Model(), client.Usage()
-		}
-		e.record(entry)
-	}
-	defer func() {
-		if parent.Err() == nil {
-			record(true)
-		}
-	}()
 	moved, released := false, false
 	defer func() {
 		e.mu.Lock()
@@ -380,9 +358,8 @@ func (e *Engine) runTend(parent context.Context, key string, m model.Mine, comma
 
 	e.tendActivity(key, "Starting "+agentName)
 	var stderr bytes.Buffer
-	client, err = acp.Start(ctx, command, b.Work, &stderr)
+	client, err := acp.Start(ctx, command, b.Work, &stderr)
 	if err != nil {
-		client = nil
 		failed(fmt.Errorf("could not start %s: %w%s", agentName, err, tail(stderr.String())))
 		return
 	}
@@ -467,8 +444,6 @@ func (e *Engine) runTend(parent context.Context, key string, m model.Mine, comma
 	e.updateTend(key, func(_ *model.Mine, t *model.Tend) {
 		t.Summary, t.Actions, t.Model, t.Activity = plan.Summary, actions, client.Model(), "Carrying out what can run"
 	})
-	entry.Steps = len(actions)
-	record(false)
 	for _, a := range actions {
 		if a.Verdict.Decision == model.GateAuto {
 			if (a.Kind == model.ActReply || a.Kind == model.ActResolve) && !e.fixLanded(key, a) {
@@ -747,7 +722,6 @@ func (e *Engine) carryOut(ctx context.Context, key, id, body string) error {
 			x.State, x.Result = model.StateFailed, err.Error()
 		} else {
 			x.State, x.Result, x.Undo = model.StateDone, result, undo
-			e.recordStep(pr, a, ledger.StepApproved)
 		}
 	}
 	if err == nil && newTip != tip {
@@ -809,7 +783,6 @@ func (e *Engine) Decide(ctx context.Context, key, id, choice, body, note string)
 	}
 	a := &t.Actions[idx]
 	a.State, a.At = model.StateRejected, time.Now()
-	e.recordStep(m.PR, *a, ledger.StepRejected)
 	text := fmt.Sprintf("You proposed %s (%s): %s", a.ID, a.Kind, a.Why)
 	if n := strings.TrimSpace(note); n != "" {
 		text += " The author sent it back: " + n
@@ -962,7 +935,6 @@ func (e *Engine) Undo(ctx context.Context, key, id string) error {
 	e.updateTend(key, func(m *model.Mine, t *model.Tend) {
 		if x := findAction(t, id); x != nil {
 			x.State, x.Result, x.At = model.StateUndone, "Undone.", time.Now()
-			e.recordStep(m.PR, *x, ledger.StepUndone)
 		}
 		if newTip != tip {
 			t.Tip, m.PR.HeadSHA = newTip, newTip
@@ -985,17 +957,4 @@ func findAction(t *model.Tend, id string) *model.TendAction {
 		}
 	}
 	return nil
-}
-
-// recordStep writes a step's outcome to the ledger. A step the gate let go
-// ahead and that was carried out counts as auto, not approved.
-func (e *Engine) recordStep(pr model.PR, a model.TendAction, outcome string) {
-	en := ledger.Entry{Kind: ledger.KindStep, Repo: pr.Owner + "/" + pr.Repo, Number: pr.Number, Step: a.Kind, Outcome: outcome}
-	if v := a.Verdict; v != nil {
-		if outcome == ledger.StepApproved && v.Decision == model.GateAuto {
-			en.Outcome = ledger.StepAuto
-		}
-		en.Floor = v.Floor
-	}
-	e.record(en)
 }

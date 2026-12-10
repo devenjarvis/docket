@@ -218,8 +218,6 @@ Feature: Rating the risk of a pull request
         | row | prompt    |
         | a   | "reading" |
         | b   | "self"    |
-        | c   | "critic"  |
-        | d   | "merge"   |
 
     @RISK-017 @unit
     Example: No floors apply

@@ -11,7 +11,6 @@ import (
 	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/model"
-	"github.com/devenjarvis/docket/internal/sides"
 )
 
 // number is the pull request a fixture named "4140" or "4140-fixed" is for.
@@ -21,7 +20,8 @@ func number(name string) int {
 }
 
 // Every brief the scripted agent can write passes the checks Docket runs on a
-// real agent's, against its own diff, checkouts and recordings.
+// real agent's, against its own diff and checkouts, and carries no field the
+// brief no longer has.
 func TestDemoBriefsHoldUp(t *testing.T) {
 	rules := map[string]bool{"R03": true, "R07": true, "R09": true, "R12": true, "R15": true}
 	for _, n := range []string{"4127", "311", "2214", "4133", "318", "2230", "4140", "4140-fixed"} {
@@ -42,22 +42,19 @@ func TestDemoBriefsHoldUp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			probs := brief.Figures(b,
-				func(name string) (*sides.Recording, error) { return sides.Load(ws.Out, name) },
-				func(string) bool { return false })
-			probs = append(probs, brief.Ground(b, files, func(side, path string) ([]string, bool) {
+			probs := brief.Ground(b, files, func(side, path string) ([]string, bool) {
 				raw, err := os.ReadFile(filepath.Join(ws.Dir, side, filepath.FromSlash(path)))
 				if err != nil {
 					return nil, false
 				}
 				return strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n"), true
-			})...)
+			})
 			if probs = append(probs, brief.Validate(b, files, rules)...); len(probs) > 0 {
 				t.Errorf("problems: %q", probs)
 			}
-			for _, d := range b.Decisions {
-				if ba := d.BeforeAfter; ba != nil && ba.Run != "" && !ba.Measured {
-					t.Errorf("decision %s: the figure from %q is not measured", d.ID, ba.Run)
+			for _, gone := range []string{`"beforeAfter"`, `"lens"`, `"readers"`} {
+				if strings.Contains(fixture(n+".json"), gone) {
+					t.Errorf("the fixture still has %s", gone)
 				}
 			}
 		})

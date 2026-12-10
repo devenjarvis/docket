@@ -13,7 +13,6 @@ func TestTheVoiceReachesOnlyPromptsThatHaveOne(t *testing.T) {
 	for _, p := range []string{
 		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
 		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true}),
-		brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: true}),
 	} {
 		if strings.Contains(p, "guide below") {
 			t.Errorf("a prompt with no voice set should not carry a voice guide: %.80q", p)
@@ -39,15 +38,5 @@ func TestTheSelfReviewPromptKeepsFixInstructionsOutOfTheVoice(t *testing.T) {
 		if !strings.Contains(p, want) {
 			t.Errorf("the self-review prompt should say %q", want)
 		}
-	}
-}
-
-func TestTheCriticKeepsTheVoice(t *testing.T) {
-	p := brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: true, Voice: guide})
-	if !strings.HasPrefix(p, brief.CriticPrefix) {
-		t.Fatalf("the critic prompt should still start with CriticPrefix: %.80q", p)
-	}
-	if !strings.Contains(p, guide) || !strings.Contains(p, "keep it in that voice") {
-		t.Error("the critic should be told to keep rewritten comments in the voice")
 	}
 }

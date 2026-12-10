@@ -42,11 +42,6 @@
          "passed": false},
         {"kind": "search", "title": "What the public docs promise", "output": "docs/webhooks.md does not mention duplicates, retries or idempotency. It says: \"Each event is delivered to your endpoint once it occurs.\""}
       ],
-      "beforeAfter": {
-        "run": "slow-endpoint", "title": "One event, an endpoint that answers in 6 s", "scenario": "The endpoint processes every request it receives but takes 6 s to respond; our timeout is 5 s. The clock is simulated.",
-        "before": {"summary": "1 request. Event processed once. Recorded as failed."},
-        "after": {"summary": "5 requests. Event processed 5 times. Still recorded as failed."}
-      },
       "rule": "R07"
     },
     {
@@ -70,15 +65,6 @@
          "passed": false},
         {"kind": "read", "title": "Deploy configuration", "output": "No deploy scripts, Procfile or workflow in this repository runs migrations. docs/runbook.md says \"migrations run from CI before the release job\" and does not say whether workers are stopped."}
       ],
-      "beforeAfter": {
-        "kind": "table", "title": "During the window where old workers meet the new schema", "scenario": "Migration 0142 has run; a worker still on the base commit handles an event.",
-        "rows": [
-          {"label": "enqueue() INSERT", "before": "succeeds", "after": "fails: attempts is NOT NULL"},
-          {"label": "markFailed() UPDATE", "before": "succeeds", "after": "fails: last_status does not exist"},
-          {"label": "markDelivered() UPDATE", "before": "succeeds", "after": "succeeds"},
-          {"label": "Events lost", "before": "none", "after": "every event enqueued in the window"}
-        ]
-      },
       "rule": "R12"
     },
     {
@@ -102,13 +88,12 @@
          "output": "FAIL  scratch/pool-starvation.test.ts\n  AssertionError: expected 40212 to be less than 6000\n  (on the base checkout the same test passes: waited 5034 ms)",
          "passed": false}
       ],
-      "beforeAfter": {"run": "pool-cost", "title": "One failing event, and what it costs the pool", "scenario": "An endpoint that never answers. Pool of 8 workers. The clock is simulated."},
       "proposedRule": {"text": "Sleeping inside a worker loop needs a note on what it costs the pool.", "applies": "job workers"}
     }
   ],
   "context": {
     "title": "How webhook delivery works in payments-api",
-    "lede": "You last reviewed src/delivery five months ago and have not read src/worker. This covers what the change leans on and skips what you know from ledger's outbox.",
+    "lede": "The change sits between src/worker and src/delivery. This covers what it leans on there: how the pool hands out events, and what send() did before.",
     "path": [
       {"label": "Payment settles", "note": "ledger emits an event", "changed": false},
       {"label": "Outbox row", "note": "webhook_events, status pending; now starts with attempts 0", "changed": true, "at": "src/delivery/store.ts:17-22"},
@@ -122,12 +107,7 @@
       {"text": "The only identifier sent to the endpoint is X-Webhook-Id. The public docs do not tell receivers to dedupe on it.", "at": "src/delivery/deliver.ts:44-49", "source": "docs/webhooks.md"},
       {"text": "Before this change send() made one POST and returned, so a failing endpoint held a slot for the 5 s timeout and no longer.", "at": "base:src/delivery/deliver.ts:9-19"}
     ],
-    "beforeAfter": {
-      "run": "dead-endpoint", "title": "One event against an endpoint that never answers", "scenario": "Every request times out at 5 s. The clock is simulated.",
-      "before": {"summary": "1 request, slot held 5 s, marked failed."},
-      "after": {"summary": "5 requests, slot held 40 s, marked failed."}
-    },
-    "analogy": {"text": "This does the same job as the outbox retry you reviewed in acme/ledger. The difference: ledger sets next_attempt_at and frees the worker between tries; this sleeps inside the worker.", "source": "acme/ledger src/outbox/retry.ts"},
+    "analogy": {"text": "This does the same job as the outbox retry in acme/ledger. The difference: ledger sets next_attempt_at and frees the worker between tries; this sleeps inside the worker.", "source": "acme/ledger src/outbox/retry.ts"},
     "sources": [
       {"ref": "src/delivery/deliver.ts", "note": "base and head"},
       {"ref": "src/worker/pool.ts"},

@@ -125,19 +125,12 @@ type Decision struct {
 	// Anchor is where a comment about this decision attaches.
 	Anchor Anchor `json:"anchor"`
 	// Hot marks the lines that matter, so the diff can show only those.
-	Hot         []FileRange  `json:"hot"`
-	Evidence    []Evidence   `json:"evidence"`
-	BeforeAfter *BeforeAfter `json:"beforeAfter,omitempty"`
+	Hot      []FileRange `json:"hot"`
+	Evidence []Evidence  `json:"evidence"`
 	// Rule is the id of the reviewer's rule that raised this, if one did.
 	Rule string `json:"rule,omitempty"`
 	// ProposedRule is a rule the reviewer might want, when none raised this.
 	ProposedRule *ProposedRule `json:"proposedRule,omitempty"`
-	// Lens is the id of the lens whose lead this decision came from, when a
-	// panel of lenses read the change first.
-	Lens string `json:"lens,omitempty"`
-	// Readers names the readers of a pair that raised this decision
-	// (ReaderBlind, ReaderSighted); empty when the merge raised it itself.
-	Readers []string `json:"readers,omitempty"`
 	// Risk is the axis a finding lowers, set only on the findings Docket
 	// adds to a self-review from the brief's ways to lower its risk.
 	Risk string `json:"risk,omitempty"`
@@ -185,66 +178,6 @@ type ProposedRule struct {
 	Applies string `json:"applies"`
 }
 
-// BeforeAfter shows the same scenario on the base and on the head. Kind is
-// timeline, table, text or image.
-type BeforeAfter struct {
-	// Run names the recording (see package sides) the figure is built from.
-	// The agent sets it; Docket fills in everything the recording decides.
-	Run string `json:"run,omitempty"`
-	// Command is the recording's command, as one line.
-	Command string `json:"command,omitempty"`
-	// Exits is the base's and the head's exit code, set only when they differ.
-	Exits    []int  `json:"exits,omitempty"`
-	Kind     string `json:"kind"`
-	Title    string `json:"title"`
-	Scenario string `json:"scenario"`
-	// Measured is true when the figure comes from a recording or from two
-	// saved screenshots, false when the agent reasoned from the code. Docket
-	// sets it; what the agent wrote is not kept.
-	Measured bool `json:"measured"`
-
-	// timeline
-	Unit   string     `json:"unit,omitempty"`
-	Max    float64    `json:"max,omitempty"`
-	Before *Timeline  `json:"before,omitempty"`
-	After  *Timeline  `json:"after,omitempty"`
-	Rows   []TableRow `json:"rows,omitempty"` // table
-	// text and image: the two sides as text, or as paths under out/.
-	BeforeText string `json:"beforeText,omitempty"`
-	AfterText  string `json:"afterText,omitempty"`
-}
-
-type Timeline struct {
-	Summary string `json:"summary"`
-	Lanes   []Lane `json:"lanes"`
-}
-
-type Lane struct {
-	Label string `json:"label"`
-	Spans []Span `json:"spans,omitempty"`
-	Marks []Mark `json:"marks,omitempty"`
-}
-
-// Span kinds: work (something in flight) or wait.
-type Span struct {
-	From  float64 `json:"from"`
-	To    float64 `json:"to"`
-	Label string  `json:"label,omitempty"`
-	Kind  string  `json:"kind,omitempty"`
-}
-
-type Mark struct {
-	At    float64 `json:"at"`
-	Label string  `json:"label,omitempty"`
-}
-
-type TableRow struct {
-	Label   string `json:"label"`
-	Before  string `json:"before"`
-	After   string `json:"after"`
-	Changed bool   `json:"changed"`
-}
-
 // Context is the page a reviewer reads first when the code is unfamiliar.
 type Context struct {
 	Title string `json:"title"`
@@ -252,8 +185,7 @@ type Context struct {
 	// Path is the chain of steps the change sits on.
 	Path []PathStep `json:"path"`
 	// Facts are the few things worth holding in mind, each with a source.
-	Facts       []Fact       `json:"facts"`
-	BeforeAfter *BeforeAfter `json:"beforeAfter,omitempty"`
+	Facts []Fact `json:"facts"`
 	// Analogy relates the change to code the reviewer already knows.
 	Analogy *Fact    `json:"analogy,omitempty"`
 	Sources []Source `json:"sources"`
@@ -332,9 +264,6 @@ type Review struct {
 	// ReadSHA is the head the brief was written against.
 	ReadSHA string `json:"readSha,omitempty"`
 	Brief   *Brief `json:"brief,omitempty"`
-	// Slice lists the changed files that fall to this reviewer, when
-	// CODEOWNERS narrows it; empty means all of them.
-	Slice []string `json:"slice,omitempty"`
 	// Answers holds the reviewer's choice for each decision id.
 	Answers map[string]Answer `json:"answers"`
 	// Seconds is active time per section or decision id.
@@ -357,73 +286,6 @@ type Review struct {
 	Activity string `json:"activity,omitempty"`
 	// Isolation says whether the agent kept to Docket's file policy.
 	Isolation string `json:"isolation,omitempty"`
-	// Strategy is how the brief was read (config.Strategy*).
-	Strategy string `json:"strategy,omitempty"`
-	// Lenses says how each lens did, when a panel read the change first.
-	Lenses []LensRun `json:"lenses,omitempty"`
-	// Critic says what the critic pass changed, when one ran.
-	Critic *CriticRun `json:"critic,omitempty"`
-	// Pair is what the readers and the merge did under the pair strategy.
-	Pair *PairRun `json:"pair,omitempty"`
-}
-
-// LensRun is how one lens did on one read.
-type LensRun struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// Model is the model the lens ran on.
-	Model string `json:"model,omitempty"`
-	// Leads is how many findings it handed the lead reader; Kept is how
-	// many of them the brief made decisions of.
-	Leads   int  `json:"leads"`
-	Kept    int  `json:"kept"`
-	Seconds int  `json:"seconds,omitempty"`
-	Failed  bool `json:"failed,omitempty"`
-	// Error is why it failed.
-	Error string `json:"error,omitempty"`
-}
-
-// CriticRun is what a critic pass did to a brief.
-type CriticRun struct {
-	// Dropped lists the titles of the decisions it removed.
-	Dropped []string `json:"dropped,omitempty"`
-	// Changed is how many claims it gave a different status.
-	Changed int `json:"changed,omitempty"`
-	// Failed says the critic could not finish, so the first brief stands.
-	Failed bool   `json:"failed,omitempty"`
-	Error  string `json:"error,omitempty"`
-}
-
-// The readers of a pair.
-const (
-	ReaderBlind   = "blind"   // its pr.json has no description
-	ReaderSighted = "sighted" // its pr.json has the description
-)
-
-// PairRun is what a pair read did.
-type PairRun struct {
-	// Readers are the readers that ran: one under the pair's line limit,
-	// else the blind reader then the sighted reader.
-	Readers []PairReader `json:"readers,omitempty"`
-	// Merge is "ran", "absent" (one reader, no merge) or "failed".
-	Merge      string `json:"merge,omitempty"`
-	MergeError string `json:"mergeError,omitempty"`
-	// Stood is the brief that became the review's: "merged", "sighted" or
-	// "blind".
-	Stood string `json:"stood,omitempty"`
-}
-
-// PairReader is how one reader of a pair did.
-type PairReader struct {
-	Role      string `json:"role"` // ReaderBlind or ReaderSighted
-	Model     string `json:"model,omitempty"`
-	Failed    bool   `json:"failed,omitempty"`
-	Error     string `json:"error,omitempty"`
-	Decisions int    `json:"decisions"`
-	// Dir is the reader's own workspace directory (its pr.json is there)
-	// and Head its own checkout of the head.
-	Dir  string `json:"dir,omitempty"`
-	Head string `json:"head,omitempty"`
 }
 
 type Answer struct {

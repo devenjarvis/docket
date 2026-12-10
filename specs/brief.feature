@@ -192,39 +192,6 @@ Feature: Validating the agent's brief and parsing the diff
         | d   | "claim c1 decision set to empty"   | "claim 'c1' is contradicted but has no decision: the reviewer has to rule on it"     |
         | e   | "claim c1 proved with no decision" | ""                                                                                   |
 
-  Rule: R12 A before and after on a decision or on the context page is a timeline, table, text or image, with what that kind needs, unless it names a recording to be built from
-    Not: a before and after that names a recording is checked here; its figure comes from the recording
-    Always: a timeline has before, after and a max above 0, and every span sits within 0 to max
-    Always: a table has rows; text and image have a beforeText or an afterText
-
-    @BRIEF-016 @unit
-    Scenario Outline: Before and after problems
-      Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
-      Then the problems are <problems>
-      Examples:
-        | row | change                                                                                | problems                                                                           |
-        | a   | "decision d1 beforeAfter of kind timeline with nothing else"                          | "decision d1: a timeline beforeAfter needs before, after and a max greater than 0" |
-        | b   | "decision d1 timeline max 10, an empty after, and a before lane api spanning 2 to 11" | "decision d1: before lane 'api' has a span outside 0..max"                         |
-        | c   | "decision d1 beforeAfter of kind table with no rows"                                  | "decision d1: a table beforeAfter needs rows"                                      |
-        | d   | "decision d1 beforeAfter of kind text with no texts"                                  | "decision d1: a text beforeAfter needs beforeText and afterText"                   |
-        | e   | "decision d1 beforeAfter of kind image with only afterText shot.png"                  | ""                                                                                 |
-        | f   | "context beforeAfter of kind chart"                                                   | "context: beforeAfter kind must be timeline, table, text or image, not 'chart'"    |
-        | g   | "decision d1 beforeAfter naming the recording resp, with no kind"                     | ""                                                                                 |
-
-  Rule: R13 When a panel of lenses read the change, a decision credits only a lens that ran
-    @BRIEF-017 @unit
-    Scenario Outline: Crediting a lens
-      Given a brief whose decision "d1" credits lens "x"
-      And the lenses that ran are <ran>
-      When its lenses are validated
-      Then the problems are <problems>
-      Examples:
-        | row | ran                  | problems                                                                         |
-        | a   | "tests, correctness" | "decision 'd1': lens 'x' is not one of the lenses that ran (correctness, tests)" |
-        | b   | ""                   | "decision 'd1': lens 'x' did not run; leave lens empty"                          |
-        | c   | "x"                  | ""                                                                               |
-
   Rule: R14 A brief is read as JSON, with or without a Markdown code fence around it
     @BRIEF-018 @unit
     Example: A fenced brief

@@ -5,25 +5,36 @@ import (
 	"testing"
 
 	"github.com/devenjarvis/docket/internal/brief"
+	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/style"
 )
+
+var ws = repo.Workspace{Dir: "/w", Head: "/w/head", Base: "/w/base", Scratch: "/w/scratch", Out: "/w/out"}
+
+// One session reads a change: its prompt names no panel, pair or recording.
+func TestTheReadingPromptIsForOneReader(t *testing.T) {
+	for _, p := range []string{
+		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
+		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true, Previous: true}),
+	} {
+		for _, not := range []string{"lenses.json", `"lens"`, "reader of a pair", "beforeAfter", " sides ", "slice"} {
+			if strings.Contains(p, not) {
+				t.Errorf("the reading prompt should not mention %q", not)
+			}
+		}
+	}
+}
 
 func TestEveryPromptAPersonReadsTheOutputOfCarriesTheWritingGuide(t *testing.T) {
 	head := strings.SplitN(style.Text, "\n", 2)[0]
 	for name, p := range map[string]string{
 		"review":      brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
 		"self-review": brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true}),
-		"lens":        brief.LensPrompt(brief.LensData{Workspace: ws, Name: "Security", Text: "Look for injection.", File: "/w/lenses/security/findings.json"}),
-		"critic":      brief.CriticPrompt(brief.CriticData{Workspace: ws, RunCode: true}),
-		"merge":       brief.MergePrompt(brief.MergeData{Workspace: ws, Blind: "/w/readers/blind/out/brief.json", Sighted: "/w/readers/sighted/out/brief.json"}),
 		"ask":         brief.AskPrompt(ws, "", "Does this retry forever?", true),
 	} {
 		if !strings.Contains(p, head) || !strings.Contains(p, "Explain it like a teammate") {
 			t.Errorf("the %s prompt should carry the writing guide", name)
 		}
-	}
-	if p := brief.CriticPrompt(brief.CriticData{Workspace: ws}); !strings.HasPrefix(p, brief.CriticPrefix) {
-		t.Errorf("the critic prompt should still start with CriticPrefix: %.80q", p)
 	}
 	if p := brief.Prompt(brief.PromptData{Workspace: ws}); !strings.Contains(p, "write the file and stop") {
 		t.Error("the reading prompt should still end by telling the agent to write the file and stop")

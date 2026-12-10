@@ -20,8 +20,6 @@ import (
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/gh"
-	"github.com/devenjarvis/docket/internal/ledger"
-	"github.com/devenjarvis/docket/internal/lens"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/rules"
@@ -53,24 +51,12 @@ type Engine struct {
 	Agent func() (command, name string)
 	// RunCode reports whether the agent may execute a repository's code.
 	RunCode func(repo string) bool
-	// Strategy, when set, returns how a repository's pull requests are read
-	// (config.Strategy*). Unset means single.
-	Strategy func(repo string) string
 	// Floors, when set, returns a repository's floor rules (see
 	// config.Config.FloorRules). Unset means none.
 	Floors func(repo string) []model.FloorRule
-	// Lenses, when set, is the panel the panel and swarm strategies run.
-	Lenses *lens.Store
 	// Instructions, when set, returns the user's standing instructions for
 	// every reading session.
 	Instructions func() string
-	// PairLines is the pair's line limit: a change with fewer changed lines
-	// gets one reader. Nil means 100.
-	PairLines func() int
-	// Tool is the path of the docket executable, whose "sides" command a
-	// reading agent runs to record a before and after. Empty leaves the
-	// command out of the reading prompt.
-	Tool string
 	// Voice, when set, returns the user's writing voice (config.Voice) for
 	// anything the agent drafts that the user posts under their own name.
 	Voice func() string
@@ -82,9 +68,6 @@ type Engine struct {
 	// Notifies, when set, says whether notifications of a kind (see
 	// config.Notify*) are on.
 	Notifies func(kind string) bool
-	// Ledger, when set, receives a line for each read, question, review
-	// posted, run and step, for Settings' metrics.
-	Ledger *ledger.Ledger
 	// Logf receives one line per notable event.
 	Logf func(format string, args ...any)
 
@@ -171,16 +154,6 @@ func (e *Engine) notify(kind, title, body, key string) {
 		return
 	}
 	e.Notify(title, body, key)
-}
-
-// record appends an entry to the ledger; a failure only goes to the log.
-func (e *Engine) record(en ledger.Entry) {
-	if e.Ledger == nil {
-		return
-	}
-	if err := e.Ledger.Add(en); err != nil {
-		e.Logf("could not write the ledger: %v", err)
-	}
 }
 
 func fix(r *model.Review) {
@@ -576,7 +549,6 @@ type Summary struct {
 	Contra     int    `json:"contradicted"`
 	HasContext bool   `json:"hasContext"`
 	Pushed     bool   `json:"pushed"`
-	Slice      int    `json:"slice"`
 	Lane       string `json:"lane"`
 	// Reread is true when the brief is a read after the author pushed, with
 	// the reviewer's earlier answers carried over.
@@ -606,7 +578,7 @@ type Status struct {
 }
 
 func summarize(r *model.Review) Summary {
-	s := Summary{Key: r.PR.Key(), PR: r.PR, Status: r.Status, Error: r.Error, Activity: r.Activity, Slice: len(r.Slice)}
+	s := Summary{Key: r.PR.Key(), PR: r.PR, Status: r.Status, Error: r.Error, Activity: r.Activity}
 	s.TotalLines = r.PR.Additions + r.PR.Deletions
 	s.Pushed = r.ReadSHA != "" && r.ReadSHA != r.PR.HeadSHA
 	s.Found = r.FoundAt
@@ -778,19 +750,11 @@ type View struct {
 	// context, with a few lines around it. The validator makes sure every
 	// file is in a part, not every line, so without this a line could
 	// appear nowhere.
-	Loose []FileDiff            `json:"looseDiffs"`
-	Rules map[string]model.Rule `json:"rules"`
-	// Areas is how well the reviewer knows each part this PR touches.
-	Areas  []AreaSeen `json:"areas"`
-	OutDir string     `json:"outDir"`
+	Loose  []FileDiff            `json:"looseDiffs"`
+	Rules  map[string]model.Rule `json:"rules"`
+	OutDir string                `json:"outDir"`
 	// FullText says whether File can show the lines around a change.
 	FullText bool `json:"fullText"`
-}
-
-type AreaSeen struct {
-	Area string `json:"area"`
-	Seen
-	Touched bool `json:"touched"`
 }
 
 func (e *Engine) files(r *model.Review) []diff.File {
@@ -833,8 +797,6 @@ func (e *Engine) get(key string) (*model.Review, bool) {
 	cp.Audited = maps.Clone(r.Audited)
 	cp.Notes = slices.Clone(r.Notes)
 	cp.Asks = slices.Clone(r.Asks)
-	cp.Slice = slices.Clone(r.Slice)
-	cp.Lenses = slices.Clone(r.Lenses)
 	return &cp, true
 }
 
@@ -852,10 +814,6 @@ func (e *Engine) Get(key string) (*View, bool) {
 	v.OutDir = repo.Layout(e.Home, pr).Out
 	_, v.FullText = e.Prep.(repo.Shower)
 	files := e.files(r)
-	var touched []string
-	for _, f := range files {
-		touched = append(touched, f.Path)
-	}
 	if b := r.Brief; b != nil {
 		for _, s := range b.Sections {
 			for _, fr := range s.Files {
@@ -894,10 +852,6 @@ func (e *Engine) Get(key string) (*View, bool) {
 				v.Rules[h.Rule] = rule
 			}
 		}
-	}
-	m := loadMap(e.Home)[r.PR.Owner+"/"+r.PR.Repo]
-	for _, a := range Areas(touched) {
-		v.Areas = append(v.Areas, AreaSeen{Area: a, Seen: m[a], Touched: true})
 	}
 	return v, true
 }

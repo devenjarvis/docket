@@ -1437,7 +1437,7 @@ func TestSIGN_026(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// R13-R14: after posting
+// R13: after posting
 // ---------------------------------------------------------------------------
 
 // SIGN-027: Posting marks the review
@@ -1525,61 +1525,6 @@ func TestSIGN_029(t *testing.T) {
 		And("the review's status is {text}", func(s *brine.Step) {
 			s.Equal(w.view(signKey).Status, s.Str("text"))
 		}))
-}
-
-// SIGN-030: Read and skipped sections
-func TestSIGN_030(t *testing.T) {
-	w := newSign(t)
-	var key string
-	brine.Scenario(t, specs.SIGN_030, "707c", brine.NewSteps().
-		Given("a ready review of {text} with a judgment section on {text2}, an unread skim section on {text3}, and a spot-checked mechanical section on {text4}", func(s *brine.Step) {
-			key = s.Str("text")
-			b := signBrief("The change.", []model.Section{
-				section("s1", model.Judgment, "Delivery", s.Str("text2")),
-				section("s2", model.Skim, "Dashboard", s.Str("text3")),
-				section("s3", model.Mechanical, "Readme", s.Str("text4")),
-			})
-			w.ready(key, "aaa111", b, signPatch(signAdd{s.Str("text2"), 1, 10}, signAdd{s.Str("text3"), 1, 10}, signAdd{s.Str("text4"), 1, 10}))
-			w.engine().Audit(key, "s3", true)
-		}).
-		And("the reviewer's map has no entry for {text}", func(s *brine.Step) {
-			if _, ok := review.LoadMap(w.home)[s.Str("text")]; ok {
-				t.Fatalf("setup: the map already has %s", s.Str("text"))
-			}
-		}).
-		When("the reviewer posts {posts} with summary {summary}", func(s *brine.Step) {
-			if _, err := w.post(key, review.PostInput{Event: s.Str("posts"), Body: s.Str("summary")}); err != nil {
-				t.Fatalf("post: %v", err)
-			}
-		}).
-		Then("the map of {text} has areas {areas}", func(s *brine.Step) {
-			var areas []string
-			for a := range review.LoadMap(w.home)[s.Str("text")] {
-				areas = append(areas, a)
-			}
-			sort.Strings(areas)
-			s.Equal(strings.Join(areas, ", "), s.Str("areas"))
-		}).
-		And("area {area} has {review} review", func(s *brine.Step) {
-			s.Equal(review.LoadMap(w.home)["acme/api"][s.Str("area")].Reviews, s.Int("review"))
-		}))
-}
-
-// SIGN-031: The area a file belongs to
-func TestSIGN_031(t *testing.T) {
-	brine.ScenarioRows(t, specs.SIGN_031, "b3c0", func(row *brine.RowSpec) *brine.Steps {
-		var path, area string
-		return brine.NewSteps().
-			Given("the file {path}", func(s *brine.Step) {
-				path = s.Str("path")
-			}).
-			When("its area is named", func(s *brine.Step) {
-				area = review.Area(path)
-			}).
-			Then("the area is {area}", func(s *brine.Step) {
-				s.Equal(area, s.Str("area"))
-			})
-	})
 }
 
 // ---------------------------------------------------------------------------

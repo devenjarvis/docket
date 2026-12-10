@@ -32,7 +32,6 @@
          "output": "FAIL  scratch/half-even.test.ts\n  expected 13 to be 12\n  expected 3 to be 2\n  (0.135 passes: 14)",
          "passed": false}
       ],
-      "beforeAfter": {"run": "to-minor", "title": "toMinor() on base, on head, and under the spec", "scenario": "Amounts chosen to land on and around half a minor unit. The third column is head."},
       "rule": "R09"
     }
   ],

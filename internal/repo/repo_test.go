@@ -77,32 +77,6 @@ func TestPrepareChecksOutHeadAndMergeBase(t *testing.T) {
 	if !strings.Contains(d, "+TWO") || !strings.Contains(d, "b.txt") || strings.Contains(d, "c.txt") {
 		t.Errorf("diff is not base-to-head only:\n%s", d)
 	}
-	// A second reader gets checkouts of its own, at the same commits, and
-	// releasing them leaves the first reader's alone.
-	other := Beside(ws, "blind")
-	if err := g.PrepareAgain(context.Background(), pr, other); err != nil {
-		t.Fatal(err)
-	}
-	if other.Head == ws.Head || !strings.HasPrefix(other.Dir, ws.Dir) {
-		t.Errorf("the second reader's workspace %+v is not its own, beside %s", other, ws.Dir)
-	}
-	if got := read(filepath.Join(other.Head, "a.txt")); got != "one\nTWO\n" {
-		t.Errorf("second head checkout has %q", got)
-	}
-	if got := read(filepath.Join(other.Base, "a.txt")); got != "one\ntwo\n" {
-		t.Errorf("second base checkout has %q", got)
-	}
-	if _, err := os.Stat(other.Out); err != nil {
-		t.Errorf("no out directory for the second reader: %v", err)
-	}
-	g.Release(context.Background(), pr, other)
-	if _, err := os.Stat(other.Head); err == nil {
-		t.Error("release left the second head checkout behind")
-	}
-	if got := read(filepath.Join(ws.Head, "a.txt")); got != "one\nTWO\n" {
-		t.Errorf("releasing the second reader touched the first: head has %q", got)
-	}
-
 	// A second call (a re-read) reuses the checkouts.
 	if _, _, err := g.Prepare(context.Background(), pr); err != nil {
 		t.Fatalf("second prepare: %v", err)

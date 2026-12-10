@@ -4,12 +4,12 @@ import { renderReview, reviewKeys, reviewShortcut, currentTimeTarget, MOD } from
 import { renderRules } from "./rules.js";
 import { riskMeter } from "./risk.js";
 import { renderMine, mineHref } from "./mine.js";
-import { renderSettings, renderNumbers, loadSettings, loadNumbers, dur, TABS } from "./settings.js";
+import { renderSettings, loadSettings, TABS } from "./settings.js";
 
 const app = document.getElementById("app");
 export const S = { st: null, review: null, draft: null, rules: null, mine: null, self: null, conv: null, settings: null, route: {}, stale: false };
 
-// --- routes: #/, #/waiting, #/reviewed, #/numbers, #/r/<owner>/<repo>/<n>/<sheet>[/<id>], #/m/<owner>/<repo>/<n>, #/rules, #/settings[/<tab>]
+// --- routes: #/, #/waiting, #/reviewed, #/r/<owner>/<repo>/<n>/<sheet>[/<id>], #/m/<owner>/<repo>/<n>, #/rules, #/settings[/<tab>]
 function parse() {
   const p = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (p[0] === "r" && p.length >= 4) {
@@ -18,8 +18,6 @@ function parse() {
   if (p[0] === "m" && p.length >= 4) return { name: "minepr", key: `${p[1]}/${p[2]}#${p[3]}` };
   if (p[0] === "waiting" || p[0] === "reviewed") return { name: "queue", tab: p[0] };
   if (p[0] === "rules") return { name: "rules" };
-  // Metrics used to be a tab of Settings; its old address still leads to it.
-  if (p[0] === "numbers" || (p[0] === "settings" && p[1] === "metrics")) return { name: "numbers" };
   if (p[0] === "settings") return { name: "settings", tab: TABS.some(([t]) => t === p[1]) ? p[1] : TABS[0][0] };
   return { name: "queue", tab: "queue" };
 }
@@ -46,10 +44,6 @@ async function load() {
     S.self = S.route.name === "minepr" ? await get("/api/review?key=" + encodeURIComponent(S.route.key)).catch(() => null) : null;
     if (S.route.name === "rules") S.rules = await get("/api/rules");
     if (S.route.name === "settings") await loadSettings(S);
-    if (S.route.name === "numbers") await loadNumbers(S);
-    // An empty inbox closes the issue with what the last day came to.
-    S.today = S.route.name === "queue" && S.route.tab === "queue" && !todo().length
-      ? await get("/api/metrics?days=1").then((m) => m.report, () => null) : null;
   } catch (e) {
     if (S.route.name === "review") { toast(e.message); go("#/"); return; }
     if (S.route.name === "minepr") { toast(e.message); go("#/"); return; }
@@ -108,7 +102,6 @@ function render() {
   if (S.route.name === "review" && S.review) view = renderReview(S);
   else if (S.route.name === "rules") view = [masthead(), renderRules(S)];
   else if (S.route.name === "settings") view = [masthead(), renderSettings(S)];
-  else if (S.route.name === "numbers") view = [masthead(), renderNumbers(S)];
   else if (S.route.name === "minepr" && S.mine) view = renderMine(S);
   else view = [masthead(), queue(S.route.tab)];
   const mark = focusMark();
@@ -151,7 +144,6 @@ function masthead() {
         link("waiting", "#/waiting", "Waiting on others", "With your agent, CI or a reviewer, or snoozed", n("waiting")),
         link("reviewed", "#/reviewed", "Back issues", "Reviews you posted", n("done")),
         link("rules", "#/rules", "Rulebook", "The rules your agent holds a change to", S.st.rules),
-        link("numbers", "#/numbers", "The numbers", "Metrics: what Docket did, and what the agent cost"),
         link("settings", "#/settings", "Settings", "Agent, reading, policy and data"))));
 }
 
@@ -307,26 +299,17 @@ function dek(list) {
 }
 const tonight = () => { const hr = new Date().getHours(); return hr < 12 ? "this morning" : hr < 17 ? "this afternoon" : "tonight"; };
 
-// backCover is what an empty inbox shows: the issue is closed, with what the
-// last day came to, and where the rest of it is.
+// backCover is what an empty inbox shows: the issue is closed, and where the
+// rest of it is.
 function backCover(all) {
-  const r = S.today, n = (band) => all.filter((it) => it.band === band).length;
-  const did = r && (r.signed || r.answered);
+  const n = (band) => all.filter((it) => it.band === band).length;
   return h("div.back-page",
     h("div.label.ink", "The back cover"),
     h("div.closed-stamp", { role: "img", "aria-label": "Issue closed" }, "Issue closed", h("small", DAY.format(new Date()))),
-    h("p.lede", did
-      ? `In the last day you signed ${plural(r.signed, "review")} and made ${plural(r.answered, "call")}, in ${dur(r.yourTotal)} of your own time.`
-      : "Nothing is asking for you, and nothing was signed in the last day."),
-    did && h("div.tally",
-      h("div", h("div.label", "Reviews signed"), h("div.big", r.signed)),
-      h("div", h("div.label", "Calls made"), h("div.big", r.answered)),
-      h("div", h("div.label", "Your time"), h("div.big", dur(r.yourTotal))),
-      h("div", h("div.label", "Lines that needed you"), h("div.big", r.totalLines ? Math.round((r.needLines / r.totalLines) * 100) + "%" : "\u2013"))),
-    h("div.row", { class: "mid gap-m" },
+    h("p.lede", "Nothing is asking for you."),
+    (n("waiting") > 0 || n("done") > 0) && h("div.row", { class: "mid gap-m" },
       n("waiting") > 0 && h("a.btn", { href: "#/waiting" }, `Waiting on others \u00b7 ${n("waiting")}`),
-      n("done") > 0 && h("a.btn.quiet", { href: "#/reviewed" }, `Back issues \u00b7 ${n("done")}`),
-      h("a.btn.quiet", { href: "#/numbers" }, "The numbers")));
+      n("done") > 0 && h("a.btn.quiet", { href: "#/reviewed" }, `Back issues \u00b7 ${n("done")}`)));
 }
 
 function queue(tab) {

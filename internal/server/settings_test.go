@@ -1,7 +1,6 @@
 package server_test
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/devenjarvis/docket/internal/config"
@@ -46,37 +45,32 @@ func TestSettingsValidatesNewFields(t *testing.T) {
 	if code, _ := postJSON(t, ts, "/api/settings", map[string]any{"concurrency": 9}); code != 400 {
 		t.Fatalf("concurrency 9 accepted")
 	}
-	if code, _ := postJSON(t, ts, "/api/settings", map[string]any{"prices": map[string]any{"m": map[string]float64{"input": -1}}}); code != 400 {
-		t.Fatalf("a negative price accepted")
-	}
 	if code, body := postJSON(t, ts, "/api/settings", map[string]any{"concurrency": 3, "notifyOff": []string{"activity"},
-		"agentPath": []string{" /opt/bin ", ""}, "prices": map[string]any{"Big": map[string]float64{"input": 3, "output": 15}}}); code != 200 {
+		"agentPath": []string{" /opt/bin ", ""}}); code != 200 {
 		t.Fatalf("save: %d %s", code, body)
 	}
 	c, _ := config.Read()
-	if c.Workers() != 3 || c.Notifies("activity") || !c.Notifies("read") || len(c.AgentPath) != 1 || c.AgentPath[0] != "/opt/bin" || c.Prices["Big"].Output != 15 {
+	if c.Workers() != 3 || c.Notifies("activity") || !c.Notifies("read") || len(c.AgentPath) != 1 || c.AgentPath[0] != "/opt/bin" {
 		t.Fatalf("config = %+v", c)
 	}
 }
 
-func TestMetricsAndData(t *testing.T) {
+func TestData(t *testing.T) {
 	ts := serve(t)
-	var m struct {
-		Report struct {
-			Signed int
-			Empty  bool
-		}
-	}
-	if code := getJSON(t, ts, "/api/metrics?days=30", &m); code != 200 || !m.Report.Empty {
-		t.Fatalf("metrics on an empty ledger: %d %+v", code, m)
-	}
 	var d struct {
 		Parts []struct{ Path string }
 	}
 	if code := getJSON(t, ts, "/api/data", &d); code != 200 || len(d.Parts) == 0 {
 		t.Fatalf("data: %d %+v", code, d)
 	}
-	if code, body := postJSON(t, ts, "/api/ledger/clear", nil); code != 200 || !strings.Contains(body, "ok") {
-		t.Fatalf("clear: %d %s", code, body)
+	for _, p := range d.Parts {
+		if p.Path == "ledger.jsonl" || p.Path == "lenses" || p.Path == "map.json" {
+			t.Errorf("the data list still names %s", p.Path)
+		}
+	}
+	for _, gone := range []string{"/api/metrics", "/api/ledger", "/api/lenses"} {
+		if code := getJSON(t, ts, gone, &struct{}{}); code != 404 && code != 405 {
+			t.Errorf("GET %s = %d, want it gone", gone, code)
+		}
 	}
 }

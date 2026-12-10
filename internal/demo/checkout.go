@@ -1,26 +1,20 @@
 package demo
 
 import (
-	"encoding/json"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/repo"
-	"github.com/devenjarvis/docket/internal/sides"
 )
 
 // layOut fills a sample pull request's checkouts with the files the demo
 // has whole (fixtures/files/<number>): each as it is in the head checkout
 // and, in the base checkout, as it was before the sample diff. A brief's
-// context page quotes its code from them. It also saves the pull request's
-// recordings under the out directory: the demo has no code to run, so what
-// "docket sides" would have recorded is laid out with the checkouts, and a
-// brief from the fixtures holds up whichever agent writes it.
+// context page quotes its code from them.
 func layOut(ws repo.Workspace, number int, patch string) error {
 	root := fmt.Sprintf("fixtures/files/%d", number)
 	files := diff.Parse(patch)
@@ -47,11 +41,6 @@ func layOut(ws repo.Workspace, number int, patch string) error {
 	})
 	if err != nil && !os.IsNotExist(err) {
 		return err
-	}
-	for _, r := range recordings(number) {
-		if err := sides.Save(ws.Out, r); err != nil {
-			return err
-		}
 	}
 	return nil
 }
@@ -85,26 +74,4 @@ func before(head []byte, f diff.File) []byte {
 		out = append(out, lines[next-1:]...)
 	}
 	return []byte(strings.Join(out, "\n") + "\n")
-}
-
-// recordings are what "docket sides" recorded for a sample pull request, by
-// name order: fixtures/<number>.sides.json, a map from each recording's name
-// to the recording.
-func recordings(number int) []*sides.Recording {
-	var byName map[string]*sides.Recording
-	if json.Unmarshal([]byte(fixture(fmt.Sprintf("%d.sides.json", number))), &byName) != nil {
-		return nil
-	}
-	names := make([]string, 0, len(byName))
-	for name := range byName {
-		names = append(names, name)
-	}
-	sort.Strings(names)
-	out := make([]*sides.Recording, 0, len(names))
-	for _, name := range names {
-		r := byName[name]
-		r.Name = name
-		out = append(out, r)
-	}
-	return out
 }

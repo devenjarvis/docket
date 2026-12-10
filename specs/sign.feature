@@ -299,31 +299,6 @@ Feature: Deciding, signing and re-reading a review
       Then the post fails with "422 Unprocessable Entity"
       And the review's status is "ready"
 
-  Rule: R14 Posting a review records the areas of the repository the reviewer read, in their map
-    Always: a section counts as read when it is a judgment section, the reviewer spent time on it, or they spot-checked it
-    Always: an area is the top-level directory, or the first two levels under src, internal, pkg, lib, app, apps, packages, services or cmd
-
-    @SIGN-030 @unit
-    Example: Read and skipped sections
-      Given a ready review of "acme/api#7" with a judgment section on "src/delivery/deliver.ts", an unread skim section on "web/dash.tsx", and a spot-checked mechanical section on "README.md"
-      And the reviewer's map has no entry for "acme/api"
-      When the reviewer posts "COMMENT" with summary "Thanks."
-      Then the map of "acme/api" has areas "(root), src/delivery"
-      And area "src/delivery" has 1 review
-
-    @SIGN-031 @unit
-    Scenario Outline: The area a file belongs to
-      Given the file <path>
-      When its area is named
-      Then the area is <area>
-      Examples:
-        | row | path                       | area           |
-        | a   | "README.md"                | "(root)"       |
-        | b   | "src/delivery/deliver.ts"  | "src/delivery" |
-        | c   | "internal/main.go"         | "internal"     |
-        | d   | "web/dashboard/Failed.tsx" | "web"          |
-        | e   | "cmd/docket/main.go"       | "cmd/docket"   |
-
   Rule: R15 When the author pushes, the pull request is read again and the review leaves "posted"
     Always: until the new reading finishes, the queue says the pull request was pushed since it was read
     Always: the agent reading the new head is handed the earlier brief and answers

@@ -38,27 +38,6 @@ type Preparer interface {
 	Release(ctx context.Context, pr model.PR, ws Workspace)
 }
 
-// Againer is a Preparer that can check a pull request it prepared out once
-// more, so a second reader has checkouts of its own to build and run in.
-type Againer interface {
-	// PrepareAgain makes ws's Scratch and Out and checks the pull request's
-	// head out into ws.Head and ws.MergeBase into ws.Base. ws comes from
-	// Beside on a workspace Prepare returned.
-	PrepareAgain(ctx context.Context, pr model.PR, ws Workspace) error
-}
-
-// Beside returns the directories of another reader of the same pull
-// request at the same head: ws.Dir/readers/<name>, laid out like ws, with
-// ws's merge base. It creates nothing.
-func Beside(ws Workspace, name string) Workspace {
-	dir := filepath.Join(ws.Dir, "readers", name)
-	return Workspace{
-		Dir: dir, Head: filepath.Join(dir, "head"), Base: filepath.Join(dir, "base"),
-		Scratch: filepath.Join(dir, "scratch"), Out: filepath.Join(dir, "out"),
-		MergeBase: ws.MergeBase,
-	}
-}
-
 // Shower reads one file as it is at a commit, from the repository's local
 // copy, after the checkouts are gone. It is how a diff shows more of the
 // lines around a change.
@@ -220,36 +199,6 @@ func (g Git) Prepare(ctx context.Context, pr model.PR) (Workspace, string, error
 		return ws, "", err
 	}
 	return ws, d, nil
-}
-
-var _ Againer = Git{}
-
-// PrepareAgain adds worktrees for ws from the mirror Prepare already
-// fetched into.
-func (g Git) PrepareAgain(ctx context.Context, pr model.PR, ws Workspace) error {
-	if ws.MergeBase == "" {
-		return errors.New("no merge base to check out: prepare the pull request first")
-	}
-	mirror := g.mirror(pr)
-	head := pr.HeadSHA
-	if head == "" {
-		head = fmt.Sprintf("refs/docket/%d/head", pr.Number)
-	}
-	for _, d := range []string{ws.Scratch, ws.Out} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			return err
-		}
-	}
-	for _, co := range []struct{ dir, rev string }{{ws.Head, head}, {ws.Base, ws.MergeBase}} {
-		if _, err := os.Stat(filepath.Join(co.dir, ".git")); err == nil {
-			continue
-		}
-		_, _ = git(ctx, mirror, "worktree", "prune")
-		if _, err := git(ctx, mirror, "worktree", "add", "--force", "--detach", co.dir, co.rev); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // Show reads path at rev from the mirror. The mirror is a partial clone, so
