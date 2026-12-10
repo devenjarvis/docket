@@ -1110,7 +1110,7 @@ func TestINBOX_045(t *testing.T) {
 			s.NoError(w.eng.SnoozeKey(w.key, s.Str("kind"), now))
 		}).
 		When("Docket restarts on the same home", func(s *brine.Step) {
-			again = review.New(w.home, demo.GitHub{Home: w.home}, demo.Checkout{Home: w.home}, w.eng.Rules)
+			again = newEngine(t, w.home, demo.GitHub{Home: w.home}, demo.Checkout{Home: w.home})
 		}).
 		Then("the row is snoozed {snoozed}", func(s *brine.Step) {
 			s.Equal(yesno(w.snoozed(again, now)), s.Str("snoozed"))

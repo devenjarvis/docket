@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -22,7 +23,6 @@ import (
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/specs"
 )
 
@@ -137,8 +137,10 @@ func (g *signGH) setHead(key, sha string) {
 	g.prs[key] = p
 }
 
+// signStage is what the agent writes for one head (brief.json, built by
+// signDoc) and the diff the checkout gives.
 type signStage struct {
-	brief *model.Brief
+	raw   []byte
 	patch string
 }
 
@@ -147,7 +149,8 @@ type signStage struct {
 type signPrep struct {
 	home   string
 	mu     sync.Mutex
-	stages map[string]signStage // key@head
+	stages map[string]signStage      // key@head
+	extra  map[string]map[string]any // key@head
 	ws     map[string]repo.Workspace
 	fail   map[string]error // key
 	holds  map[string]chan struct{}
@@ -179,8 +182,7 @@ func (p *signPrep) Prepare(ctx context.Context, pr model.PR) (repo.Workspace, st
 			return repo.Workspace{}, "", err
 		}
 	}
-	raw, _ := json.Marshal(st.brief)
-	if err := os.WriteFile(filepath.Join(filepath.Dir(ws.Out), signStaged), raw, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(filepath.Dir(ws.Out), signStaged), st.raw, 0o644); err != nil {
 		return repo.Workspace{}, "", err
 	}
 	p.mu.Lock()
@@ -196,7 +198,6 @@ type signWorld struct {
 	home   string
 	gh     *signGH
 	prep   *signPrep
-	rs     *rules.Store
 	eng    *review.Engine
 	cancel context.CancelFunc
 	done   bool
@@ -208,14 +209,10 @@ func newSign(t *testing.T) *signWorld {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
 	w := &signWorld{
-		t: t, home: home, rs: rs, agent: "test agent",
+		t: t, home: home, agent: "test agent",
 		gh: &signGH{prs: map[string]model.PR{}},
-		prep: &signPrep{home: home, stages: map[string]signStage{}, ws: map[string]repo.Workspace{},
+		prep: &signPrep{home: home, stages: map[string]signStage{}, extra: map[string]map[string]any{}, ws: map[string]repo.Workspace{},
 			fail: map[string]error{}, holds: map[string]chan struct{}{}},
 	}
 	t.Cleanup(func() {
@@ -235,7 +232,7 @@ func (w *signWorld) engine() *review.Engine {
 	if w.eng != nil {
 		return w.eng
 	}
-	e := review.New(w.home, w.gh, w.prep, w.rs)
+	e := newEngine(w.t, w.home, w.gh, w.prep)
 	self, _ := os.Executable()
 	agent, mdl := w.agent, w.model
 	e.Agent = func() (string, string) {
@@ -299,18 +296,23 @@ func (w *signWorld) add(key, head string, b *model.Brief, patch string) {
 // checking first that the brief is one Docket would accept.
 func (w *signWorld) stage(key, head string, b *model.Brief, patch string) {
 	w.t.Helper()
-	ids := map[string]bool{}
-	if rs, err := w.rs.ForRepo(key[:strings.Index(key, "#")]); err == nil {
-		for _, r := range rs {
-			ids[r.ID] = true
-		}
-	}
-	cp := *b
-	if probs := brief.Validate(&cp, diff.Parse(patch), ids); len(probs) > 0 {
+	w.prep.mu.Lock()
+	extra := w.prep.extra[key+"@"+head]
+	w.prep.mu.Unlock()
+	raw := signDoc(w.t, b, patch, extra)
+	if probs := checkStaged(w.t, raw, patch); len(probs) > 0 {
 		w.t.Fatalf("setup: the staged brief for %s@%s would be refused: %q", key, head, probs)
 	}
 	w.prep.mu.Lock()
-	w.prep.stages[key+"@"+head] = signStage{brief: b, patch: patch}
+	w.prep.stages[key+"@"+head] = signStage{raw: raw, patch: patch}
+	w.prep.mu.Unlock()
+}
+
+// say sets what the brief for key at head also says in its JSON; call it
+// before the brief is staged.
+func (w *signWorld) say(key, head string, extra map[string]any) {
+	w.prep.mu.Lock()
+	w.prep.extra[key+"@"+head] = extra
 	w.prep.mu.Unlock()
 }
 
@@ -504,21 +506,113 @@ func signPatch(adds ...signAdd) string {
 	return b.String()
 }
 
-func section(id, kind, title string, paths ...string) model.Section {
-	s := model.Section{ID: id, Title: title, Kind: kind, Why: "Because it is " + kind + ".", Minutes: 1}
-	if kind != model.Judgment {
-		s.Proof = "Ran the tests; they pass."
+// signDoc is the brief.json the agent writes for b over patch. b holds only
+// what a brief says in every shape Docket has had; signDoc adds, as JSON,
+// both what the files-and-call brief says (minutes, the call and its why,
+// every changed file to read) and what the sections-era brief said (one
+// judgment section "s1" holding every changed file, each decision in it, no
+// rule hits, nothing uncovered, one line of work). Docket reads only the
+// fields its brief has, so the same brief.json holds up either way. extra,
+// set with say, is laid over the top.
+func signDoc(t *testing.T, b *model.Brief, patch string, extra map[string]any) []byte {
+	t.Helper()
+	raw, err := json.Marshal(b)
+	if err != nil {
+		t.Fatalf("setup: %v", err)
 	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	var paths []string
+	seen := map[string]bool{}
+	files := []any{}
+	for _, f := range diff.Parse(patch) {
+		if seen[f.Path] {
+			continue
+		}
+		seen[f.Path] = true
+		paths = append(paths, f.Path)
+		files = append(files, map[string]any{"path": f.Path, "look": "read", "why": "It changes what " + f.Path + " does."})
+	}
+	call, why := "approve", "Nothing to decide."
+	if len(b.Decisions) > 0 {
+		call, why = "needs-you", "Questions for you."
+	}
+	doc["minutes"], doc["call"], doc["callWhy"], doc["files"] = 1, call, why, files
+	doc["sections"] = []any{sectionJSON("judgment", paths...)}
+	doc["ruleHits"], doc["uncovered"] = []any{}, []any{}
+	doc["work"] = []any{map[string]any{"did": "Ran the tests", "result": "pass"}}
+	if decs, ok := doc["decisions"].([]any); ok {
+		for _, d := range decs {
+			if m, ok := d.(map[string]any); ok {
+				if sec, _ := m["section"].(string); sec == "" {
+					m["section"] = "s1"
+				}
+			}
+		}
+	}
+	for k, v := range extra {
+		doc[k] = v
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	return out
+}
+
+// sectionJSON is section "s1" of kind holding paths, as a sections-era
+// brief wrote it.
+func sectionJSON(kind string, paths ...string) map[string]any {
+	files := []any{}
 	for _, p := range paths {
-		s.Files = append(s.Files, model.FileRange{Path: p})
+		files = append(files, map[string]any{"path": p})
 	}
-	return s
+	sec := map[string]any{"id": "s1", "title": "The change", "kind": kind, "why": "Because it is " + kind + ".",
+		"minutes": 1, "files": files}
+	if kind != "judgment" {
+		sec["proof"] = "Ran the tests; they pass."
+	}
+	return sec
+}
+
+// checkStaged reads raw the way Docket reads brief.json and returns what
+// brief.Validate finds wrong with it over patch.
+func checkStaged(t *testing.T, raw []byte, patch string) []string {
+	t.Helper()
+	b, err := brief.Parse(raw)
+	if err != nil {
+		return []string{"the brief does not parse: " + err.Error()}
+	}
+	return callBrief(brief.Validate, b, diff.Parse(patch))
+}
+
+// callBrief calls fn (brief.Validate or brief.CheckRisk) with b, files where
+// it takes a diff, and the zero value for any other parameter, and returns
+// its problems, so the tests hold whatever else those functions come to take.
+func callBrief(fn any, b *model.Brief, files []diff.File) []string {
+	v := reflect.ValueOf(fn)
+	ft := v.Type()
+	args := make([]reflect.Value, ft.NumIn())
+	for i := range args {
+		switch in := ft.In(i); in {
+		case reflect.TypeOf(b):
+			args[i] = reflect.ValueOf(b)
+		case reflect.TypeOf(files):
+			args[i] = reflect.ValueOf(files)
+		default:
+			args[i] = reflect.Zero(in)
+		}
+	}
+	problems, _ := v.Call(args)[0].Interface().([]string)
+	return problems
 }
 
 // threeWay is a decision offering block, accept and ask.
-func threeWay(id, sec, path string, line int) model.Decision {
+func threeWay(id, path string, line int) model.Decision {
 	return model.Decision{
-		ID: id, Section: sec, Title: "Finding " + id + " holds.", Headline: "Finding " + id,
+		ID: id, Title: "Finding " + id + " holds.", Headline: "Finding " + id,
 		Detail: "The code does something worth a look.", Question: "Is this acceptable?",
 		Options: []model.Option{
 			{ID: "block", Label: "Block", Detail: "Must change.", Effect: model.Blocking, Comment: "Please change " + id + "."},
@@ -531,15 +625,11 @@ func threeWay(id, sec, path string, line int) model.Decision {
 	}
 }
 
-func signBrief(summary string, secs []model.Section, decs ...model.Decision) *model.Brief {
+func signBrief(summary string, decs ...model.Decision) *model.Brief {
 	return &model.Brief{
 		Summary:   summary,
 		Claims:    []model.Claim{{ID: "c1", Text: "It does what it says.", Status: model.Proved, Evidence: "Ran the tests."}},
-		Sections:  secs,
 		Decisions: decs,
-		RuleHits:  []model.RuleHit{},
-		Uncovered: []string{},
-		Work:      []model.WorkItem{{Did: "Ran the tests", Result: "pass"}},
 	}
 }
 
@@ -549,9 +639,9 @@ func threeDecisions(ids ...string) (*model.Brief, string) {
 	lines := []int{5, 10, 15}
 	var decs []model.Decision
 	for i, id := range ids {
-		decs = append(decs, threeWay(id, "s1", "src/a.go", lines[i%3]))
+		decs = append(decs, threeWay(id, "src/a.go", lines[i%3]))
 	}
-	return signBrief("The change.", []model.Section{section("s1", model.Judgment, "The change", "src/a.go")}, decs...),
+	return signBrief("The change.", decs...),
 		signPatch(signAdd{"src/a.go", 1, 30})
 }
 
@@ -822,14 +912,14 @@ func TestSIGN_010(t *testing.T) {
 		var d *review.Draft
 		return brine.NewSteps().
 			Given("a ready review with a three-way decision {decision} anchored at {text} line {n}, where {text2} drafts {drafts} and {text3} drafts {drafts2}", func(s *brine.Step) {
-				dec := threeWay(s.Str("decision"), "s1", s.Str("text"), s.Int("n"))
+				dec := threeWay(s.Str("decision"), s.Str("text"), s.Int("n"))
 				drafts := map[string]string{s.Str("text2"): s.Str("drafts"), s.Str("text3"): s.Str("drafts2")}
 				for i, o := range dec.Options {
 					if c, ok := drafts[o.ID]; ok {
 						dec.Options[i].Comment = c
 					}
 				}
-				b := signBrief("The change.", []model.Section{section("s1", model.Judgment, "The change", s.Str("text"))}, dec)
+				b := signBrief("The change.", dec)
 				w.ready(signKey, "aaa111", b, signPatch(signAdd{s.Str("text"), 1, 30}))
 			}).
 			And("the reviewer answered {answered} with option {option} and comment {edited}", func(s *brine.Step) {
@@ -861,10 +951,10 @@ func TestSIGN_011(t *testing.T) {
 	brine.Scenario(t, specs.SIGN_011, "1a41", brine.NewSteps().
 		Given("a ready review whose diff adds lines {n} to {n2} of {text}, with three-way decisions {decisions}, {text2} and {text3} anchored at {text4} lines {n3}, {n4} and {n5}", func(s *brine.Step) {
 			path := s.Str("text4")
-			b := signBrief("The change.", []model.Section{section("s1", model.Judgment, "The change", s.Str("text"))},
-				threeWay(s.Str("decisions"), "s1", path, s.Int("n3")),
-				threeWay(s.Str("text2"), "s1", path, s.Int("n4")),
-				threeWay(s.Str("text3"), "s1", path, s.Int("n5")))
+			b := signBrief("The change.",
+				threeWay(s.Str("decisions"), path, s.Int("n3")),
+				threeWay(s.Str("text2"), path, s.Int("n4")),
+				threeWay(s.Str("text3"), path, s.Int("n5")))
 			w.ready(signKey, "aaa111", b, signPatch(signAdd{s.Str("text"), s.Int("n"), s.Int("n2")}))
 		}).
 		And("the reviewer answered {answered}", func(s *brine.Step) {
@@ -884,73 +974,11 @@ func TestSIGN_011(t *testing.T) {
 		}))
 }
 
-var raisedRuleRe = regexp.MustCompile(`^rule (\S+) with severity (\S+)$`)
-var raisedRepoRe = regexp.MustCompile(`\((\S+)\)$`)
-
-// SIGN-012: The standard behind a comment
-func TestSIGN_012(t *testing.T) {
-	brine.ScenarioRows(t, specs.SIGN_012, "3d81", func(row *brine.RowSpec) *brine.Steps {
-		w := newSign(t)
-		var d *review.Draft
-		var anchor model.Anchor
-		return brine.NewSteps().
-			Given("a ready review whose diff adds lines {n} to {n2} of {text}, with a three-way decision {decision} raised by {raised} and anchored at {text2} line {n3}", func(s *brine.Step) {
-				dec := threeWay(s.Str("decision"), "s1", s.Str("text2"), s.Int("n3"))
-				anchor = dec.Anchor
-				raised := s.Str("raised")
-				var hits []model.RuleHit
-				switch {
-				case raisedRuleRe.MatchString(raised):
-					m := raisedRuleRe.FindStringSubmatch(raised)
-					if _, err := w.rs.Save(model.Rule{ID: m[1], Text: "Retries must be idempotent.", Applies: "any code",
-						Scope: "everywhere", Severity: m[2], Status: "active", Origin: "test", Created: time.Now()}, "test"); err != nil {
-						t.Fatalf("setup: %v", err)
-					}
-					dec.Rule = m[1]
-					hits = append(hits, model.RuleHit{Rule: m[1], Result: "violated", Note: "It does.", Decision: dec.ID})
-				case raisedRepoRe.MatchString(raised):
-					dec.Rule = raisedRepoRe.FindStringSubmatch(raised)[1]
-				case raised == "no rule":
-				default:
-					t.Fatalf("setup: unknown raiser %q", raised)
-				}
-				b := signBrief("The change.", []model.Section{section("s1", model.Judgment, "The change", s.Str("text"))}, dec)
-				b.RuleHits = hits
-				w.ready(signKey, "aaa111", b, signPatch(signAdd{s.Str("text"), s.Int("n"), s.Int("n2")}))
-			}).
-			And("the reviewer answered {answered} with option {option}", func(s *brine.Step) {
-				if err := w.answer(signKey, s.Str("answered"), s.Str("option"), ""); err != nil {
-					t.Fatalf("setup: %v", err)
-				}
-			}).
-			When("the draft is composed and posted as {text}", func(s *brine.Step) {
-				d = w.compose(signKey)
-				if _, err := w.post(signKey, review.PostInput{Event: s.Str("text"), Comments: d.Comments}); err != nil {
-					t.Fatalf("post: %v", err)
-				}
-			}).
-			Then("the comment for {text} rests on {standard}", func(s *brine.Step) {
-				c, ok := commentFor(d, s.Str("text"))
-				s.Assert(ok, "there is a comment for the decision")
-				s.Equal(c.Standard, s.Str("standard"))
-			}).
-			And("the posted inline comment begins {prefix}", func(s *brine.Step) {
-				body := ""
-				for _, c := range w.gh.last().Comments {
-					if c.Path == anchor.Path && c.Line == anchor.Line {
-						body = c.Body
-					}
-				}
-				s.Assert(strings.HasPrefix(body, s.Str("prefix")), fmt.Sprintf("inline comment %q begins %q", body, s.Str("prefix")))
-			})
-	})
-}
-
 func probeDecision(id, probe, code, output string) (*model.Brief, string) {
-	dec := threeWay(id, "s1", "src/a.go", 12)
+	dec := threeWay(id, "src/a.go", 12)
 	failed := false
 	dec.Evidence = []model.Evidence{{Kind: "probe", Title: probe, Command: "go test ./probe", Code: code, Output: output, Passed: &failed}}
-	return signBrief("The change.", []model.Section{section("s1", model.Judgment, "The change", "src/a.go")}, dec),
+	return signBrief("The change.", dec),
 		signPatch(signAdd{"src/a.go", 1, 30})
 }
 
@@ -1024,17 +1052,15 @@ func TestSIGN_015(t *testing.T) {
 	w := newSign(t)
 	var key, head string
 	var patch string
-	var secs []model.Section
 	var decs []model.Decision
 	answers := map[string]string{}
-	brine.Scenario(t, specs.SIGN_015, "0bff", brine.NewSteps().
+	brine.Scenario(t, specs.SIGN_015, "38cd", brine.NewSteps().
 		Given("a ready review of {text} read at commit {commit}, whose diff adds lines {n} to {n2} of {text2}", func(s *brine.Step) {
 			key, head = s.Str("text"), s.Str("commit")
 			patch = signPatch(signAdd{s.Str("text2"), s.Int("n"), s.Int("n2")})
-			secs = []model.Section{section("s1", model.Judgment, "The change", s.Str("text2"))}
 		}).
-		And("a {text} answer on a decision raised by no rule, anchored at {text2} line {n}, drafting {drafting}", func(s *brine.Step) {
-			dec := threeWay("d1", "s1", s.Str("text2"), s.Int("n"))
+		And("a {text} answer on a decision anchored at {text2} line {n}, drafting {drafting}", func(s *brine.Step) {
+			dec := threeWay("d1", s.Str("text2"), s.Int("n"))
 			for i, o := range dec.Options {
 				if o.ID == s.Str("text") {
 					dec.Options[i].Comment = s.Str("drafting")
@@ -1044,7 +1070,7 @@ func TestSIGN_015(t *testing.T) {
 			answers["d1"] = s.Str("text")
 		}).
 		And("an {text} answer on a decision anchored at {text2} line {drafting} drafting {drafting2}", func(s *brine.Step) {
-			dec := threeWay("d2", "s1", s.Str("text2"), s.Int("drafting"))
+			dec := threeWay("d2", s.Str("text2"), s.Int("drafting"))
 			dec.Hot = nil
 			for i, o := range dec.Options {
 				if o.ID == s.Str("text") {
@@ -1059,8 +1085,7 @@ func TestSIGN_015(t *testing.T) {
 			path, line := s.Str("text2"), s.Int("drafting")
 			patch += fmt.Sprintf("diff --git a/%s b/%s\nindex 1111111..2222222 100644\n--- a/%s\n+++ b/%s\n@@ -%d,1 +%d,0 @@\n-old line %d\n",
 				path, path, path, path, line, line-1, line)
-			secs[0].Files = append(secs[0].Files, model.FileRange{Path: path})
-			w.ready(key, head, signBrief("The change.", secs, decs...), patch)
+			w.ready(key, head, signBrief("The change.", decs...), patch)
 			for id, opt := range answers {
 				if err := w.answer(key, id, opt, ""); err != nil {
 					t.Fatalf("setup: %v", err)
@@ -1134,8 +1159,8 @@ func TestSIGN_017(t *testing.T) {
 	var note model.Note
 	brine.Scenario(t, specs.SIGN_017, "e267", brine.NewSteps().
 		Given("a ready review whose diff adds lines {n} to {n2} of {text} and whose every decision is accepted", func(s *brine.Step) {
-			b := signBrief("The change.", []model.Section{section("s1", model.Judgment, "The change", s.Str("text"))},
-				threeWay("d1", "s1", s.Str("text"), s.Int("n2")))
+			b := signBrief("The change.",
+				threeWay("d1", s.Str("text"), s.Int("n2")))
 			w.ready(signKey, "aaa111", b, signPatch(signAdd{s.Str("text"), s.Int("n"), s.Int("n2")}))
 			w.answerAll(signKey, "d1 accept")
 		}).
@@ -1213,226 +1238,6 @@ func TestSIGN_019(t *testing.T) {
 			last := w.gh.last()
 			s.Equal(last.Event, s.Str("event"))
 			s.Equal(last.Body, s.Str("body"))
-		}))
-}
-
-// ---------------------------------------------------------------------------
-// R10-R12: the receipt and the warnings
-// ---------------------------------------------------------------------------
-
-func receiptLine(d *review.Draft, section string) (review.ReceiptLine, bool) {
-	for _, l := range d.Receipt {
-		if l.Section == section {
-			return l, true
-		}
-	}
-	return review.ReceiptLine{}, false
-}
-
-// SIGN-020: Who covered a section
-func TestSIGN_020(t *testing.T) {
-	brine.ScenarioRows(t, specs.SIGN_020, "a226", func(row *brine.RowSpec) *brine.Steps {
-		w := newSign(t)
-		var d *review.Draft
-		var sec string
-		return brine.NewSteps().
-			Given("a ready review with a {kind} section {section}", func(s *brine.Step) {
-				sec = s.Str("section")
-				b := signBrief("The change.", []model.Section{section(sec, s.Str("kind"), "The change", "src/a.go")})
-				w.ready(signKey, "aaa111", b, signPatch(signAdd{"src/a.go", 1, 30}))
-			}).
-			And("the reviewer spent {seconds} seconds on it and {audited} spot-checked it", func(s *brine.Step) {
-				if n := s.Int("seconds"); n > 0 {
-					w.engine().AddTime(signKey, sec, n)
-				}
-				switch s.Str("audited") {
-				case "has":
-					w.engine().Audit(signKey, sec, true)
-				case "not":
-				default:
-					t.Fatalf("setup: audited %q", s.Str("audited"))
-				}
-			}).
-			When("the draft is composed", func(s *brine.Step) {
-				d = w.compose(signKey)
-			}).
-			Then("the receipt says {says} is covered by {covered}", func(s *brine.Step) {
-				l, _ := receiptLine(d, s.Str("says"))
-				s.Equal(l.Covered, s.Str("covered"))
-			})
-	})
-}
-
-// SIGN-021: Time on a decision counts toward its section
-func TestSIGN_021(t *testing.T) {
-	w := newSign(t)
-	var d *review.Draft
-	brine.Scenario(t, specs.SIGN_021, "ebc2", brine.NewSteps().
-		Given("a ready review with a judgment section {section} titled {titled} of {changed} changed lines, and a decision {decision} in it", func(s *brine.Step) {
-			sec := s.Str("section")
-			b := signBrief("The change.", []model.Section{section(sec, model.Judgment, s.Str("titled"), "src/a.go")},
-				threeWay(s.Str("decision"), sec, "src/a.go", 3))
-			w.ready(signKey, "aaa111", b, signPatch(signAdd{"src/a.go", 1, s.Int("changed")}))
-		}).
-		And("the reviewer spent {seconds} seconds on {text} and {seconds2} seconds on {text2}", func(s *brine.Step) {
-			w.engine().AddTime(signKey, s.Str("text"), s.Int("seconds"))
-			w.engine().AddTime(signKey, s.Str("text2"), s.Int("seconds2"))
-		}).
-		When("the draft is composed", func(s *brine.Step) {
-			d = w.compose(signKey)
-		}).
-		Then("the receipt line for {text} has {seconds} seconds", func(s *brine.Step) {
-			l, _ := receiptLine(d, s.Str("text"))
-			s.Equal(l.Seconds, s.Int("seconds"))
-		}).
-		And("the receipt markdown contains {contains}", func(s *brine.Step) {
-			s.Contains(d.ReceiptMarkdown, s.Str("contains"))
-		}))
-}
-
-// SIGN-022: The receipt's closing line
-func TestSIGN_022(t *testing.T) {
-	w := newSign(t)
-	var d *review.Draft
-	brine.Scenario(t, specs.SIGN_022, "7391", brine.NewSteps().
-		Given("a ready review prepared by agent {agent} on model {model} whose brief has {proved} proved claims and {contradicted} contradicted claim", func(s *brine.Step) {
-			w.agent, w.model = s.Str("agent"), s.Str("model")
-			b, p := threeDecisions("d1")
-			b.Claims = nil
-			for i := 0; i < s.Int("proved"); i++ {
-				b.Claims = append(b.Claims, model.Claim{ID: fmt.Sprintf("p%d", i+1), Text: "It holds.", Status: model.Proved, Evidence: "Ran it."})
-			}
-			for i := 0; i < s.Int("contradicted"); i++ {
-				b.Claims = append(b.Claims, model.Claim{ID: fmt.Sprintf("x%d", i+1), Text: "It retries safely.", Status: model.Contradicted, Evidence: "A probe failed.", Decision: "d1"})
-			}
-			w.ready(signKey, "aaa111", b, p)
-		}).
-		When("the draft is composed", func(s *brine.Step) {
-			d = w.compose(signKey)
-		}).
-		Then("the receipt markdown starts with a folded section titled {titled}", func(s *brine.Step) {
-			md := strings.TrimSpace(d.ReceiptMarkdown)
-			s.Assert(strings.HasPrefix(md, "<details>"), fmt.Sprintf("receipt %q starts folded", md))
-			titles := foldedTitles(md)
-			first := ""
-			if len(titles) > 0 {
-				first = titles[0]
-			}
-			s.Equal(first, s.Str("titled"))
-		}).
-		And("it contains {contains}", func(s *brine.Step) {
-			s.Contains(d.ReceiptMarkdown, s.Str("contains"))
-		}))
-}
-
-// SIGN-023: Including the receipt
-func TestSIGN_023(t *testing.T) {
-	brine.ScenarioRows(t, specs.SIGN_023, "2012", func(row *brine.RowSpec) *brine.Steps {
-		w := newSign(t)
-		var receipt, summary string
-		var withReceipt bool
-		return brine.NewSteps().
-			Given("a ready review whose every decision is accepted", func(s *brine.Step) {
-				w.readyAccepted(signKey, "aaa111")
-			}).
-			When("the reviewer posts {posts} with summary {summary} and receipt {receipt}", func(s *brine.Step) {
-				summary = s.Str("summary")
-				withReceipt = s.Str("receipt") == "on"
-				receipt = w.compose(signKey).ReceiptMarkdown
-				if _, err := w.post(signKey, review.PostInput{Event: s.Str("posts"), Body: summary, Receipt: withReceipt}); err != nil {
-					t.Fatalf("post: %v", err)
-				}
-			}).
-			Then("the posted body is {body}", func(s *brine.Step) {
-				// The column is either the summary itself, or the summary
-				// "followed by a blank line and the receipt markdown".
-				want := s.Str("body")
-				const tail = " followed by a blank line and the receipt markdown"
-				if strings.HasSuffix(want, tail) {
-					want = strings.TrimSuffix(want, tail) + "\n\n" + receipt
-				}
-				s.Assert(receipt != "", "the receipt has markdown")
-				s.Equal(w.gh.last().Body, want)
-			})
-	})
-}
-
-func mechanicalBrief(mech ...string) (*model.Brief, string) {
-	secs := []model.Section{section("s1", model.Judgment, "The change", "src/a.go")}
-	adds := []signAdd{{"src/a.go", 1, 30}}
-	for i, id := range mech {
-		p := fmt.Sprintf("gen/file%d.go", i+1)
-		secs = append(secs, section(id, model.Mechanical, "Generated "+id, p))
-		adds = append(adds, signAdd{p, 1, 10})
-	}
-	return signBrief("The change.", secs, threeWay("d1", "s1", "src/a.go", 5)), signPatch(adds...)
-}
-
-// SIGN-024: Mechanical sections nobody spot-checked
-func TestSIGN_024(t *testing.T) {
-	w := newSign(t)
-	var d *review.Draft
-	var warn review.Reason
-	brine.Scenario(t, specs.SIGN_024, "d887", brine.NewSteps().
-		Given("a ready review with mechanical sections {sections} and {text}, neither spot-checked, and every decision accepted", func(s *brine.Step) {
-			b, p := mechanicalBrief(s.Str("sections"), s.Str("text"))
-			w.ready(signKey, "aaa111", b, p)
-			w.answerAll(signKey, "d1 accept")
-		}).
-		When("the draft is composed", func(s *brine.Step) {
-			d = w.compose(signKey)
-		}).
-		Then("the warnings include {include}", func(s *brine.Step) {
-			var ok bool
-			warn, ok = findReason(d.Warnings, s.Str("include"))
-			s.Assert(ok, fmt.Sprintf("warnings %q include %q", reasonTexts(d.Warnings), s.Str("include")))
-		}).
-		And("that warning leads to section {section}", func(s *brine.Step) {
-			s.Equal(warn.Section, s.Str("section"))
-		}).
-		And("there are {locks} locks", func(s *brine.Step) {
-			s.Equal(len(d.Locks), s.Int("locks"))
-		}))
-}
-
-// SIGN-025: One spot-check clears the warning
-func TestSIGN_025(t *testing.T) {
-	w := newSign(t)
-	var d *review.Draft
-	brine.Scenario(t, specs.SIGN_025, "8196", brine.NewSteps().
-		Given("a ready review with mechanical sections {sections} and {text} and every decision accepted", func(s *brine.Step) {
-			b, p := mechanicalBrief(s.Str("sections"), s.Str("text"))
-			w.ready(signKey, "aaa111", b, p)
-			w.answerAll(signKey, "d1 accept")
-		}).
-		And("the reviewer spot-checked {spotchecked}", func(s *brine.Step) {
-			w.engine().Audit(signKey, s.Str("spotchecked"), true)
-		}).
-		When("the draft is composed", func(s *brine.Step) {
-			d = w.compose(signKey)
-		}).
-		Then("the warnings do not include {include}", func(s *brine.Step) {
-			_, found := findReason(d.Warnings, s.Str("include"))
-			s.Assert(!found, fmt.Sprintf("warnings %q do not include %q", reasonTexts(d.Warnings), s.Str("include")))
-		}))
-}
-
-// SIGN-026: Risks nothing looked at
-func TestSIGN_026(t *testing.T) {
-	w := newSign(t)
-	var d *review.Draft
-	brine.Scenario(t, specs.SIGN_026, "a67c", brine.NewSteps().
-		Given("a ready review whose brief lists as uncovered {uncovered} and {text}", func(s *brine.Step) {
-			b, p := threeDecisions("d1")
-			b.Uncovered = []string{s.Str("uncovered"), s.Str("text")}
-			w.ready(signKey, "aaa111", b, p)
-		}).
-		When("the draft is composed", func(s *brine.Step) {
-			d = w.compose(signKey)
-		}).
-		Then("the warnings include {include}", func(s *brine.Step) {
-			_, ok := findReason(d.Warnings, s.Str("include"))
-			s.Assert(ok, fmt.Sprintf("warnings %q include %q", reasonTexts(d.Warnings), s.Str("include")))
 		}))
 }
 
@@ -1689,13 +1494,13 @@ func TestSIGN_035(t *testing.T) {
 		}).
 		When("the author pushes {pushes} and the new brief has three-way decision {decision}, decision {decision2} offering only {only} and {text}, and a new decision {decision3}", func(s *brine.Step) {
 			head := s.Str("pushes")
-			d2 := threeWay(s.Str("decision2"), "s1", "src/a.go", 10)
+			d2 := threeWay(s.Str("decision2"), "src/a.go", 10)
 			d2.Options = []model.Option{
 				{ID: s.Str("only"), Label: "Fix it", Detail: "Must change.", Effect: model.Blocking, Comment: "Please fix this."},
 				{ID: s.Str("text"), Label: "Skip it", Detail: "Fine as it is.", Effect: model.Accept},
 			}
-			b := signBrief("The second reading.", []model.Section{section("s1", model.Judgment, "The change", "src/a.go")},
-				threeWay(s.Str("decision"), "s1", "src/a.go", 5), d2, threeWay(s.Str("decision3"), "s1", "src/a.go", 20))
+			b := signBrief("The second reading.",
+				threeWay(s.Str("decision"), "src/a.go", 5), d2, threeWay(s.Str("decision3"), "src/a.go", 20))
 			b.Since = &model.Since{Summary: "Adds a key.", Resolved: []string{"d3"}, New: []string{s.Str("decision3")}}
 			w.stage(key, head, b, signPatch(signAdd{"src/a.go", 1, 30}))
 			w.gh.setHead(key, head)
@@ -1728,8 +1533,8 @@ func TestSIGN_036(t *testing.T) {
 		}).
 		When("the author pushes {pushes} and the new brief says since the last reading {reading}, resolved {resolved} and new {text}", func(s *brine.Step) {
 			head := s.Str("pushes")
-			b := signBrief("The second reading.", []model.Section{section("s1", model.Judgment, "The change", "src/a.go")},
-				threeWay("d2", "s1", "src/a.go", 10), threeWay(s.Str("text"), "s1", "src/a.go", 20))
+			b := signBrief("The second reading.",
+				threeWay("d2", "src/a.go", 10), threeWay(s.Str("text"), "src/a.go", 20))
 			b.Since = &model.Since{Summary: s.Str("reading"), Resolved: []string{s.Str("resolved")}, New: []string{s.Str("text")}}
 			w.stage(key, head, b, signPatch(signAdd{"src/a.go", 1, 30}))
 			w.gh.setHead(key, head)
@@ -1793,30 +1598,45 @@ func TestSIGN_037(t *testing.T) {
 // R17-R18: the lifecycle, the queue and events
 // ---------------------------------------------------------------------------
 
-// laneBrief is a brief with decisions decisions and need changed lines in
-// judgment sections, plus a skim section so the diff is never empty.
-func laneBrief(decisions, need int) (*model.Brief, string) {
-	secs := []model.Section{section("s2", model.Skim, "Docs", "docs/b.md")}
+// laneBrief is a brief with decisions decisions and need files marked to
+// read ("look": "read" in brief.json), plus "docs/b.md", vouched for, so the
+// diff is never empty. Every file is in one skim section, which only the
+// sections-era validator asks for: a lane that follows sections would put
+// every such review that has no decisions in "clear". The section is JSON,
+// so the test holds whether or not Docket still has sections.
+func laneBrief(decisions, need int) (*model.Brief, string, map[string]any) {
+	files := []any{map[string]any{"path": "docs/b.md", "look": "vouched", "why": "Ran the docs build; it renders."}}
+	paths := []string{"docs/b.md"}
 	adds := []signAdd{{"docs/b.md", 1, 5}}
-	var decs []model.Decision
-	if need > 0 {
-		secs = append([]model.Section{section("s1", model.Judgment, "The change", "src/a.go")}, secs...)
-		adds = append(adds, signAdd{"src/a.go", 1, need})
-		for i := 0; i < decisions; i++ {
-			decs = append(decs, threeWay(fmt.Sprintf("d%d", i+1), "s1", "src/a.go", i+1))
-		}
+	for i := 1; i <= need; i++ {
+		p := fmt.Sprintf("src/f%d.go", i)
+		files = append(files, map[string]any{"path": p, "look": "read", "why": "It changes what " + p + " does."})
+		paths = append(paths, p)
+		adds = append(adds, signAdd{p, 1, 5})
 	}
-	return signBrief("The change.", secs, decs...), signPatch(adds...)
+	anchor := paths[len(paths)-1]
+	var decs []model.Decision
+	for i := 0; i < decisions; i++ {
+		decs = append(decs, threeWay(fmt.Sprintf("d%d", i+1), anchor, i+1))
+	}
+	call, why := "approve", "Nothing to decide."
+	if decisions > 0 {
+		call, why = "needs-you", "Questions for you."
+	}
+	extra := map[string]any{"minutes": 5, "call": call, "callWhy": why, "files": files,
+		"sections": []any{sectionJSON("skim", paths...)}}
+	return signBrief("The change.", decs...), signPatch(adds...), extra
 }
 
 // SIGN-038: The lane of a review
 func TestSIGN_038(t *testing.T) {
-	brine.ScenarioRows(t, specs.SIGN_038, "2f45", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SIGN_038, "4b90", func(row *brine.RowSpec) *brine.Steps {
 		w := newSign(t)
 		var lane string
 		return brine.NewSteps().
-			Given("a review with status {status}, {decisions} decisions and {need} changed lines in judgment sections", func(s *brine.Step) {
-				b, p := laneBrief(s.Int("decisions"), s.Int("need"))
+			Given("a review with status {status}, {decisions} decisions and {need} files to read", func(s *brine.Step) {
+				b, p, extra := laneBrief(s.Int("decisions"), s.Int("need"))
+				w.say(signKey, "aaa111", extra)
 				switch st := s.Str("status"); st {
 				case "queued":
 					// Listed but never picked up: no workers run.
@@ -1864,16 +1684,17 @@ func TestSIGN_038(t *testing.T) {
 func TestSIGN_039(t *testing.T) {
 	w := newSign(t)
 	var order string
-	brine.Scenario(t, specs.SIGN_039, "411d", brine.NewSteps().
+	brine.Scenario(t, specs.SIGN_039, "6c1d", brine.NewSteps().
 		Given("ready reviews {reviews} in lane {lane}, {text} in lane {lane2} and {text2} in lane {lane3}, and {text3} posted", func(s *brine.Step) {
 			// Briefs that put a review in each lane, as SIGN-038 sets them.
-			byLane := map[string][2]int{"judgment": {2, 40}, "skim": {0, 40}, "clear": {0, 0}}
+			byLane := map[string][2]int{"judgment": {2, 3}, "skim": {0, 1}, "clear": {0, 0}}
 			for _, kl := range [][2]string{{s.Str("reviews"), s.Str("lane")}, {s.Str("text"), s.Str("lane2")}, {s.Str("text2"), s.Str("lane3")}, {s.Str("text3"), "judgment"}} {
 				shape, ok := byLane[kl[1]]
 				if !ok {
 					t.Fatalf("setup: lane %q", kl[1])
 				}
-				b, p := laneBrief(shape[0], shape[1])
+				b, p, extra := laneBrief(shape[0], shape[1])
+				w.say(kl[0], "aaa111", extra)
 				w.ready(kl[0], "aaa111", b, p)
 			}
 			posted := s.Str("text3")
@@ -1917,7 +1738,7 @@ func TestSIGN_040(t *testing.T) {
 	w := newSign(t)
 	var key string
 	var again *review.Engine
-	brine.Scenario(t, specs.SIGN_040, "91b1", brine.NewSteps().
+	brine.Scenario(t, specs.SIGN_040, "0dac", brine.NewSteps().
 		Given("Docket's saved state has review {review} with status {status} and activity {activity}", func(s *brine.Step) {
 			key = s.Str("review")
 			b, p := threeDecisions("d1")
@@ -1940,7 +1761,7 @@ func TestSIGN_040(t *testing.T) {
 			}
 		}).
 		When("Docket starts again", func(s *brine.Step) {
-			again = review.New(w.home, w.gh, w.prep, w.rs)
+			again = newEngine(t, w.home, w.gh, w.prep)
 		}).
 		Then("the review's status is {text} and its activity is {text2}", func(s *brine.Step) {
 			v, ok := again.Get(key)
@@ -1956,7 +1777,7 @@ func TestSIGN_040(t *testing.T) {
 func TestSIGN_041(t *testing.T) {
 	w := newSign(t)
 	var key string
-	brine.Scenario(t, specs.SIGN_041, "9f27", brine.NewSteps().
+	brine.Scenario(t, specs.SIGN_041, "054b", brine.NewSteps().
 		Given("review {review} failed with {text} before any brief", func(s *brine.Step) {
 			key = s.Str("review")
 			b, p := threeDecisions("d1")

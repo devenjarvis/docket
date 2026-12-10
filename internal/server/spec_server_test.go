@@ -14,7 +14,6 @@ import (
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/internal/server"
 	"github.com/devenjarvis/docket/specs"
 )
@@ -42,10 +41,8 @@ func must(err error) {
 func newAPI(t *testing.T) *apiWorld {
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
-	rs, err := rules.Open(home)
-	must(err)
 	g := demo.GitHub{Home: home}
-	eng := review.New(home, g, demo.Checkout{Home: home}, rs)
+	eng := newEngine(t, home, g, demo.Checkout{Home: home})
 	eng.Inbox = g
 	cfg := func() config.Config { c, _ := config.Read(); return c }
 	eng.RepoOff = func(r string) bool { return cfg().RepoOff(r) }
@@ -53,7 +50,7 @@ func newAPI(t *testing.T) *apiWorld {
 	eng.SelfMode = func(r string) string { return cfg().SelfIn(r) }
 	eng.RunCode = func(r string) bool { return cfg().RunsIn(r) }
 	must(eng.Sync(context.Background()))
-	srv := server.New(eng, rs, home)
+	srv := newServer(t, eng, home)
 	// A settings change resyncs in the background: let it finish before the
 	// home directory is removed.
 	t.Cleanup(srv.Wait)
@@ -279,7 +276,7 @@ func TestAPI_006(t *testing.T) {
 
 // API-007: Defaults in the state
 func TestAPI_007(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_007, "b82c", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_007, "bd97", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		var cfg map[string]any
 		return brine.NewSteps().

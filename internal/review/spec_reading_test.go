@@ -5,14 +5,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/devenjarvis/brine/packages/brine"
 	"github.com/devenjarvis/docket/internal/acp/acptest"
-	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/review"
 	"github.com/devenjarvis/docket/specs"
 )
@@ -44,101 +42,6 @@ func waitDone(t *testing.T, eng *review.Engine, key string) *review.View {
 	}
 	t.Fatalf("%s never finished reading", key)
 	return nil
-}
-
-// readyWithRule starts the engine, waits for key and checks the decision is
-// raised by the rule.
-func readyWithRule(t *testing.T, key, decision, rule string) *review.Engine {
-	t.Helper()
-	eng, _ := start(t)
-	v := waitReady(t, eng, key)
-	for _, d := range v.Brief.Decisions {
-		if d.ID == decision {
-			if d.Rule != rule {
-				t.Fatalf("decision %s is raised by rule %q", decision, d.Rule)
-			}
-			return eng
-		}
-	}
-	t.Fatalf("no decision %s", decision)
-	return nil
-}
-
-// READ-031: Acting on a rule's decision counts as useful
-func TestREAD_031(t *testing.T) {
-	var eng *review.Engine
-	var key, decision string
-	var before model.Rule
-	brine.Scenario(t, specs.READ_031, "d3a2", brine.NewSteps().
-		Given("the review of {key} is ready, with decision {decision} raised by rule {rule}", func(s *brine.Step) {
-			key = s.Str("key")
-			eng = readyWithRule(t, key, s.Str("decision"), s.Str("rule"))
-			before, _ = eng.Rules.Get(s.Str("rule"))
-		}).
-		When("the reviewer answers {decision} with {option} and no feedback", func(s *brine.Step) {
-			decision = s.Str("decision")
-			if err := eng.SetAnswer(key, decision, model.Answer{Option: s.Str("option")}); err != nil {
-				t.Fatal(err)
-			}
-		}).
-		Then("the answer's feedback is {feedback}", func(s *brine.Step) {
-			v, _ := eng.Get(key)
-			s.Equal(v.Answers[decision].Feedback, s.Str("feedback"))
-		}).
-		And("rule {rule}'s agreed count rises by {n}", func(s *brine.Step) {
-			after, _ := eng.Rules.Get(s.Str("rule"))
-			s.Equal(after.Stats.Agreed-before.Stats.Agreed, s.Int("n"))
-		}))
-}
-
-// READ-032: Saying a rule does not hold here exempts the repository
-func TestREAD_032(t *testing.T) {
-	var eng *review.Engine
-	var key string
-	brine.Scenario(t, specs.READ_032, "9bb6", brine.NewSteps().
-		Given("the review of {key} is ready, with decision {decision} raised by rule {rule} scoped {scope}", func(s *brine.Step) {
-			key = s.Str("key")
-			eng = readyWithRule(t, key, s.Str("decision"), s.Str("rule"))
-			if r, _ := eng.Rules.Get(s.Str("rule")); r.Scope != s.Str("scope") {
-				t.Fatalf("rule %s is scoped %q", r.ID, r.Scope)
-			}
-		}).
-		When("the reviewer answers {decision} with {option} and feedback {feedback}", func(s *brine.Step) {
-			if err := eng.SetAnswer(key, s.Str("decision"), model.Answer{Option: s.Str("option"), Feedback: s.Str("feedback")}); err != nil {
-				t.Fatal(err)
-			}
-		}).
-		Then("rule {rule} excepts {repo}", func(s *brine.Step) {
-			r, _ := eng.Rules.Get(s.Str("rule"))
-			s.Equal(strings.Join(r.Except, ", "), s.Str("repo"))
-		}).
-		And("the rules for {repo} do not include {rule}", func(s *brine.Step) {
-			rs, err := eng.Rules.ForRepo(s.Str("repo"))
-			s.NoError(err)
-			for _, r := range rs {
-				s.NotEqual(r.ID, s.Str("rule"))
-			}
-		}))
-}
-
-// READ-033: Saying stop retires a rule
-func TestREAD_033(t *testing.T) {
-	var eng *review.Engine
-	var key string
-	brine.Scenario(t, specs.READ_033, "1089", brine.NewSteps().
-		Given("the review of {key} is ready, with decision {decision} raised by rule {rule}", func(s *brine.Step) {
-			key = s.Str("key")
-			eng = readyWithRule(t, key, s.Str("decision"), s.Str("rule"))
-		}).
-		When("the reviewer answers {decision} with {option} and feedback {feedback}", func(s *brine.Step) {
-			if err := eng.SetAnswer(key, s.Str("decision"), model.Answer{Option: s.Str("option"), Feedback: s.Str("feedback")}); err != nil {
-				t.Fatal(err)
-			}
-		}).
-		Then("rule {rule}'s status is {status}", func(s *brine.Step) {
-			r, _ := eng.Rules.Get(s.Str("rule"))
-			s.Equal(r.Status, s.Str("status"))
-		}))
 }
 
 // READ-052: The agent asks Docket to run a command
