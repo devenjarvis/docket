@@ -17,77 +17,18 @@ import (
 
 	"github.com/devenjarvis/docket/internal/acp"
 	"github.com/devenjarvis/docket/internal/config"
-	"github.com/devenjarvis/docket/internal/ledger"
-	"github.com/devenjarvis/docket/internal/lens"
 	"github.com/devenjarvis/docket/internal/model"
-	"github.com/devenjarvis/docket/internal/review"
 )
 
-// The Settings page's routes: metrics, the per-repository policy, what is
-// on disk, the log, and a check that the agent starts.
+// The Settings page's routes: the per-repository policy, what is on disk,
+// the log, and a check that the agent starts.
 func (s *Server) settingsRoutes() {
-	s.mux.HandleFunc("GET /api/metrics", s.metrics)
 	s.mux.HandleFunc("GET /api/repos", s.repos)
 	s.mux.HandleFunc("POST /api/repo", s.setRepo)
 	s.mux.HandleFunc("GET /api/data", s.data)
 	s.mux.HandleFunc("GET /api/logtail", s.logTail)
 	s.mux.HandleFunc("POST /api/sweep", s.sweep)
-	s.mux.HandleFunc("GET /api/ledger", s.ledgerRaw)
-	s.mux.HandleFunc("POST /api/ledger/clear", s.ledgerClear)
 	s.mux.HandleFunc("POST /api/agent/check", s.checkAgent)
-	s.mux.HandleFunc("GET /api/lenses", s.lenses)
-	s.mux.HandleFunc("POST /api/lens", s.saveLens)
-	s.mux.HandleFunc("POST /api/lens/delete", s.deleteLens)
-	s.mux.HandleFunc("POST /api/lens/reset", s.resetLens)
-	s.mux.HandleFunc("POST /api/lenses/restore", s.restoreLenses)
-}
-
-func (s *Server) ledger() *ledger.Ledger {
-	if s.Eng.Ledger != nil {
-		return s.Eng.Ledger
-	}
-	return ledger.Open(s.Home)
-}
-
-// metrics is the report for the last `days` days (0: everything), with the
-// rulebook's counts and the familiarity map, which have their own stores.
-func (s *Server) metrics(w http.ResponseWriter, r *http.Request) {
-	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
-	all, err := s.ledger().All()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	c, _ := config.Read()
-	to := time.Now()
-	var from time.Time
-	if days > 0 {
-		from = to.AddDate(0, 0, -days)
-	}
-	rep := ledger.Summarize(all, from, to, c.Prices)
-	ruleList, _ := s.Rules.List()
-	type ruleRow struct {
-		ID      string          `json:"id"`
-		Text    string          `json:"text"`
-		Status  string          `json:"status"`
-		Stats   model.RuleStats `json:"stats"`
-		Fading  bool            `json:"fading"`
-		Applies string          `json:"applies"`
-	}
-	rows := []ruleRow{}
-	for _, rl := range ruleList {
-		if rl.Status == "retired" {
-			continue
-		}
-		rows = append(rows, ruleRow{rl.ID, rl.Text, rl.Status, rl.Stats, rl.Fading(), rl.Applies})
-	}
-	sort.SliceStable(rows, func(i, j int) bool { return rows[i].Stats.Fired > rows[j].Stats.Fired })
-	writeJSON(w, map[string]any{
-		"report": rep,
-		"rules":  rows,
-		"map":    review.LoadMap(s.Home),
-		"prices": c.Prices,
-	})
 }
 
 // RepoRow is one repository in Settings' per-repository table.
@@ -97,17 +38,13 @@ type RepoRow struct {
 	RunCode string `json:"runCode"` // default, on or off
 	Tend    string `json:"tend"`    // default, auto, ask or off
 	Self    string `json:"self"`    // default, auto, ask or off
-	// Strategy is default or one of config.Strategies.
-	Strategy string `json:"strategy"`
 	// Floors are the repository's own floor rules.
-	Floors  []model.FloorRule `json:"floors"`
-	Reviews int               `json:"reviews"` // reviews posted, from the ledger
-	Open    int               `json:"open"`    // in the queue or among yours now
+	Floors []model.FloorRule `json:"floors"`
+	Open   int               `json:"open"` // in the queue or among yours now
 }
 
 // knownRepos lists every repository Docket has met: in the queue, among the
-// user's own pull requests, in the familiarity map, in the ledger, and any
-// the user set something for.
+// user's own pull requests, and any the user set something for.
 func (s *Server) knownRepos() []RepoRow {
 	c, _ := config.Read()
 	rows := map[string]*RepoRow{}
@@ -117,7 +54,7 @@ func (s *Server) knownRepos() []RepoRow {
 		}
 		r := rows[repo]
 		if r == nil {
-			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default", Strategy: "default", Floors: []model.FloorRule{}}
+			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default", Floors: []model.FloorRule{}}
 			rows[repo] = r
 		}
 		return r
@@ -127,16 +64,6 @@ func (s *Server) knownRepos() []RepoRow {
 	}
 	for _, m := range s.Eng.Mine() {
 		row(m.PR.Owner+"/"+m.PR.Repo).Open++
-	}
-	for repo := range review.LoadMap(s.Home) {
-		row(repo)
-	}
-	if all, err := s.ledger().All(); err == nil {
-		for _, e := range all {
-			if r := row(e.Repo); r != nil && e.Kind == ledger.KindPost {
-				r.Reviews++
-			}
-		}
 	}
 	for repo, rc := range c.Repos {
 		r := row(repo)
@@ -150,9 +77,6 @@ func (s *Server) knownRepos() []RepoRow {
 		if rc.SelfReview != "" {
 			r.Self = rc.SelfReview
 		}
-		if rc.Strategy != "" {
-			r.Strategy = rc.Strategy
-		}
 		if len(rc.Floors) > 0 {
 			r.Floors = rc.Floors
 		}
@@ -162,8 +86,8 @@ func (s *Server) knownRepos() []RepoRow {
 		out = append(out, *r)
 	}
 	sort.Slice(out, func(i, j int) bool {
-		if out[i].Reviews+out[i].Open != out[j].Reviews+out[j].Open {
-			return out[i].Reviews+out[i].Open > out[j].Reviews+out[j].Open
+		if out[i].Open != out[j].Open {
+			return out[i].Open > out[j].Open
 		}
 		return out[i].Repo < out[j].Repo
 	})
@@ -183,8 +107,6 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 		RunCode *string `json:"runCode"`
 		Tend    *string `json:"tend"`
 		Self    *string `json:"self"`
-		// Strategy is default or a strategy.
-		Strategy *string `json:"strategy"`
 		// Floors replaces the repository's own floor rules; an empty list
 		// clears them.
 		Floors *[]model.FloorRule `json:"floors"`
@@ -234,16 +156,6 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 				rc.SelfReview = *in.Self
 			default:
 				return badRequest{errors.New("self must be default, auto, ask or off")}
-			}
-		}
-		if in.Strategy != nil {
-			switch v := *in.Strategy; {
-			case v == "default":
-				rc.Strategy = ""
-			case config.ValidStrategy(v):
-				rc.Strategy = v
-			default:
-				return badRequest{fmt.Errorf("strategy must be default or one of %s", strings.Join(config.Strategies, ", "))}
 			}
 		}
 		if in.Floors != nil {
@@ -308,9 +220,6 @@ func (s *Server) data(w http.ResponseWriter, _ *http.Request) {
 		{"repos", "Bare clones", 0},
 		{"state", "Reviews and your pull requests in progress", 0},
 		{"rules", "Rulebook, with its history", 0},
-		{"lenses", "Lenses: the panel's focused reviewers", 0},
-		{"ledger.jsonl", "Metrics ledger", 0},
-		{"map.json", "What you know of each repository", 0},
 		{"config.json", "Settings", 0},
 		{"docket.log", "Log", 0},
 	}
@@ -361,26 +270,6 @@ func (s *Server) sweep(w http.ResponseWriter, _ *http.Request) {
 	s.Eng.Sweep(ctx)
 	after := dirSize(filepath.Join(s.Home, "reviews"))
 	writeJSON(w, map[string]any{"freed": max(before-after, 0)})
-}
-
-func (s *Server) ledgerRaw(w http.ResponseWriter, _ *http.Request) {
-	b, err := s.ledger().Raw()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	w.Header().Set("Content-Type", "application/x-ndjson")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Disposition", `attachment; filename="docket-ledger.jsonl"`)
-	_, _ = w.Write(b)
-}
-
-func (s *Server) ledgerClear(w http.ResponseWriter, _ *http.Request) {
-	if err := s.ledger().Clear(); err != nil {
-		fail(w, 500, err)
-		return
-	}
-	writeJSON(w, map[string]bool{"ok": true})
 }
 
 // checkAgent starts the agent, opens a session in an empty folder and stops
@@ -436,147 +325,4 @@ func tailText(s string) string {
 		s = "…" + s[len(s)-400:]
 	}
 	return ": " + s
-}
-
-// lensStore is the engine's lens store, opened on demand when the engine
-// was built without one.
-func (s *Server) lensStore() (*lens.Store, error) {
-	if s.Eng.Lenses != nil {
-		return s.Eng.Lenses, nil
-	}
-	ls, err := lens.Open(s.Home)
-	if err != nil {
-		return nil, err
-	}
-	s.Eng.Lenses = ls
-	return ls, nil
-}
-
-func (s *Server) writeLenses(w http.ResponseWriter, extra map[string]any) {
-	ls, err := s.lensStore()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	all, err := ls.List()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	missing := 0
-	have := map[string]bool{}
-	for _, l := range all {
-		have[l.ID] = true
-	}
-	for _, d := range lens.Defaults() {
-		if !have[d.ID] {
-			missing++
-		}
-	}
-	out := map[string]any{"lenses": all, "dir": ls.Dir(), "missingBuiltins": missing, "maxText": lens.MaxText}
-	for k, v := range extra {
-		out[k] = v
-	}
-	writeJSON(w, out)
-}
-
-// lenses lists the panel, with the lens directory and how many built-in
-// lenses were deleted and could be restored.
-func (s *Server) lenses(w http.ResponseWriter, _ *http.Request) { s.writeLenses(w, nil) }
-
-// saveLens creates or changes one lens. A lens with no id is new.
-func (s *Server) saveLens(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		ID   string  `json:"id"`
-		Name *string `json:"name"`
-		Text *string `json:"text"`
-		On   *bool   `json:"on"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	ls, err := s.lensStore()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	l, exists := lens.Lens{On: true}, false
-	if in.ID != "" {
-		l, exists = ls.Get(in.ID)
-		if !exists {
-			fail(w, 404, errors.New("no such lens"))
-			return
-		}
-	} else if in.Name != nil {
-		if _, taken := ls.Get(lens.ID(*in.Name)); taken {
-			fail(w, 400, errors.New("a lens with that name exists: pick another name"))
-			return
-		}
-	}
-	if in.Name != nil {
-		l.Name = *in.Name
-	}
-	if in.Text != nil {
-		l.Text = *in.Text
-	}
-	if in.On != nil {
-		l.On = *in.On
-	}
-	saved, err := ls.Save(l)
-	if err != nil {
-		fail(w, 400, err)
-		return
-	}
-	s.writeLenses(w, map[string]any{"saved": saved.ID})
-}
-
-func (s *Server) deleteLens(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		ID string `json:"id"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	ls, err := s.lensStore()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	if err := ls.Delete(in.ID); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	s.writeLenses(w, nil)
-}
-
-func (s *Server) resetLens(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		ID string `json:"id"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	ls, err := s.lensStore()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	if _, err := ls.Reset(in.ID); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	s.writeLenses(w, nil)
-}
-
-func (s *Server) restoreLenses(w http.ResponseWriter, _ *http.Request) {
-	ls, err := s.lensStore()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	if err := ls.Restore(); err != nil {
-		fail(w, 500, err)
-		return
-	}
-	s.writeLenses(w, nil)
 }

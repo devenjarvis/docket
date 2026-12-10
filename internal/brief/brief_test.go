@@ -6,7 +6,6 @@ import (
 
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/model"
-	"github.com/devenjarvis/docket/internal/owners"
 	"github.com/devenjarvis/docket/internal/repo"
 )
 
@@ -42,7 +41,6 @@ func TestValidateNamesEachProblem(t *testing.T) {
 		"you were not given":        func(b *model.Brief) { b.Decisions[0].Rule = "R99" },
 		"contradicted but has no":   func(b *model.Brief) { b.Claims[0].Decision = "" },
 		"kind must be":              func(b *model.Brief) { b.Sections[0].Kind = "important" },
-		"needs before, after":       func(b *model.Brief) { b.Decisions[0].BeforeAfter = &model.BeforeAfter{Kind: "timeline"} },
 		"summary is empty":          func(b *model.Brief) { b.Summary = " " },
 		"section \"nope\" does not": func(b *model.Brief) { b.Decisions[0].Section = "nope" },
 		"kept for the findings Docket adds": func(b *model.Brief) {
@@ -73,7 +71,7 @@ func TestParseToleratesACodeFence(t *testing.T) {
 func TestPromptNamesEveryDirectoryAndHonoursRunCode(t *testing.T) {
 	ws := repo.Workspace{Dir: "/r", Head: "/r/head", Base: "/r/base", Scratch: "/r/scratch", Out: "/r/out"}
 	on := Prompt(PromptData{Workspace: ws, RunCode: true})
-	off := Prompt(PromptData{Workspace: ws, RunCode: false, Slice: true, Previous: true})
+	off := Prompt(PromptData{Workspace: ws, RunCode: false, Previous: true})
 	for _, want := range []string{"/r/head", "/r/base", "/r/diff.patch", "/r/out/brief.json", "/r/scratch"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("prompt does not mention %s", want)
@@ -82,31 +80,7 @@ func TestPromptNamesEveryDirectoryAndHonoursRunCode(t *testing.T) {
 	if !strings.Contains(off, "Do not execute code") || strings.Contains(on, "Do not execute code") {
 		t.Error("the run-code setting is not reflected in the prompt")
 	}
-	if !strings.Contains(off, "previous.json") || !strings.Contains(off, "outside your slice") {
-		t.Error("re-read and slice instructions are missing")
-	}
-}
-
-func TestCodeownersSlice(t *testing.T) {
-	f := owners.Parse("*            @acme/everyone\n/src/delivery/ @deven @acme/payments\ndocs/        @writer\n*.sql        @dba\n")
-	paths := []string{"src/delivery/deliver.ts", "src/api/x.ts", "db/m/1.sql", "docs/a.md", "src/delivery/sub/y.ts"}
-	mine, ok := f.Slice(paths, "Deven", nil)
-	if !ok || len(mine) != 2 || mine[0] != "src/delivery/deliver.ts" || mine[1] != "src/delivery/sub/y.ts" {
-		t.Errorf("slice = %v (%v)", mine, ok)
-	}
-	if o := f.Owners("db/m/1.sql"); len(o) != 1 || o[0] != "@dba" {
-		t.Errorf("last matching pattern should win: %v", o)
-	}
-	if _, ok := f.Slice(paths, "nobody", nil); ok {
-		t.Error("a reviewer the file never names has no slice")
-	}
-}
-
-func TestTheSidesCommandQuotesPathsAShellWouldSplit(t *testing.T) {
-	ws := repo.Workspace{Dir: "/r", Head: "/r/head", Base: "/r/base", Scratch: "/r/scratch", Out: "/Users/d/Application Support/docket/out"}
-	p := Prompt(PromptData{Workspace: ws, RunCode: true, Tool: "/Applications/Docket.app/Contents/MacOS/docket"})
-	want := "/Applications/Docket.app/Contents/MacOS/docket sides --base /r/base --head /r/head --out '/Users/d/Application Support/docket/out' --name"
-	if !strings.Contains(p, want) {
-		t.Errorf("the prompt should carry %q", want)
+	if !strings.Contains(off, "previous.json") {
+		t.Error("re-read instructions are missing")
 	}
 }

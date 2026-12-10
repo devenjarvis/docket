@@ -12,8 +12,6 @@ import (
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/gh"
-	"github.com/devenjarvis/docket/internal/ledger"
-	"github.com/devenjarvis/docket/internal/lens"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
@@ -95,11 +93,6 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		demo.Seed(home, rs)
 	}
 	eng := review.New(home, ghc, prep, rs)
-	ls, err := lens.Open(home)
-	if err != nil {
-		return nil, err
-	}
-	eng.Lenses = ls
 	if in, ok := ghc.(gh.Inbox); ok {
 		eng.Inbox = in
 	}
@@ -122,11 +115,6 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		c, _ := config.Read()
 		return c.Notifies(kind)
 	}
-	eng.Ledger = ledger.Open(home)
-	// The agent records a before and after with this executable's "sides".
-	if self, err := os.Executable(); err == nil {
-		eng.Tool = self
-	}
 	eng.Logf = logf
 	srv := server.New(eng, rs, home)
 	if opts.Demo {
@@ -141,10 +129,6 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		c, _ := config.Read()
 		return c.RunsIn(repo)
 	}
-	eng.Strategy = func(repo string) string {
-		c, _ := config.Read()
-		return c.StrategyIn(repo)
-	}
 	eng.Floors = func(repo string) []model.FloorRule {
 		c, _ := config.Read()
 		return c.FloorRules(repo)
@@ -152,10 +136,6 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 	eng.Instructions = func() string {
 		c, _ := config.Read()
 		return c.Instructions
-	}
-	eng.PairLines = func() int {
-		c, _ := config.Read()
-		return c.Pair()
 	}
 	eng.Voice = config.Voice
 	// Every setting above is read fresh with its error dropped, which is safe

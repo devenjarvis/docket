@@ -36,7 +36,6 @@
          "code": "const gw = fakeGateway(timeoutAfterAccept(1));\nawait new RefundClient(gw).refund({ id: \"rf_9\", amount: 500 });\nexpect(gw.refundsPaid(\"rf_9\")).toBe(1);",
          "output": "Expected: 1\nReceived: 2\n\n  posts: 2, refunds paid: 2", "passed": false, "file": "probe-lost-reply.test.ts"}
       ],
-      "beforeAfter": {"run": "lost-reply", "title": "What the customer gets", "scenario": "A 5 EUR refund whose first reply times out after the gateway made it."},
       "rule": "R07"
     },
     {

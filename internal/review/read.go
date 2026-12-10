@@ -16,9 +16,7 @@ import (
 	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/diff"
-	"github.com/devenjarvis/docket/internal/ledger"
 	"github.com/devenjarvis/docket/internal/model"
-	"github.com/devenjarvis/docket/internal/owners"
 	"github.com/devenjarvis/docket/internal/repo"
 )
 
@@ -130,28 +128,6 @@ func (e *Engine) read(parent context.Context, key string) {
 	started := time.Now()
 	repoName := pr.Owner + "/" + pr.Repo
 	runCode := e.runsIn(repoName)
-	var client *acp.Client
-	var session string
-	entry := ledger.Entry{Kind: ledger.KindRead, Repo: repoName, Number: pr.Number, Agent: agentName, Reread: previous != nil}
-	if self {
-		entry.Kind = ledger.KindSelf
-	}
-	recorded := false
-	defer func() {
-		// A read that ended any way but done is recorded as failed, unless
-		// a newer push or a re-read superseded it, or the app is quitting.
-		if recorded || parent.Err() != nil || errors.Is(ctx.Err(), context.Canceled) {
-			return
-		}
-		entry.Failed, entry.Seconds = true, int(time.Since(started).Seconds())
-		if client != nil {
-			entry.Model, entry.Usage = client.Model(), client.Usage()
-			if m := client.SessionModel(session); session != "" && m != "" {
-				entry.Model = m
-			}
-		}
-		e.record(entry)
-	}()
 	e.setActivity(key, "Checking out the branch")
 	ws, diffText, err := e.Prep.Prepare(ctx, pr)
 	if err != nil {
@@ -164,32 +140,11 @@ func (e *Engine) read(parent context.Context, key string) {
 		return
 	}
 
-	// Which files fall to this reviewer.
-	var paths []string
-	for _, f := range files {
-		paths = append(paths, f.Path)
-	}
-	slice, narrowed := owners.Load(ws.Head).Slice(paths, e.Viewer(), nil)
-	if self || !narrowed || len(slice) == len(paths) {
-		// The author answers for all of their own change.
-		slice = nil
-	}
-
 	floors := e.floorsFor(repoName, files)
 	ruleList, _ := e.Rules.ForRepo(pr.Owner + "/" + pr.Repo)
 	ruleIDs := map[string]bool{}
 	for _, rl := range ruleList {
 		ruleIDs[rl.ID] = true
-	}
-	m := loadMap(e.Home)
-	elsewhere := map[string][]string{}
-	for rp, areas := range m {
-		if rp == pr.Owner+"/"+pr.Repo {
-			continue
-		}
-		for a := range areas {
-			elsewhere[rp] = append(elsewhere[rp], a)
-		}
 	}
 	inputs := map[string]any{
 		"diff.patch": diffText,
@@ -197,13 +152,8 @@ func (e *Engine) read(parent context.Context, key string) {
 			"repository": pr.Owner + "/" + pr.Repo, "number": pr.Number, "title": pr.Title,
 			"description": pr.Body, "author": pr.Author, "base": pr.BaseRef, "head": pr.HeadRef, "headSha": pr.HeadSHA,
 		},
-		"rules.json": ruleList,
-		"reviewer.json": map[string]any{
-			"login": e.Viewer(), "askedBecause": pr.Why, "slice": slice,
-			"knowsThisRepository": m[pr.Owner+"/"+pr.Repo],
-			"knowsElsewhere":      elsewhere,
-			"note":                "knowsThisRepository counts reviews done through this tool only; an area that is missing has not been reviewed here.",
-		},
+		"rules.json":    ruleList,
+		"reviewer.json": map[string]any{"login": e.Viewer(), "askedBecause": pr.Why},
 	}
 	if self {
 		inputs["reviewer.json"] = map[string]any{"login": e.Viewer(), "role": "author",
@@ -231,14 +181,13 @@ func (e *Engine) read(parent context.Context, key string) {
 
 	e.setActivity(key, "Starting "+agentName)
 	var stderr bytes.Buffer
-	client, err = acp.Start(ctx, command, ws.Head, &stderr)
+	client, err := acp.Start(ctx, command, ws.Head, &stderr)
 	if err != nil {
-		client = nil
 		fail(fmt.Errorf("could not start %s (%s): %w%s", agentName, command, err, tail(stderr.String())))
 		return
 	}
 	defer client.Close()
-	session, err = client.NewSession(ctx, ws.Head)
+	session, err := client.NewSession(ctx, ws.Head)
 	if err != nil {
 		fail(agentFailed(agentName, "would not open a session", err, stderr.String()))
 		return
@@ -246,118 +195,45 @@ func (e *Engine) read(parent context.Context, key string) {
 	client.SetPolicy(session, runsCode(acp.ReviewPolicy(ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out), runCode))
 	h := &handler{runCode: runCode, onActivity: func(s string) { e.setActivity(key, s) }}
 
-	strategy := e.strategyIn(repoName)
-	var (
-		lensRuns []model.LensRun
-		critic   *model.CriticRun
-		pair     *model.PairRun
-		b        *model.Brief
-		// readModel wrote the brief, when that is not the read's session.
-		readModel string
-	)
-	if strategy == config.StrategyPair {
-		entry.Strategy = strategy
-		res, err := e.runPair(ctx, pairJob{key: key, agentName: agentName, client: client, session: session, ws: ws, pr: pr,
-			inputs: inputs, files: files, ruleIDs: ruleIDs, floors: floors, h: h,
-			runCode: runCode, self: self, slice: slice != nil, previous: previous != nil})
-		b, pair, readModel, entry.Tries = res.brief, res.run, res.model, res.tries
-		entry.Readers = len(pair.Readers)
+	e.setActivity(key, "Reading the change")
+
+	prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Previous: previous != nil, Self: self,
+		Instructions: e.instructions(), Voice: e.voice(), Floors: floors})
+	var b *model.Brief
+	for attempt := 0; ; attempt++ {
+		stop, err := client.Prompt(ctx, session, prompt, h)
 		if err != nil {
 			if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
 				return // superseded by a newer push or a re-read
 			}
-			e.mu.Lock()
-			if r := e.reviews[key]; r != nil {
-				r.Pair = pair
-			}
-			e.mu.Unlock()
-			fail(err)
+			fail(agentFailed(agentName, "stopped before finishing", err, stderr.String()))
 			return
 		}
-		if pair.Stood == stoodMerged {
-			entry.OnlyBlind, entry.OnlySighted, entry.Both = pairCounts(b)
-		}
-	} else {
-		lensIDs := map[string]bool{}
-		if strategy == config.StrategyPanel || strategy == config.StrategySwarm {
-			lenses := e.activeLenses()
-			if len(lenses) == 0 {
-				e.Logf("%s: the %s strategy has no lens turned on, so one reader reads it", key, strategy)
-				strategy = config.StrategySingle
-			} else {
-				_ = os.Remove(filepath.Join(ws.Dir, "lenses.json"))
-				lensRuns, lensIDs, err = e.runPanel(ctx, key, client, ws, lenses, self, slice != nil)
-				if err != nil {
-					if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
-						return // superseded by a newer push or a re-read
-					}
-					fail(fmt.Errorf("the lenses could not finish: %w", err))
-					return
-				}
-				if len(lensIDs) == 0 {
-					e.Logf("%s: every lens failed, so the lead reads without leads", key)
-				}
-			}
-		}
-		entry.Strategy, entry.Lenses = strategy, lensRuns
-		if strategy == config.StrategySwarm {
-			useSmallest(ctx, client, session)
-		}
-		e.setActivity(key, "Reading the change")
-
-		prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Slice: slice != nil, Previous: previous != nil, Self: self,
-			Lenses: len(lensIDs) > 0, Instructions: e.instructions(), Voice: e.voice(), Floors: floors, Tool: e.Tool})
-		for attempt := 0; ; attempt++ {
-			entry.Tries = attempt + 1
-			stop, err := client.Prompt(ctx, session, prompt, h)
+		var problems []string
+		raw, rerr := os.ReadFile(briefPath)
+		switch {
+		case rerr != nil:
+			problems = []string{"there is no file at " + briefPath + " (the agent stopped with: " + stop + ")"}
+		default:
+			b, err = brief.Parse(raw)
 			if err != nil {
-				if ctx.Err() != nil && parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
-					return // superseded by a newer push or a re-read
-				}
-				fail(agentFailed(agentName, "stopped before finishing", err, stderr.String()))
-				return
-			}
-			var problems []string
-			raw, rerr := os.ReadFile(briefPath)
-			switch {
-			case rerr != nil:
-				problems = []string{"there is no file at " + briefPath + " (the agent stopped with: " + stop + ")"}
-			default:
-				b, err = brief.Parse(raw)
-				if err != nil {
-					problems = []string{err.Error()}
-				} else {
-					found := settle(b, ws, files)
-					problems = append(brief.Validate(b, files, ruleIDs), brief.ValidateLenses(b, lensIDs)...)
-					problems = append(problems, brief.CheckRisk(b, files, floors)...)
-					problems = append(problems, found...)
-				}
-			}
-			if len(problems) == 0 {
-				break
-			}
-			if attempt >= maxRetries {
-				fail(fmt.Errorf("%s wrote a brief Docket could not use after %d tries: %s", agentName, attempt+1, strings.Join(problems, "; ")))
-				return
-			}
-			e.setActivity(key, "Asking the agent to fix its brief")
-			prompt = brief.RetryPrompt(ws.Out, problems)
-		}
-		if strategy == config.StrategyCritic {
-			b, critic = e.runCritic(ctx, key, client, ws, files, ruleIDs, lensIDs, floors, b, runCode, self)
-			if ctx.Err() != nil {
-				if parent.Err() == nil && errors.Is(ctx.Err(), context.Canceled) {
-					return // superseded by a newer push or a re-read
-				}
-				fail(fmt.Errorf("%s stopped before finishing: %w", agentName, ctx.Err()))
-				return
-			}
-			if critic != nil {
-				entry.Dropped = len(critic.Dropped)
+				problems = []string{err.Error()}
+			} else {
+				found := ground(b, ws, files)
+				problems = append(brief.Validate(b, files, ruleIDs), brief.CheckRisk(b, files, floors)...)
+				problems = append(problems, found...)
 			}
 		}
+		if len(problems) == 0 {
+			break
+		}
+		if attempt >= maxRetries {
+			fail(fmt.Errorf("%s wrote a brief Docket could not use after %d tries: %s", agentName, attempt+1, strings.Join(problems, "; ")))
+			return
+		}
+		e.setActivity(key, "Asking the agent to fix its brief")
+		prompt = brief.RetryPrompt(ws.Out, problems)
 	}
-	keptByLens(lensRuns, b)
 	brief.Fill(b, files)
 	addRiskFindings(b, self)
 
@@ -380,47 +256,19 @@ func (e *Engine) read(parent context.Context, key string) {
 		}
 	}
 	r.Answers = keep
-	r.Brief, r.ReadSHA, r.Slice = b, pr.HeadSHA, slice
+	r.Brief, r.ReadSHA = b, pr.HeadSHA
 	r.Status, r.Activity, r.Error = "ready", "", ""
 	r.Agent, r.Model = agentName, client.SessionModel(session)
 	if r.Model == "" {
 		r.Model = client.Model()
 	}
-	if readModel != "" {
-		r.Model = readModel
-	}
-	r.Strategy, r.Lenses, r.Critic, r.Pair = strategy, lensRuns, critic, pair
 	r.ReadAt, r.ReadTook = time.Now(), int(time.Since(started).Seconds())
 	r.Isolation = client.Isolation().State
 	r.Posted = nil
 	delete(e.diffs, key+"@"+pr.HeadSHA)
 	sum := summarize(r)
-	// Read under the lock: once it is released, the user's answers change
-	// these.
-	entry.Model, entry.Seconds = r.Model, r.ReadTook
-	entry.Carried, entry.Isolation = len(keep), r.Isolation
 	e.save(r)
 	e.mu.Unlock()
-
-	entry.Usage = client.Usage()
-	entry.NeedLines, entry.TotalLines, entry.Decisions = sum.NeedLines, sum.TotalLines, sum.Decisions
-	for _, c := range b.Claims {
-		switch c.Status {
-		case model.Proved:
-			entry.Proved++
-		case model.Contradicted:
-			entry.Contradicted++
-		case model.Unproven:
-			entry.Unproven++
-		}
-	}
-	for _, sec := range b.Sections {
-		if sec.Kind == model.Mechanical {
-			entry.Mechanical++
-		}
-	}
-	recorded = true
-	e.record(entry)
 
 	if self {
 		body := "Nothing a reviewer would stop on."
@@ -692,11 +540,7 @@ func (e *Engine) askAgent(ctx context.Context, command string, ws repo.Workspace
 	h := &handler{runCode: runCode, onText: func(t string) {
 		e.Hub.Send(Event{Type: "ask", Key: key, ID: id, Text: t})
 	}}
-	started := time.Now()
 	_, err = client.Prompt(ctx, session, brief.AskPrompt(ws, about, question, runCode), h)
-	en := ledger.Entry{Kind: ledger.KindAsk, Repo: repoName, Number: numberOf(key), Model: client.Model(),
-		Seconds: int(time.Since(started).Seconds()), Failed: err != nil, Usage: client.Usage()}
-	e.record(en)
 	if err != nil {
 		if errors.Is(err, acp.ErrAuthRequired) {
 			return "", signInError{agent: agents.DisplayName(command), err: err}
@@ -707,4 +551,26 @@ func (e *Engine) askAgent(ctx context.Context, command string, ws repo.Workspace
 		return a, nil
 	}
 	return "", errors.New("it sent no reply")
+}
+
+// floorsFor returns the floor rules that apply to a change in repo.
+func (e *Engine) floorsFor(repo string, files []diff.File) []model.FloorRule {
+	if e.Floors == nil {
+		return nil
+	}
+	return brief.Floors(files, e.Floors(repo))
+}
+
+func (e *Engine) instructions() string {
+	if e.Instructions == nil {
+		return ""
+	}
+	return strings.TrimSpace(e.Instructions())
+}
+
+func (e *Engine) voice() string {
+	if e.Voice == nil {
+		return ""
+	}
+	return strings.TrimSpace(e.Voice())
 }

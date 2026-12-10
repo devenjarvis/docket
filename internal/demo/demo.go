@@ -118,22 +118,6 @@ func (c Checkout) Prepare(_ context.Context, pr model.PR) (repo.Workspace, strin
 
 func (Checkout) Release(context.Context, model.PR, repo.Workspace) {}
 
-var _ repo.Againer = Checkout{}
-
-// PrepareAgain makes a second reader's directories and lays them out the way
-// Prepare does.
-func (Checkout) PrepareAgain(_ context.Context, pr model.PR, ws repo.Workspace) error {
-	for _, d := range []string{ws.Head, ws.Base, ws.Scratch, ws.Out} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			return err
-		}
-	}
-	if pr.HeadSHA == commitRefundFix {
-		return nil
-	}
-	return layOut(ws, pr.Number, fixture(fmt.Sprintf("%d.patch", pr.Number)))
-}
-
 var _ repo.Shower = Checkout{}
 
 // Show returns a sample pull request's file at its head, for the files the
@@ -159,10 +143,9 @@ func fixedFixture(number int, head, ext string) string {
 	return fixture(fmt.Sprintf("%d-fixed.%s", number, ext))
 }
 
-// Seed fills an empty rulebook and reviewer map with believable history, so
-// the rulebook screen and the context page have something to show.
+// Seed fills an empty rulebook with believable history, so the rulebook
+// screen has something to show.
 func Seed(home string, rs *rules.Store) {
-	seedHistory(home)
 	if all, _ := rs.List(); len(all) > 0 {
 		return
 	}
@@ -183,16 +166,6 @@ func Seed(home string, rs *rules.Store) {
 		"R09": {Fired: 4, Agreed: 4},
 		"R12": {Fired: 6, Agreed: 6},
 		"R15": {Fired: 1, Agreed: 1},
-	})
-	_ = config.WriteJSON(filepath.Join(home, "map.json"), map[string]map[string]any{
-		"acme/payments-api": {
-			"src/delivery": map[string]any{"reviews": 2, "last": day(5)},
-			"src/api":      map[string]any{"reviews": 3, "last": day(11)},
-		},
-		"acme/ledger": {
-			"src/outbox":     map[string]any{"reviews": 9, "last": day(1)},
-			"src/settlement": map[string]any{"reviews": 14, "last": now.AddDate(0, 0, -9)},
-		},
 	})
 }
 

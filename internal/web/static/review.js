@@ -4,7 +4,7 @@
 // letters page, and sign-off.
 
 import { h, get, post, toast, plural, clock, ago, ticket, prose, openExternal } from "./dom.js";
-import { beforeAfter, excerpt } from "./viz.js";
+import { excerpt } from "./excerpt.js";
 import { renderConversation } from "./conversation.js";
 import { href, go, refresh, itemHref } from "./app.js";
 import { act } from "./conversation.js";
@@ -309,17 +309,7 @@ function whyOf(v, d) {
     : claims.some((c) => c.status === "unstated") ? "the pull request doesn't mention it"
     : d.risk ? `the ${d.risk} rating suggests it`
     : rule ? `your rule ${rule.id} raised it` : d.rule === "repo" ? "the repository's conventions"
-    : d.lens ? `the ${lensName(v, d.lens)} lens raised it` : readersWhy(d.readers)
-    || (v.self ? "a reviewer would stop on it" : "only you can answer it");
-}
-
-// readersWhy says which of a pair's readers raised a decision, or "".
-function readersWhy(readers) {
-  const r = readers || [];
-  if (r.includes("blind") && r.includes("sighted")) return "both readers raised it";
-  if (r.includes("blind")) return "the reader without the description raised it";
-  if (r.includes("sighted")) return "the reader with the description raised it";
-  return "";
+    : v.self ? "a reviewer would stop on it" : "only you can answer it";
 }
 
 // pageOf is the first page of a sheet's spread.
@@ -480,15 +470,13 @@ function contents(S, v, list) {
       h("div.small", "Your agent reviewed it for you, the way it reviews other people's, before anyone else looks. What you mark to fix goes to your agent; what you explain posts as a note for reviewers."),
       h("a.small", { href: mineHref(v.key) }, "Checks, conversation and merge")) : h("div.block", { class: "gap-u" },
       h("div.label.ink", "Why you are here"),
-      h("div", (v.pr.why || []).join(", ") || "added by hand"),
-      v.slice && v.slice.length ? h("div.small.muted", `${v.slice.length} of the changed files fall to you by CODEOWNERS. The rest are in sections marked outside your slice.`) : null),
+      h("div", (v.pr.why || []).join(", ") || "added by hand")),
     (b.uncovered || []).length ? h("div.block", { class: "gap-u" },
       h("div.label.ink", "Nothing looked at"),
       h("ul.small", { class: "list" }, b.uncovered.map((u) => h("li", prose(u))))) : null,
     h("div.pencil",
       h("div.label", `What ${v.agent || "the agent"} did`),
       h("div.small", { class: "work" }, (b.work || []).map((w) => [h("span", prose(w.did)), h("span.mono.muted", w.result)])),
-      howRead(v),
       h("div.small.muted", { class: "mt" },
         `${v.model || ""}${v.readTookSeconds ? ` · took ${clock(v.readTookSeconds)}` : ""} · ${ago(v.readAt)}. It gives no verdict.`,
         v.isolation === "soft" ? " It used its own tools, so Docket's directory limits were not enforced." : ""),
@@ -546,66 +534,6 @@ function waiting(v) {
 }
 
 
-// lensName is a lens's name as it ran on this read, or its id.
-function lensName(v, id) {
-  const l = (v.lenses || []).find((x) => x.id === id);
-  return l ? l.name : id;
-}
-
-// howRead says how the brief was read, when it was more than one session:
-// the lenses and what came of their leads, or what the critic removed.
-function howRead(v) {
-  const lenses = v.lenses || [], c = v.critic, p = v.pair;
-  if (!lenses.length && !c && !p) return null;
-  const parts = [];
-  if (p) parts.push(pairNote(v, p));
-  if (lenses.length) {
-    const ran = lenses.filter((l) => !l.failed);
-    const leads = ran.reduce((n, l) => n + l.leads, 0), kept = ran.reduce((n, l) => n + l.kept, 0);
-    const model = [...new Set(ran.map((l) => l.model).filter(Boolean))].join(", ");
-    parts.push(h("div.small", { class: "mt" },
-      `${v.strategy === "swarm" ? "A swarm" : "A panel"} of ${plural(lenses.length, "lens", "lenses")}${model ? ` on ${model}` : ""} read it first: ${plural(leads, "lead")}, ${kept} made ${kept === 1 ? "a decision" : "decisions"}.`),
-      h("div.small", { style: { display: "grid", gridTemplateColumns: "1fr auto", gap: "2px 12px" } },
-        lenses.map((l) => [h("span", l.name), h("span.mono.muted", { title: l.error || "" }, l.failed ? "failed" : `${l.kept} of ${l.leads}`)])));
-  }
-  if (c) {
-    parts.push(h("div.small", { class: "mt" }, c.failed
-      ? `The critic could not finish (${c.error}), so the first brief stands.`
-      : c.dropped && c.dropped.length
-        ? [`A critic checked the brief and removed ${plural(c.dropped.length, "decision")}`, c.changed ? ` and changed ${plural(c.changed, "claim")}` : "", ": ",
-          c.dropped.map((t, i) => [i ? "; " : "", h("i", prose(t))]), "."]
-        : `A critic checked the brief and removed nothing${c.changed ? `, but changed ${plural(c.changed, "claim")}` : ""}.`));
-  }
-  return parts;
-}
-
-// pairNote says how a pair read went: one reader, or two and the merge, and
-// whose brief stands when something failed.
-function pairNote(v, p) {
-  const readers = p.readers || [];
-  const name = (role) => (role === "blind" ? "the reader without the description" : "the reader with the description");
-  const model = [...new Set(readers.map((r) => r.model).filter(Boolean))].join(", ");
-  if (readers.length === 1) {
-    return h("div.small", { class: "mt" }, `The change was small, so one reader${model ? ` on ${model}` : ""} read it, with no merge.`);
-  }
-  const did = readers.map((r) => r.failed ? `${name(r.role)} could not finish` : `${name(r.role)} raised ${plural(r.decisions, "decision")}`);
-  let after;
-  if (p.merge === "ran") {
-    const counts = { blind: 0, sighted: 0, both: 0 };
-    for (const d of (v.brief && v.brief.decisions) || []) {
-      const r = d.readers || [];
-      if (r.includes("blind") && r.includes("sighted")) counts.both++;
-      else if (r.includes("blind")) counts.blind++;
-      else if (r.includes("sighted")) counts.sighted++;
-    }
-    after = `A merge on ${v.model || "your agent's own model"} wrote this brief from theirs: ${counts.both} found by both, ${counts.blind} only without the description, ${counts.sighted} only with it.`;
-  } else {
-    after = `The merge could not finish${p.mergeError ? ` (${p.mergeError})` : ""}, so the brief from ${name(p.stood)} stands.`;
-  }
-  return h("div.small", { class: "mt" },
-    `Two readers${model ? ` on ${model}` : ""} read it at once: ${did.join("; ")}. ${after} Their briefs are kept beside it as blind-brief.json and sighted-brief.json.`);
-}
-
 // spotAndApprove picks one hunk from the sections taken on proof, and once the
 // reviewer says the proof holds for it, records the spot-check and asks to
 // post Approve.
@@ -646,14 +574,6 @@ function spotAndApprove(S, v, fast) {
     confirm));
 }
 
-// --- context helpers and diffs ------------------------------------------------------
-function freshness(last) {
-  if (!last || last.startsWith("0001")) return 0;
-  const months = (Date.now() - new Date(last).getTime()) / (86400e3 * 30);
-  return Math.max(0.15, 1 - months / 12);
-}
-const outURL = (v, file) => `/api/out?key=${encodeURIComponent(v.key)}&file=${encodeURIComponent(file)}`;
-
 // --- diff ---------------------------------------------------------------------------
 // code draws one file's diff as part of this review, so it can open the lines
 // around a change and link them to GitHub at the commit that was read.
@@ -677,17 +597,11 @@ function context(v) {
         s.label && s.note ? h("div.route-note", prose(s.note)) : null,
         s.excerpt ? h("details", h("summary", h("span.label", "Show the code")), excerpt(s.excerpt))
           : s.at ? h("div.small.mono.muted", s.at) : null)))) : null,
-    beforeAfter(c.beforeAfter, (f) => outURL(v, f)),
   ];
   const right = [
     (c.facts || []).length ? h("div.block", { class: "gap-u" }, h("div.label.ink", "Worth holding in mind"),
       h("ol.footnotes", c.facts.map((f) => h("li", h("div", prose(f.text), excerpt(f.excerpt), f.source || (f.at && !f.excerpt) ? h("cite", [f.at && !f.excerpt ? f.at : null, f.source].filter(Boolean).join(" · ")) : null))))) : null,
-    c.analogy ? h("div.block", { class: "gap-u" }, h("div.label.ink", "Like something you know"), h("p", prose(c.analogy.text)), h("div.small.mono.muted", c.analogy.source)) : null,
-    h("div.block", { class: "gap-u" }, h("div.label.ink", "Your map of this repository"),
-      (v.areas || []).map((a) => h("div.small",
-        h("div.row", { class: "spread gap-u" }, h("span.mono", a.area), h("span.muted", a.reviews ? `${plural(a.reviews, "review")}, ${ago(a.last)}` : "not reviewed here")),
-        h("div.bar", h("i", { style: { width: Math.min(100, (a.reviews || 0) * 12) * freshness(a.last) + "%" } })))),
-      h("p.small.muted", "Counted from reviews you signed in Docket. It fades with time, so this page covers what you have lost or never had.")),
+    c.analogy ? h("div.block", { class: "gap-u" }, h("div.label.ink", "Like other code"), h("p", prose(c.analogy.text)), h("div.small.mono.muted", c.analogy.source)) : null,
     h("div.pencil", h("div.label", `Built from ${plural((c.sources || []).length, "source")}`),
       h("div.small.mono", (c.sources || []).map((s) => h("div", s.ref, s.note ? h("span.muted", " · " + s.note) : null)))),
   ];
@@ -840,7 +754,6 @@ function decision(v, sheet, list) {
     h("p.lede-body", prose(d.detail)),
     said.length ? h("section.corrections.one", { "aria-label": "What the pull request says" },
       h("header", h("span", "What the pull request says")), said) : null,
-    beforeAfter(d.beforeAfter, (f) => outURL(v, f)),
     (v.hotDiffs[d.id] || []).length ? h("div.block", { class: "gap-u" },
       h("div.row", { class: "spread base" }, h("div.label.ink", "The lines that matter"), d.section && h("a.small", { href: href(v.key, "diff") + "/" + d.section }, "See the whole section")),
       (v.hotDiffs[d.id] || []).map((fd) => code(v, true)(fd, { wrap: true }))) : null,

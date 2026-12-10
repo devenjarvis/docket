@@ -10,9 +10,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -74,7 +72,6 @@ func New(eng *review.Engine, rs *rules.Store, home string) *Server {
 	s.mux.HandleFunc("GET /api/draft", s.draft)
 	s.mux.HandleFunc("GET /api/events", s.events)
 	s.mux.HandleFunc("GET /api/rules", s.rules)
-	s.mux.HandleFunc("GET /api/out", s.out)
 	s.mux.HandleFunc("GET /api/file", s.file)
 	s.mux.HandleFunc("POST /api/sync", s.sync)
 	s.mux.HandleFunc("POST /api/add", s.add)
@@ -181,10 +178,9 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 			"agent": c.Agent, "agentCommand": c.AgentCommand, "pollSeconds": c.Poll(),
 			"theme": c.Theme, "receipt": c.Receipt(), "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
 			"agentPath": nonNil(c.AgentPath), "concurrency": c.Workers(), "notifyOff": nonNil(c.NotifyOff),
-			"prices": c.Prices, "strategy": c.StrategyMode(), "instructions": c.Instructions, "pairLines": c.Pair(),
-			"voice": voice, "voiceMax": config.MaxVoice, "floors": nonNil(c.Floors),
+			"instructions": c.Instructions,
+			"voice":        voice, "voiceMax": config.MaxVoice, "floors": nonNil(c.Floors),
 		},
-		"strategies":  config.Strategies,
 		"notifyKinds": config.NotifyKinds,
 		// Poll and concurrency are read once, when Docket starts.
 		"started": map[string]int{"pollSeconds": s.StartedPoll, "concurrency": s.StartedWorkers},
@@ -447,22 +443,19 @@ func (s *Server) saveRule(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	in, ok := read[struct {
-		Agent        *string                  `json:"agent"`
-		AgentCommand *string                  `json:"agentCommand"`
-		PollSeconds  *int                     `json:"pollSeconds"`
-		Theme        *string                  `json:"theme"`
-		Receipt      *bool                    `json:"receipt"`
-		RunCode      *bool                    `json:"runCode"`
-		Tend         *string                  `json:"tend"`
-		SelfReview   *string                  `json:"selfReview"`
-		Strategy     *string                  `json:"strategy"`
-		Instructions *string                  `json:"instructions"`
-		Voice        *string                  `json:"voice"`
-		AgentPath    *[]string                `json:"agentPath"`
-		Concurrency  *int                     `json:"concurrency"`
-		PairLines    *int                     `json:"pairLines"`
-		NotifyOff    *[]string                `json:"notifyOff"`
-		Prices       *map[string]config.Price `json:"prices"`
+		Agent        *string   `json:"agent"`
+		AgentCommand *string   `json:"agentCommand"`
+		PollSeconds  *int      `json:"pollSeconds"`
+		Theme        *string   `json:"theme"`
+		Receipt      *bool     `json:"receipt"`
+		RunCode      *bool     `json:"runCode"`
+		Tend         *string   `json:"tend"`
+		SelfReview   *string   `json:"selfReview"`
+		Instructions *string   `json:"instructions"`
+		Voice        *string   `json:"voice"`
+		AgentPath    *[]string `json:"agentPath"`
+		Concurrency  *int      `json:"concurrency"`
+		NotifyOff    *[]string `json:"notifyOff"`
 		// Floors replaces the floor rules for every repository.
 		Floors *[]model.FloorRule `json:"floors"`
 	}](w, r)
@@ -498,26 +491,8 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			}
 			c.Concurrency = *in.Concurrency
 		}
-		if in.PairLines != nil {
-			if *in.PairLines < 0 {
-				return badRequest{fmt.Errorf("the pair's line limit is 0 or more")}
-			}
-			n := *in.PairLines
-			c.PairLines = &n
-		}
 		if in.NotifyOff != nil {
 			c.NotifyOff = *in.NotifyOff
-		}
-		if in.Prices != nil {
-			for m, p := range *in.Prices {
-				if p.Input < 0 || p.Output < 0 || p.CacheRead < 0 || p.CacheWrite < 0 {
-					return badRequest{fmt.Errorf("a price for %s is below zero", m)}
-				}
-			}
-			c.Prices = *in.Prices
-			if len(c.Prices) == 0 {
-				c.Prices = nil
-			}
 		}
 		if in.Floors != nil {
 			floors, err := config.CleanFloors(*in.Floors)
@@ -550,12 +525,6 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			default:
 				return badRequest{fmt.Errorf("selfReview must be auto, ask or off")}
 			}
-		}
-		if in.Strategy != nil {
-			if !config.ValidStrategy(*in.Strategy) {
-				return badRequest{fmt.Errorf("strategy must be one of %s", strings.Join(config.Strategies, ", "))}
-			}
-			c.Strategy = *in.Strategy
 		}
 		if in.Instructions != nil {
 			v := strings.TrimSpace(*in.Instructions)
@@ -607,38 +576,6 @@ func (s *Server) resync() {
 // Wait blocks until the background syncs started by settings changes have
 // returned.
 func (s *Server) Wait() { s.resyncs.Wait() }
-
-// outTypes are the kinds of file /api/out serves, by extension: pictures the
-// UI shows in an <img>. The agent writes the out directory while it runs a
-// pull request's code, so nothing in it may reach the browser as a page or a
-// script on Docket's own origin.
-var outTypes = map[string]string{
-	".png":  "image/png",
-	".jpg":  "image/jpeg",
-	".jpeg": "image/jpeg",
-	".gif":  "image/gif",
-	".webp": "image/webp",
-}
-
-// out serves a picture the agent saved for a review (a screenshot, a probe).
-func (s *Server) out(w http.ResponseWriter, r *http.Request) {
-	v, ok := s.Eng.Get(r.URL.Query().Get("key"))
-	name := filepath.Base(r.URL.Query().Get("file"))
-	ct, known := outTypes[strings.ToLower(filepath.Ext(name))]
-	if !ok || !known || v.OutDir == "" {
-		http.NotFound(w, r)
-		return
-	}
-	p := filepath.Join(v.OutDir, name)
-	// Lstat, not Stat: a symlink in the out directory could point anywhere.
-	if fi, err := os.Lstat(p); err != nil || !fi.Mode().IsRegular() {
-		http.NotFound(w, r)
-		return
-	}
-	w.Header().Set("Content-Type", ct)
-	w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
-	http.ServeFile(w, r, p)
-}
 
 // file is one changed file in full, so a diff can show the lines around a
 // change.

@@ -1,6 +1,6 @@
 // Package style holds Docket's rules for writing anything a person reads:
 // briefs, answers to follow-up questions, and the agent's plans and replies.
-// The reading, critic and tend prompts include it as the "style" template;
+// The reading and tend prompts include it as the "style" template;
 // other prompts append Text.
 package style
 

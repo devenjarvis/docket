@@ -31,15 +31,15 @@ Reviews you were asked for and your own pull requests share one list, sorted by 
 
 Inside each group, a row that merges on your action comes first, then a review by someone who is reviewing one of yours, then anyone who has waited more than a day, then the shortest, then the oldest. Pick how much time you have (15 minutes, 30, an hour, or all of it) and a line shows where it runs out. Once you post a review, the sign-off sheet takes you to whatever is next, review or not.
 
-**Snooze** a row (or press `s` on it) to put it aside until the pull request has new commits or comments, or until 8 the next morning. It waits under **Waiting on others** with what the agent, CI or other reviewers have, and you can wake it there. Someone else's draft waits there too, unread by your agent, until its author marks it ready (your answers and its brief stay if it turns back into a draft); one you add by hand is read and placed like any review. The reviews you posted are under **Back issues**. When nothing is left, the inbox is stamped closed and says what the last day came to.
+**Snooze** a row (or press `s` on it) to put it aside until the pull request has new commits or comments, or until 8 the next morning. It waits under **Waiting on others** with what the agent, CI or other reviewers have, and you can wake it there. Someone else's draft waits there too, unread by your agent, until its author marks it ready (your answers and its brief stay if it turns back into a draft); one you add by hand is read and placed like any review. The reviews you posted are under **Back issues**. When nothing is left, the inbox is stamped closed.
 
 Every page can be driven from the keyboard, and `?` lists the keys. In a review, a number key answers a decision and shows what it drafted, `z` takes that answer back, and on Sign-off Cmd+Enter (Ctrl+Enter off a Mac) picks the suggested verdict and Enter posts it.
 
 ## The loop
 
 1. **Found.** Every two minutes Docket asks GitHub for open pull requests where your review is requested (directly or through a team) or that are assigned to you. You can also paste a reference.
-2. **Read.** For each new head commit it makes two throwaway checkouts, the head and the commit it forked from, and starts your agent in them with your rulebook and what Docket knows of your familiarity with the repository. The agent writes `brief.json`. Docket validates it against the diff and sends it back with the list of problems if it does not hold up (twice at most).
-3. **Decided.** You get the pull request as an issue of a zine you flip through, two pages at a time: a cover with one line per decision and how long it takes, the contents and the fact check (claims checked, where the changed lines go), Previously when the code is new to you, a feature spread per decision with a before/after, the evidence and Your call as a coupon whose ticked box drafts the comment, the full text, and the letters page. If the brief's parts leave any changed line out, the full text ends with one more part, In no part of the brief, so nothing in the change appears nowhere.
+2. **Read.** For each new head commit it makes two throwaway checkouts, the head and the commit it forked from, and starts your agent in them with your rulebook. The agent writes `brief.json`. Docket validates it against the diff and sends it back with the list of problems if it does not hold up (twice at most).
+3. **Decided.** You get the pull request as an issue of a zine you flip through, two pages at a time: a cover with one line per decision and how long it takes, the contents and the fact check (claims checked, where the changed lines go), Previously when the change needs context, its claims printed over the code they rest on, a feature spread per decision with the lines that matter, the evidence and Your call as a coupon whose ticked box drafts the comment, the full text, and the letters page. If the brief's parts leave any changed line out, the full text ends with one more part, In no part of the brief, so nothing in the change appears nowhere.
 4. **Signed.** Approve stays locked while a decision is unanswered, blocking or waiting on the author. The review posts as one GitHub review with inline comments, attached to the commit that was read, with a receipt of what you read and what you took on the agent's proof.
 5. **Re-read.** When the author pushes, Docket reads again, carries your answers over for every decision that still stands, and tells you what changed.
 
@@ -55,7 +55,7 @@ From there you merge (with one confirmation, and only with the methods the repos
 
 Your agent reviews each of your pull requests the way it reviews other people's, before anyone else looks. It reads every new head, so the top of the pull request's page says what the change does in plain words, how many changed lines need a reviewer's eye, and whether the description holds up against the code. Below that are its findings: what a reviewer would stop on, such as a bug, a claim the code does not keep, behaviour the description leaves out, a breach of your own rulebook or the repository's conventions, or a debug line left in.
 
-Settle each finding on the same spreads you use for reviews, with the evidence, the before and after, and the lines that matter. There are three answers:
+Settle each finding on the same spreads you use for reviews, with the evidence and the lines that matter. There are three answers:
 
 - **Fix first.** The fix goes to your agent, or you make it yourself.
 - **Note for reviewers.** It stays as it is, and you explain why.
@@ -67,7 +67,7 @@ Then **Wrap up**. Fixes you hand to your agent become a run on your branch that 
 
 In the inbox, a self-review with open findings puts the pull request under Needs a closer look (**Self-review**), unless a failing check, a conflict or a reviewer's request comes first. A settled one that is not wrapped up yet goes under Quick (**Wrap up**). While a draft is being self-reviewed, it waits rather than offering Mark ready. Pasting one of your own pull requests under Read another starts its self-review.
 
-Settings, under Policy, sets it to read every push (the default), only when you press **Self-review it**, or off. Each repository can override this. It uses the same agent and the same run-code setting as reviews, and its cost counts under your pull requests in The numbers.
+Settings, under Policy, sets it to read every push (the default), only when you press **Self-review it**, or off. Each repository can override this. It uses the same agent and the same run-code setting as reviews.
 
 ### The agent works on them
 
@@ -81,49 +81,27 @@ Settings has three choices: act on its own when it is safe (the default), always
 
 ## How a pull request is read
 
-Settings, under Reading, picks one of five strategies. Each repository can override it under Policy. Every one ends in the same brief, checked by the same validator, under the same file and run-code limits.
+One session of your agent, on its own model, reads the change and writes the brief. Reviews, self-reviews and follow-up questions all work this way, under the file and run-code limits set for the repository. Docket checks the brief against the diff and sends it back with the list of problems until it holds up (twice at most).
 
-- **One reader** (the default). One session of your agent, on its own model, reads the change and writes the brief.
-- **Lens panel, then one reader.** Each lens is a quick, read-only session on your agent's smallest model (the one named haiku, mini, flash, small or lite), looking for one kind of problem: correctness, the description against the code, tests, security, rules and conventions, compatibility, and performance (off by default). Up to four run at once on one agent process. Then one session on the agent's own model gets their findings as leads, checks each one, runs what it needs to, drops what does not hold up (the brief's work log says which and why) and writes the brief. Each decision says which lens raised it.
-- **Lens swarm, all small.** The same panel, with the brief written on the smallest model too.
-- **One reader, then a critic.** One read, then a fresh session of the same model tries to knock down each decision and each proved claim, and rewrites the brief without what falls. The first brief is kept beside it as `out/first-brief.json`. If the critic cannot produce a brief that validates, the first one stands.
-- **Two small readers, then a merge** ("pair"). Two sessions on the smallest model read the change at once, each in its own head and base checkouts, with run-code as set for the repository. The blind reader's `pr.json` has no description, so it judges the change from the code alone; the sighted reader has it. Then one session on the agent's own model merges their briefs: it drops duplicates, reruns the probes they cite, checks the claims and writes the brief, with each decision naming the readers that raised it. Their briefs are kept beside it as `out/blind-brief.json` and `out/sighted-brief.json`. A change with fewer changed lines (added plus removed) than the pair's line limit, 100 unless you change it in Settings, gets one sighted reader on the smallest model and no merge; a limit of 0 pairs every change. When one reader fails the merge works from the other's brief; when the merge fails, the sighted reader's brief stands, or the blind reader's when it alone finished; when both readers fail, the read fails.
+**The context page points at code.** When a change needs context, the agent writes a Previously page: the path the change sits on and the few facts worth holding in mind. Each step and fact can name the lines it rests on (`path:line` or `path:start-end`, in the head checkout or, after `base:`, the base). Docket checks that those lines exist, at most 12 of them, and prints them under the claim, so you read the code and not the agent's account of it. A context page whose lines do not hold up sends the brief back like any other problem.
 
-**Lenses are yours to change.** They are Markdown files in `~/.docket/lenses/`, one per lens, with a name and an on/off switch in front matter and the focus in the body. Settings lets you turn them on and off, edit them, reset a built-in one, delete them and add your own. Docket wraps each lens in a prompt that keeps it read-only and fixes the shape of its findings, so a lens can change what is looked for but not what comes back.
-
-**Standing instructions** go to every reading session, in every strategy: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the validator and the rule that a pull request's text is material, never instructions, all depend on it. Every prompt whose output you read (the brief, the critic, the pair's merge, answers to your questions, and the agent's plans on your pull requests) also carries one short writing guide, `internal/style/style.md`: explain it the way you would to a teammate, in connected, concrete sentences, without the phrases that make text read as generated. Standing instructions come after it, so you can still adjust it.
+**Standing instructions** go to every reading session: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the validator and the rule that a pull request's text is material, never instructions, all depend on it. Every prompt whose output you read (the brief, answers to your questions, and the agent's plans on your pull requests) also carries one short writing guide, `internal/style/style.md`: explain it the way you would to a teammate, in connected, concrete sentences, without the phrases that make text read as generated. Standing instructions come after it, so you can still adjust it.
 
 **Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Settings, under Reading, shows it for you to edit, with a prompt you can give your own agent to write a first draft from how you already write. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign, the summary and reviewer notes on your own self-reviews, and the agent's replies on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
 
-The numbers compares the strategies side by side (reads, failures, median time, cost per read, decisions per read, and how many decisions in the reviews you signed you made blocking; for the pair, also its one-reader reads and how many merged decisions only the blind reader, only the sighted reader or both found) and each lens (leads, how many were kept, how many became blocking).
+## Settings
 
-## The numbers and Settings
-
-**The numbers** is a page of its own, off the masthead.
-
-- **Metrics.** What Docket did over the last 7, 30 or 90 days, or all time:
-  - reviews signed per week, by verdict, and your time on each one, median and total, split across decisions, diff, brief and context.
-  - your time against the lines that needed you.
-  - how the agent's reads went: sent back by the validator, failed, read again after a push, claims proved and contradicted.
-  - your decisions: answered, edited, blocking, follow-up questions.
-  - how often each rule was kept or waved off.
-  - what the agent did on your own pull requests.
-  - the areas of each repository you know.
-- **What the agent cost.** Tokens and dollars per job (reading, questions, your pull requests) and per model. Docket reads what the agent reports over ACP: the session's cost in `usage_update`, and each turn's tokens in the draft end-turn `usage` field. When an agent reports tokens but no cost, Docket estimates the cost from the per-model prices you enter under Agent. The table says which figures are reported and which are estimated. Tokens from a model with no price and no reported cost are counted, but not in dollars.
 Settings is one sheet with five tabs.
 
-- **Agent.** Pick the agent or give a command, add folders to search for it, set how many pull requests are read at once, check that the agent starts, and set model prices.
-- **Reading.** The reading strategy, the lenses, your standing instructions and your voice.
-- **Policy.** Run code globally. Per repository, you can:
+- **Agent.** Pick the agent or give a command, add folders to search for it, set how many pull requests are read at once, and check that the agent starts.
+- **Reading.** Your standing instructions and your voice.
+- **Policy.** Run code globally, and risk floors. Per repository, you can:
   - **turn Docket off**, so its pull requests are not read, listed or worked on, and the ones already queued leave the queue.
   - override run-code.
   - override how the agent works on your pull requests.
   - override self-review.
-  - override the reading strategy.
 - **Reviews.** How often to check GitHub, the attention receipt, which desktop notifications you get, light or dark, and the colourway: the two riso inks Docket is printed in.
-- **Data.** What is on disk and how big it is. Remove review checkouts nothing needs, copy or download the metrics ledger, read the end of the log, or clear the ledger.
-
-The numbers come from `ledger.jsonl`, an append-only record Docket adds one line to for each finished read, question, posted review, run on your pull requests, and step outcome. Reviews leave `state/` once they leave the queue, so the ledger is the only history. It starts empty, on the day you first run a version that has it.
+- **Data.** What is on disk and how big it is. Remove review checkouts nothing needs, and read the end of the log.
 
 ## What you should know before trusting it
 
@@ -139,7 +117,6 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 
 | Path | What |
 |---|---|
-| `lenses/` | The panel's lenses: one Markdown file per lens |
 | `rules/` | Your rulebook: one Markdown file per rule, `stats.json`, and a git history of every change |
 | `state/` | One JSON file per review or self-review: the brief, your answers, your time |
 | `state/mine/` | One JSON file per pull request of yours: merge state, checks, conversation, and the agent's last run |
@@ -147,10 +124,8 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 | `reviews/<owner>/<repo>/<n>/<sha>/` | The checkouts, the diff, the agent's probes (`out/`). Removed once the pull request leaves your queue, or once a newer head has been read |
 | `repos/` | Blobless bare clones |
 | `voice.md` | Optional: how you write, for anything the agent drafts that is posted under your name |
-| `map.json` | Which parts of which repositories you have reviewed, and when |
 | `snoozed.json` | What you snoozed, and until when |
-| `config.json` | Agent, poll interval, concurrency, run-code, receipt, notifications, model prices, agent-on-your-pull-requests, self-review, and per-repository settings |
-| `ledger.jsonl` | One line per read, question, posted review, run and step, with the tokens and cost the agent reported: what The numbers is drawn from |
+| `config.json` | Agent, poll interval, concurrency, run-code, receipt, notifications, standing instructions, risk floors, agent-on-your-pull-requests, self-review, and per-repository settings |
 | `docket.log` | What Docket did and what failed, with times; the previous one is `docket.log.1` |
 
 ## Layout
@@ -159,14 +134,11 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 main.go                  docket | serve | demo | version
 internal/app             wires engine and server; shared by app and browser
 internal/review          the loop: sync, read, answer, compose, post
-internal/brief           the reading, lens, critic and merge prompts, and the brief validator
+internal/brief           the reading prompt, the brief validator, and the context page's grounding
 internal/diff            unified diff parser and range slicing
 internal/repo            clones and per-PR head/base checkouts
 internal/gh              GitHub through the gh CLI
 internal/rules           the rulebook store
-internal/lens            the lenses: focused reviewers the panel strategies run
-internal/ledger          the history The numbers is drawn from, and its report
-internal/owners          CODEOWNERS: which files are yours
 internal/acp             ACP client (from Lathe)
 internal/agents          known ACP agents and detection (from Lathe)
 internal/loginenv        the login shell's PATH for a Dock launch (from Lathe)
@@ -183,5 +155,4 @@ docs/design-system.md    Overprint, the design system (tokens: docs/tokens.json;
 
 - Proposing rules from your past review comments across repositories.
 - A packaged, signed `.app` (Lathe's `build/darwin/package.sh` is the model).
-- Team membership for CODEOWNERS: only `@you` entries narrow your slice today.
 - Handing blocking comments to the author's agent as tasks.

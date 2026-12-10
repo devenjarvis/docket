@@ -363,32 +363,14 @@ func TestLinesNoPartPrintsAreGathered(t *testing.T) {
 	}
 }
 
-// The brief Docket keeps is the one it filled in: figures built from the
-// recordings, a hand-written figure stamped reasoned, and the context's code
-// copied out of the checkouts.
-func TestTheStoredBriefHasItsFiguresAndExcerptsFilledIn(t *testing.T) {
+// The brief Docket keeps is the one it filled in: the context's code copied
+// out of the checkouts.
+func TestTheStoredBriefHasItsExcerptsFilledIn(t *testing.T) {
 	eng, _ := start(t)
 	v := waitReady(t, eng, "acme/payments-api#4127")
-	figure := map[string]*model.BeforeAfter{}
-	for _, d := range v.Brief.Decisions {
-		figure[d.ID] = d.BeforeAfter
-	}
-	d1 := figure["d1"]
-	if d1 == nil || d1.Kind != "timeline" || !d1.Measured || d1.Max != 41 || d1.Command == "" || d1.Before == nil || d1.After == nil {
-		t.Fatalf("d1's figure = %+v", d1)
-	}
-	if d1.Before.Summary == "" || len(d1.After.Lanes) != 2 || len(d1.After.Lanes[0].Spans) != 9 || len(d1.After.Lanes[1].Marks) != 5 || d1.After.Lanes[1].Marks[0].Label != "evt_81" {
-		t.Errorf("d1's timeline = %+v / %+v", d1.Before, d1.After)
-	}
-	if d2 := figure["d2"]; d2 == nil || d2.Kind != "table" || d2.Measured || d2.Run != "" || !d2.Rows[0].Changed || d2.Rows[2].Changed {
-		t.Errorf("d2's hand-written table should be reasoned, with its changed rows worked out: %+v", d2)
-	}
-	if d3 := figure["d3"]; d3 == nil || d3.Kind != "table" || !d3.Measured || len(d3.Rows) != 4 || d3.Rows[3].Changed {
-		t.Errorf("d3's figure = %+v", d3)
-	}
 	c := v.Brief.Context
-	if c == nil || c.BeforeAfter == nil || c.BeforeAfter.Kind != "timeline" || c.BeforeAfter.After.Lanes[0].Marks[0].Label != "failed" {
-		t.Fatalf("the context's figure = %+v", c)
+	if c == nil || len(c.Path) < 4 || len(c.Facts) < 4 {
+		t.Fatalf("the context = %+v", c)
 	}
 	if ex := c.Path[3].Excerpt; ex == nil || ex.Path != "src/delivery/deliver.ts" || ex.Start != 13 || !strings.Contains(ex.Lines[0], "export async function deliver(") {
 		t.Errorf("the deliver() step quotes %+v", ex)

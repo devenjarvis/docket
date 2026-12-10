@@ -43,13 +43,6 @@ type Config struct {
 	// way it reads others': auto (every new head), ask (when the user asks)
 	// or off.
 	SelfReview string `json:"self_review,omitempty"`
-	// Strategy is how a pull request is read: single, panel, swarm, critic
-	// or pair (see the Strategy* constants).
-	Strategy string `json:"strategy,omitempty"`
-	// PairLines is the pair's line limit: under the pair strategy, a change
-	// with fewer changed lines (additions plus deletions) gets one reader
-	// instead of two. Nil means DefaultPairLines; 0 pairs every change.
-	PairLines *int `json:"pair_lines,omitempty"`
 	// Instructions are the user's standing instructions, given to every
 	// reading session after Docket's own prompt.
 	Instructions string `json:"instructions,omitempty"`
@@ -63,10 +56,6 @@ type Config struct {
 	// shows them as "floors", a list of {axis, level, glob, why}, in POST
 	// /api/settings and in the state's config; posting a list replaces it.
 	Floors []model.FloorRule `json:"floors,omitempty"`
-	// Prices are what each model costs, used to estimate a cost when the
-	// agent reports tokens but no cost. Keyed by the model's name as the
-	// agent reports it.
-	Prices map[string]Price `json:"prices,omitempty"`
 }
 
 // Repo is the user's settings for one repository.
@@ -80,8 +69,6 @@ type Repo struct {
 	Tend string `json:"tend,omitempty"`
 	// SelfReview, when set (auto, ask or off), overrides Config.SelfReview.
 	SelfReview string `json:"self_review,omitempty"`
-	// Strategy, when set, overrides Config.Strategy here.
-	Strategy string `json:"strategy,omitempty"`
 	// Floors are this repository's own floor rules, on top of
 	// Config.Floors. The API takes them as "floors" in POST /api/repo and
 	// shows them as "floors" in each row of GET /api/repos; posting a list
@@ -120,14 +107,6 @@ func CleanFloors(rules []model.FloorRule) ([]model.FloorRule, error) {
 		return nil, nil
 	}
 	return out, nil
-}
-
-// Price is a model's price in US dollars per million tokens.
-type Price struct {
-	Input      float64 `json:"input"`
-	Output     float64 `json:"output"`
-	CacheRead  float64 `json:"cache_read,omitempty"`
-	CacheWrite float64 `json:"cache_write,omitempty"`
 }
 
 // Kinds of desktop notification the user can turn off.
@@ -196,67 +175,6 @@ func (c Config) SelfMode() string {
 		return c.SelfReview
 	}
 	return "auto"
-}
-
-// How a pull request is read.
-const (
-	// StrategySingle is one session of the agent's own model, reading the
-	// whole change and writing the brief.
-	StrategySingle = "single"
-	// StrategyPanel runs the lenses first, each a read-only session on the
-	// agent's smallest model, then one session of the agent's own model
-	// checks what they found and writes the brief.
-	StrategyPanel = "panel"
-	// StrategySwarm is the panel with the brief written on the smallest
-	// model too: every session is a small one.
-	StrategySwarm = "swarm"
-	// StrategyCritic is one read, then a second session of the same model
-	// that tries to knock down each finding and claim and rewrites the brief
-	// without the ones that fall.
-	StrategyCritic = "critic"
-	// StrategyPair is two readers on the smallest model, one without the
-	// description, then a merge on the agent's own model.
-	StrategyPair = "pair"
-)
-
-// Strategies lists every strategy, in the order Settings shows them.
-var Strategies = []string{StrategySingle, StrategyPanel, StrategySwarm, StrategyCritic, StrategyPair}
-
-// DefaultPairLines is the pair's line limit when the user has not set one.
-const DefaultPairLines = 100
-
-// Pair is PairLines with its default, DefaultPairLines.
-func (c Config) Pair() int {
-	if c.PairLines == nil || *c.PairLines < 0 {
-		return DefaultPairLines
-	}
-	return *c.PairLines
-}
-
-// ValidStrategy reports whether s names a strategy.
-func ValidStrategy(s string) bool {
-	for _, v := range Strategies {
-		if s == v {
-			return true
-		}
-	}
-	return false
-}
-
-// StrategyMode is Strategy with its default, single.
-func (c Config) StrategyMode() string {
-	if ValidStrategy(c.Strategy) {
-		return c.Strategy
-	}
-	return StrategySingle
-}
-
-// StrategyIn is the strategy for repo: its own when set, else StrategyMode.
-func (c Config) StrategyIn(repo string) string {
-	if s := c.Repos[repo].Strategy; ValidStrategy(s) {
-		return s
-	}
-	return c.StrategyMode()
 }
 
 // MaxInstructions bounds the user's standing instructions.
@@ -428,9 +346,6 @@ func read() (Config, error) {
 func (c Config) clone() Config {
 	if c.Repos != nil {
 		c.Repos = maps.Clone(c.Repos)
-	}
-	if c.Prices != nil {
-		c.Prices = maps.Clone(c.Prices)
 	}
 	c.AgentPath = slices.Clone(c.AgentPath)
 	c.NotifyOff = slices.Clone(c.NotifyOff)
