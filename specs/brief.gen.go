@@ -9,7 +9,7 @@ import "github.com/devenjarvis/brine/packages/brine"
 // BRIEF_001 is BRIEF-001: The good brief passes
 var BRIEF_001 = &brine.ExampleSpec{
 	ID:      "BRIEF-001",
-	Hash:    "be9b",
+	Hash:    "0707",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "A brief that holds up has no problems, and one that does not gets every problem at once"},
@@ -17,7 +17,7 @@ var BRIEF_001 = &brine.ExampleSpec{
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief", Pattern: "the good brief"},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the number of problems is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
 	},
 }
@@ -25,31 +25,31 @@ var BRIEF_001 = &brine.ExampleSpec{
 // BRIEF_002 is BRIEF-002: Several problems are all reported together
 var BRIEF_002 = &brine.ExampleSpec{
 	ID:      "BRIEF-002",
-	Hash:    "45ad",
+	Hash:    "9622",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "A brief that holds up has no problems, and one that does not gets every problem at once"},
 	Title:   "Several problems are all reported together",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the good brief with summary \" \" and section \"s2\" with no proof", Values: []brine.Value{brine.String(" "), brine.String("s2")}, Pattern: "the good brief with summary {} and section {} with no proof", Slots: []brine.SlotSpec{{Value: brine.String(" "), Reads: []int{0}}, {Value: brine.String("s2"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the problems are \"summary is empty; section 's2' is mechanical but gives no proof: say what you ran or compared, or make it judgment\"", Values: []brine.Value{brine.String("summary is empty; section 's2' is mechanical but gives no proof: say what you ran or compared, or make it judgment")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("summary is empty; section 's2' is mechanical but gives no proof: say what you ran or compared, or make it judgment"), Reads: []int{0}}}},
+		{Keyword: brine.Given, Text: "the good brief with summary \" \" and file \"b.go\" with no why", Values: []brine.Value{brine.String(" "), brine.String("b.go")}, Pattern: "the good brief with summary {} and file {} with no why", Slots: []brine.SlotSpec{{Value: brine.String(" "), Reads: []int{0}}, {Value: brine.String("b.go"), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+		{Keyword: brine.Then, Text: "the problems are \"summary is empty; file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read\"", Values: []brine.Value{brine.String("summary is empty; file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("summary is empty; file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read"), Reads: []int{0}}}},
 	},
 }
 
 // BRIEF_003 is BRIEF-003: Brief-level problems
 var BRIEF_003 = &brine.ExampleSpec{
 	ID:      "BRIEF-003",
-	Hash:    "9277",
+	Hash:    "c36f",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R2", Text: "A brief needs a summary and at least one section"},
+	Rule:    brine.RuleSpec{ID: "R2", Text: "A brief needs a summary, an estimate of at least 1 minute, and the agent's call: \"approve\", \"request-changes\" or \"needs-you\", with why"},
 	Title:   "Brief-level problems",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems are <problems>", Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("<problems>")}}},
 	},
 	Rows: []brine.RowSpec{
@@ -58,100 +58,127 @@ var BRIEF_003 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("summary set to blank spaces")}, {Column: "problems", Value: brine.String("summary is empty")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"summary set to blank spaces\"", Values: []brine.Value{brine.String("summary set to blank spaces")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("summary set to blank spaces"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"summary is empty\"", Values: []brine.Value{brine.String("summary is empty")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("summary is empty"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "b",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("no sections, no decisions and no claims")}, {Column: "problems", Value: brine.String("sections is empty: every changed file must appear in a section; these changed files are in no section: a.go, b.go")}},
+			Values: []brine.Cell{{Column: "change", Value: brine.String("minutes set to 0")}, {Column: "problems", Value: brine.String("minutes must be at least 1: your estimate of the reviewer's time")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"no sections, no decisions and no claims\"", Values: []brine.Value{brine.String("no sections, no decisions and no claims")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("no sections, no decisions and no claims"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems are \"sections is empty: every changed file must appear in a section; these changed files are in no section: a.go, b.go\"", Values: []brine.Value{brine.String("sections is empty: every changed file must appear in a section; these changed files are in no section: a.go, b.go")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("sections is empty: every changed file must appear in a section; these changed files are in no section: a.go, b.go"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with \"minutes set to 0\"", Values: []brine.Value{brine.String("minutes set to 0")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("minutes set to 0"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems are \"minutes must be at least 1: your estimate of the reviewer's time\"", Values: []brine.Value{brine.String("minutes must be at least 1: your estimate of the reviewer's time")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("minutes must be at least 1: your estimate of the reviewer's time"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "change", Value: brine.String("minutes set to 1")}, {Column: "problems", Value: brine.String("")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the good brief with \"minutes set to 1\"", Values: []brine.Value{brine.String("minutes set to 1")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("minutes set to 1"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "d",
+			Values: []brine.Cell{{Column: "change", Value: brine.String("call set to merge")}, {Column: "problems", Value: brine.String("call must be approve, request-changes or needs-you, not 'merge'")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the good brief with \"call set to merge\"", Values: []brine.Value{brine.String("call set to merge")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("call set to merge"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems are \"call must be approve, request-changes or needs-you, not 'merge'\"", Values: []brine.Value{brine.String("call must be approve, request-changes or needs-you, not 'merge'")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("call must be approve, request-changes or needs-you, not 'merge'"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "e",
+			Values: []brine.Cell{{Column: "change", Value: brine.String("call why set to empty")}, {Column: "problems", Value: brine.String("call needs a why: one sentence on what the reviewer should do and why")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "the good brief with \"call why set to empty\"", Values: []brine.Value{brine.String("call why set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("call why set to empty"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems are \"call needs a why: one sentence on what the reviewer should do and why\"", Values: []brine.Value{brine.String("call needs a why: one sentence on what the reviewer should do and why")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("call needs a why: one sentence on what the reviewer should do and why"), Reads: []int{0}}}},
 			},
 		},
 	},
 }
 
-// BRIEF_004 is BRIEF-004: One changed file in no section
+// BRIEF_004 is BRIEF-004: One changed file not listed
 var BRIEF_004 = &brine.ExampleSpec{
 	ID:      "BRIEF-004",
-	Hash:    "37de",
+	Hash:    "a1b2",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R3", Text: "Every changed file in the diff appears in some section, and the problem names the missing files, at most 12 of them"},
-	Title:   "One changed file in no section",
+	Rule:    brine.RuleSpec{ID: "R3", Text: "Every changed file in the diff is listed in files, and the problem names the missing files, at most 12 of them"},
+	Title:   "One changed file not listed",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the good brief without section \"s2\"", Values: []brine.Value{brine.String("s2")}, Pattern: "the good brief without section {}", Slots: []brine.SlotSpec{{Value: brine.String("s2"), Reads: []int{0}}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the problems are \"these changed files are in no section: b.go\"", Values: []brine.Value{brine.String("these changed files are in no section: b.go")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are in no section: b.go"), Reads: []int{0}}}},
+		{Keyword: brine.Given, Text: "the good brief without file \"b.go\"", Values: []brine.Value{brine.String("b.go")}, Pattern: "the good brief without file {}", Slots: []brine.SlotSpec{{Value: brine.String("b.go"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+		{Keyword: brine.Then, Text: "the problems are \"these changed files are not listed: b.go\"", Values: []brine.Value{brine.String("these changed files are not listed: b.go")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are not listed: b.go"), Reads: []int{0}}}},
 	},
 }
 
 // BRIEF_005 is BRIEF-005: The list of missing files is cut at 12
 var BRIEF_005 = &brine.ExampleSpec{
 	ID:      "BRIEF-005",
-	Hash:    "ed67",
+	Hash:    "dc0a",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R3", Text: "Every changed file in the diff appears in some section, and the problem names the missing files, at most 12 of them"},
+	Rule:    brine.RuleSpec{ID: "R3", Text: "Every changed file in the diff is listed in files, and the problem names the missing files, at most 12 of them"},
 	Title:   "The list of missing files is cut at 12",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a brief with summary \"x\" and no sections", Values: []brine.Value{brine.String("x")}, Pattern: "a brief with summary {} and no sections", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}}},
+		{Keyword: brine.Given, Text: "the good brief with no files, no decisions and no claims", Pattern: "the good brief with no files, no decisions and no claims"},
 		{Keyword: brine.And, Text: "a diff of <count> files named \"f0.go\", \"f1.go\" and so on", Values: []brine.Value{brine.String("f0.go"), brine.String("f1.go")}, Pattern: "a diff of {} files named {}, {} and so on", Slots: []brine.SlotSpec{{Value: brine.String("<count>")}, {Value: brine.String("f0.go"), Reads: []int{0}}, {Value: brine.String("f1.go"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
+		{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
 		{Keyword: brine.Then, Text: "the problem about missing files is <problem>", Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("<problem>")}}},
 	},
 	Rows: []brine.RowSpec{
 		{
 			ID:     "a",
-			Values: []brine.Cell{{Column: "count", Value: brine.Number(12.0)}, {Column: "problem", Value: brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go")}},
+			Values: []brine.Cell{{Column: "count", Value: brine.Number(12.0)}, {Column: "problem", Value: brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a brief with summary \"x\" and no sections", Values: []brine.Value{brine.String("x")}, Pattern: "a brief with summary {} and no sections", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with no files, no decisions and no claims", Pattern: "the good brief with no files, no decisions and no claims"},
 				{Keyword: brine.And, Text: "a diff of 12 files named \"f0.go\", \"f1.go\" and so on", Values: []brine.Value{brine.Number(12.0), brine.String("f0.go"), brine.String("f1.go")}, Pattern: "a diff of {} files named {}, {} and so on", Slots: []brine.SlotSpec{{Value: brine.Number(12.0), Reads: []int{0}}, {Value: brine.String("f0.go"), Reads: []int{1}}, {Value: brine.String("f1.go"), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
-				{Keyword: brine.Then, Text: "the problem about missing files is \"these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go\"", Values: []brine.Value{brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go")}, Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
+				{Keyword: brine.Then, Text: "the problem about missing files is \"these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go\"", Values: []brine.Value{brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go")}, Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "b",
-			Values: []brine.Cell{{Column: "count", Value: brine.Number(13.0)}, {Column: "problem", Value: brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more")}},
+			Values: []brine.Cell{{Column: "count", Value: brine.Number(13.0)}, {Column: "problem", Value: brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a brief with summary \"x\" and no sections", Values: []brine.Value{brine.String("x")}, Pattern: "a brief with summary {} and no sections", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with no files, no decisions and no claims", Pattern: "the good brief with no files, no decisions and no claims"},
 				{Keyword: brine.And, Text: "a diff of 13 files named \"f0.go\", \"f1.go\" and so on", Values: []brine.Value{brine.Number(13.0), brine.String("f0.go"), brine.String("f1.go")}, Pattern: "a diff of {} files named {}, {} and so on", Slots: []brine.SlotSpec{{Value: brine.Number(13.0), Reads: []int{0}}, {Value: brine.String("f0.go"), Reads: []int{1}}, {Value: brine.String("f1.go"), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
-				{Keyword: brine.Then, Text: "the problem about missing files is \"these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more\"", Values: []brine.Value{brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more")}, Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
+				{Keyword: brine.Then, Text: "the problem about missing files is \"these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more\"", Values: []brine.Value{brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more")}, Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "c",
-			Values: []brine.Cell{{Column: "count", Value: brine.Number(14.0)}, {Column: "problem", Value: brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more")}},
+			Values: []brine.Cell{{Column: "count", Value: brine.Number(14.0)}, {Column: "problem", Value: brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a brief with summary \"x\" and no sections", Values: []brine.Value{brine.String("x")}, Pattern: "a brief with summary {} and no sections", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with no files, no decisions and no claims", Pattern: "the good brief with no files, no decisions and no claims"},
 				{Keyword: brine.And, Text: "a diff of 14 files named \"f0.go\", \"f1.go\" and so on", Values: []brine.Value{brine.Number(14.0), brine.String("f0.go"), brine.String("f1.go")}, Pattern: "a diff of {} files named {}, {} and so on", Slots: []brine.SlotSpec{{Value: brine.Number(14.0), Reads: []int{0}}, {Value: brine.String("f0.go"), Reads: []int{1}}, {Value: brine.String("f1.go"), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
-				{Keyword: brine.Then, Text: "the problem about missing files is \"these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more\"", Values: []brine.Value{brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more")}, Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
+				{Keyword: brine.Then, Text: "the problem about missing files is \"these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more\"", Values: []brine.Value{brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more")}, Pattern: "the problem about missing files is {}", Slots: []brine.SlotSpec{{Value: brine.String("these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more"), Reads: []int{0}}}},
 			},
 		},
 	},
 }
 
-// BRIEF_006 is BRIEF-006: A section names a renamed file
+// BRIEF_006 is BRIEF-006: Files names a renamed file
 var BRIEF_006 = &brine.ExampleSpec{
 	ID:      "BRIEF-006",
-	Hash:    "c016",
+	Hash:    "08ed",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R4", Text: "A renamed file can be named by its new path or its old path, and either one counts as covering it"},
-	Title:   "A section names a renamed file",
+	Rule:    brine.RuleSpec{ID: "R4", Text: "A renamed file can be named by its new path or its old path, and either one counts as listing it"},
+	Title:   "Files names a renamed file",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the sample diff, cut to the renamed file", Pattern: "the sample diff, cut to the renamed file"},
-		{Keyword: brine.And, Text: "a brief with summary \"x\" and one judgment section \"s1\" titled \"Rename\" naming <path>", Values: []brine.Value{brine.String("x"), brine.String("s1"), brine.String("Rename")}, Pattern: "a brief with summary {} and one judgment section {} titled {} naming {}", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}, {Value: brine.String("Rename"), Reads: []int{2}}, {Value: brine.String("<path>")}}},
-		{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
+		{Keyword: brine.And, Text: "the good brief with no decisions, no claims, and one file to \"read\" naming <path> with why \"Renamed.\"", Values: []brine.Value{brine.String("read"), brine.String("Renamed.")}, Pattern: "the good brief with no decisions, no claims, and one file to {} naming {} with why {}", Slots: []brine.SlotSpec{{Value: brine.String("read"), Reads: []int{0}}, {Value: brine.String("<path>")}, {Value: brine.String("Renamed."), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
 		{Keyword: brine.Then, Text: "the number of problems is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
 	},
 	Rows: []brine.RowSpec{
@@ -160,8 +187,8 @@ var BRIEF_006 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "path", Value: brine.String("new.go")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the sample diff, cut to the renamed file", Pattern: "the sample diff, cut to the renamed file"},
-				{Keyword: brine.And, Text: "a brief with summary \"x\" and one judgment section \"s1\" titled \"Rename\" naming \"new.go\"", Values: []brine.Value{brine.String("x"), brine.String("s1"), brine.String("Rename"), brine.String("new.go")}, Pattern: "a brief with summary {} and one judgment section {} titled {} naming {}", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}, {Value: brine.String("Rename"), Reads: []int{2}}, {Value: brine.String("new.go"), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
+				{Keyword: brine.And, Text: "the good brief with no decisions, no claims, and one file to \"read\" naming \"new.go\" with why \"Renamed.\"", Values: []brine.Value{brine.String("read"), brine.String("new.go"), brine.String("Renamed.")}, Pattern: "the good brief with no decisions, no claims, and one file to {} naming {} with why {}", Slots: []brine.SlotSpec{{Value: brine.String("read"), Reads: []int{0}}, {Value: brine.String("new.go"), Reads: []int{1}}, {Value: brine.String("Renamed."), Reads: []int{2}}}},
+				{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
 				{Keyword: brine.Then, Text: "the number of problems is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
 			},
 		},
@@ -170,172 +197,105 @@ var BRIEF_006 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "path", Value: brine.String("old.go")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the sample diff, cut to the renamed file", Pattern: "the sample diff, cut to the renamed file"},
-				{Keyword: brine.And, Text: "a brief with summary \"x\" and one judgment section \"s1\" titled \"Rename\" naming \"old.go\"", Values: []brine.Value{brine.String("x"), brine.String("s1"), brine.String("Rename"), brine.String("old.go")}, Pattern: "a brief with summary {} and one judgment section {} titled {} naming {}", Slots: []brine.SlotSpec{{Value: brine.String("x"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}, {Value: brine.String("Rename"), Reads: []int{2}}, {Value: brine.String("old.go"), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "it is validated with no given rules", Pattern: "it is validated with no given rules"},
+				{Keyword: brine.And, Text: "the good brief with no decisions, no claims, and one file to \"read\" naming \"old.go\" with why \"Renamed.\"", Values: []brine.Value{brine.String("read"), brine.String("old.go"), brine.String("Renamed.")}, Pattern: "the good brief with no decisions, no claims, and one file to {} naming {} with why {}", Slots: []brine.SlotSpec{{Value: brine.String("read"), Reads: []int{0}}, {Value: brine.String("old.go"), Reads: []int{1}}, {Value: brine.String("Renamed."), Reads: []int{2}}}},
+				{Keyword: brine.When, Text: "it is validated", Pattern: "it is validated"},
 				{Keyword: brine.Then, Text: "the number of problems is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
 			},
 		},
 	},
 }
 
-// BRIEF_007 is BRIEF-007: Section problems
+// BRIEF_007 is BRIEF-007: File problems
 var BRIEF_007 = &brine.ExampleSpec{
 	ID:      "BRIEF-007",
-	Hash:    "4175",
+	Hash:    "833c",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R5", Text: "Each section has a unique id, a kind of judgment, skim or mechanical, a title, files that are in the diff, and valid line ranges; skim and mechanical sections give their proof"},
-	Title:   "Section problems",
+	Rule:    brine.RuleSpec{ID: "R5", Text: "Each listed file is in the diff, once, marked \"read\" or \"vouched\", and says why; a vouched file's why says what the agent ran or compared"},
+	Title:   "File problems",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems include <problem>", Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("<problem>")}}},
 	},
 	Rows: []brine.RowSpec{
 		{
 			ID:     "a",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s2 id set to empty")}, {Column: "problem", Value: brine.String("sections[1] has no id")}},
+			Values: []brine.Cell{{Column: "change", Value: brine.String("file b.go listed twice")}, {Column: "problem", Value: brine.String("file 'b.go' is listed twice")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s2 id set to empty\"", Values: []brine.Value{brine.String("section s2 id set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s2 id set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"sections[1] has no id\"", Values: []brine.Value{brine.String("sections[1] has no id")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("sections[1] has no id"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with \"file b.go listed twice\"", Values: []brine.Value{brine.String("file b.go listed twice")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("file b.go listed twice"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems include \"file 'b.go' is listed twice\"", Values: []brine.Value{brine.String("file 'b.go' is listed twice")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("file 'b.go' is listed twice"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "b",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s2 id set to s1")}, {Column: "problem", Value: brine.String("section id 's1' is used twice")}},
+			Values: []brine.Cell{{Column: "change", Value: brine.String("file a.go look set to maybe")}, {Column: "problem", Value: brine.String("file 'a.go': look must be read or vouched, not 'maybe'")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s2 id set to s1\"", Values: []brine.Value{brine.String("section s2 id set to s1")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s2 id set to s1"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"section id 's1' is used twice\"", Values: []brine.Value{brine.String("section id 's1' is used twice")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("section id 's1' is used twice"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with \"file a.go look set to maybe\"", Values: []brine.Value{brine.String("file a.go look set to maybe")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("file a.go look set to maybe"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems include \"file 'a.go': look must be read or vouched, not 'maybe'\"", Values: []brine.Value{brine.String("file 'a.go': look must be read or vouched, not 'maybe'")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("file 'a.go': look must be read or vouched, not 'maybe'"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "c",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s1 kind set to important")}, {Column: "problem", Value: brine.String("section 's1': kind must be judgment, skim or mechanical, not 'important'")}},
+			Values: []brine.Cell{{Column: "change", Value: brine.String("file b.go why set to empty")}, {Column: "problem", Value: brine.String("file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s1 kind set to important\"", Values: []brine.Value{brine.String("section s1 kind set to important")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s1 kind set to important"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"section 's1': kind must be judgment, skim or mechanical, not 'important'\"", Values: []brine.Value{brine.String("section 's1': kind must be judgment, skim or mechanical, not 'important'")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's1': kind must be judgment, skim or mechanical, not 'important'"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with \"file b.go why set to empty\"", Values: []brine.Value{brine.String("file b.go why set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("file b.go why set to empty"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems include \"file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read\"", Values: []brine.Value{brine.String("file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "d",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s1 title set to empty")}, {Column: "problem", Value: brine.String("section 's1' has no title")}},
+			Values: []brine.Cell{{Column: "change", Value: brine.String("file a.go why set to empty")}, {Column: "problem", Value: brine.String("file 'a.go' gives no why: say what a reader should look for")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s1 title set to empty\"", Values: []brine.Value{brine.String("section s1 title set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s1 title set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"section 's1' has no title\"", Values: []brine.Value{brine.String("section 's1' has no title")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's1' has no title"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with \"file a.go why set to empty\"", Values: []brine.Value{brine.String("file a.go why set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("file a.go why set to empty"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems include \"file 'a.go' gives no why: say what a reader should look for\"", Values: []brine.Value{brine.String("file 'a.go' gives no why: say what a reader should look for")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("file 'a.go' gives no why: say what a reader should look for"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "e",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s2 kind set to skim and proof empty")}, {Column: "problem", Value: brine.String("section 's2' is skim but gives no proof: say what you ran or compared, or make it judgment")}},
+			Values: []brine.Cell{{Column: "change", Value: brine.String("file zzz.go added to read")}, {Column: "problem", Value: brine.String("file 'zzz.go' is not in the diff")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s2 kind set to skim and proof empty\"", Values: []brine.Value{brine.String("section s2 kind set to skim and proof empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s2 kind set to skim and proof empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"section 's2' is skim but gives no proof: say what you ran or compared, or make it judgment\"", Values: []brine.Value{brine.String("section 's2' is skim but gives no proof: say what you ran or compared, or make it judgment")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's2' is skim but gives no proof: say what you ran or compared, or make it judgment"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "f",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s2 files removed")}, {Column: "problem", Value: brine.String("section 's2' lists no files")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s2 files removed\"", Values: []brine.Value{brine.String("section s2 files removed")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s2 files removed"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"section 's2' lists no files\"", Values: []brine.Value{brine.String("section 's2' lists no files")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's2' lists no files"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "g",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("section s1 file path set to zzz.go")}, {Column: "problem", Value: brine.String("section 's1' names 'zzz.go', which is not in the diff")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"section s1 file path set to zzz.go\"", Values: []brine.Value{brine.String("section s1 file path set to zzz.go")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("section s1 file path set to zzz.go"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"section 's1' names 'zzz.go', which is not in the diff\"", Values: []brine.Value{brine.String("section 's1' names 'zzz.go', which is not in the diff")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's1' names 'zzz.go', which is not in the diff"), Reads: []int{0}}}},
+				{Keyword: brine.Given, Text: "the good brief with \"file zzz.go added to read\"", Values: []brine.Value{brine.String("file zzz.go added to read")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("file zzz.go added to read"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
+				{Keyword: brine.Then, Text: "the problems include \"file 'zzz.go' is not in the diff\"", Values: []brine.Value{brine.String("file 'zzz.go' is not in the diff")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("file 'zzz.go' is not in the diff"), Reads: []int{0}}}},
 			},
 		},
 	},
 }
 
-// BRIEF_008 is BRIEF-008: A judgment section needs no proof
+// BRIEF_008 is BRIEF-008: Every file can be vouched for
 var BRIEF_008 = &brine.ExampleSpec{
 	ID:      "BRIEF-008",
-	Hash:    "4ad3",
+	Hash:    "df6e",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R5", Text: "Each section has a unique id, a kind of judgment, skim or mechanical, a title, files that are in the diff, and valid line ranges; skim and mechanical sections give their proof"},
-	Title:   "A judgment section needs no proof",
+	Rule:    brine.RuleSpec{ID: "R5", Text: "Each listed file is in the diff, once, marked \"read\" or \"vouched\", and says why; a vouched file's why says what the agent ran or compared"},
+	Title:   "Every file can be vouched for",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the good brief with section \"s1\" kind \"judgment\" and proof \"\"", Values: []brine.Value{brine.String("s1"), brine.String("judgment"), brine.String("")}, Pattern: "the good brief with section {} kind {} and proof {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("judgment"), Reads: []int{1}}, {Value: brine.String(""), Reads: []int{2}}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.Given, Text: "the good brief with file \"a.go\" \"vouched\", why \"Tests cover it; ran them.\"", Values: []brine.Value{brine.String("a.go"), brine.String("vouched"), brine.String("Tests cover it; ran them.")}, Pattern: "the good brief with file {} {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("a.go"), Reads: []int{0}}, {Value: brine.String("vouched"), Reads: []int{1}}, {Value: brine.String("Tests cover it; ran them."), Reads: []int{2}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the number of problems is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
-	},
-}
-
-// BRIEF_009 is BRIEF-009: Line ranges run from start to end, starting at line 1
-var BRIEF_009 = &brine.ExampleSpec{
-	ID:      "BRIEF-009",
-	Hash:    "7078",
-	Feature: "BRIEF",
-	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R5", Text: "Each section has a unique id, a kind of judgment, skim or mechanical, a title, files that are in the diff, and valid line ranges; skim and mechanical sections give their proof"},
-	Title:   "Line ranges run from start to end, starting at line 1",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the good brief with section \"s1\" naming \"a.go\" with range <start> to <end>", Values: []brine.Value{brine.String("s1"), brine.String("a.go")}, Pattern: "the good brief with section {} naming {} with range {} to {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.go"), Reads: []int{1}}, {Value: brine.String("<start>")}, {Value: brine.String("<end>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the number of problems is <count>", Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.String("<count>")}}},
-		{Keyword: brine.And, Text: "the problems are <problems>", Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("<problems>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "start", Value: brine.Number(0.0)}, {Column: "end", Value: brine.Number(5.0)}, {Column: "count", Value: brine.Number(1.0)}, {Column: "problems", Value: brine.String("section 's1': range [0 5] in 'a.go' is not [start, end] with 1 <= start <= end")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with section \"s1\" naming \"a.go\" with range 0 to 5", Values: []brine.Value{brine.String("s1"), brine.String("a.go"), brine.Number(0.0), brine.Number(5.0)}, Pattern: "the good brief with section {} naming {} with range {} to {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.go"), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}, {Value: brine.Number(5.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the number of problems is 1", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the problems are \"section 's1': range [0 5] in 'a.go' is not [start, end] with 1 <= start <= end\"", Values: []brine.Value{brine.String("section 's1': range [0 5] in 'a.go' is not [start, end] with 1 <= start <= end")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's1': range [0 5] in 'a.go' is not [start, end] with 1 <= start <= end"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "start", Value: brine.Number(1.0)}, {Column: "end", Value: brine.Number(1.0)}, {Column: "count", Value: brine.Number(0.0)}, {Column: "problems", Value: brine.String("")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with section \"s1\" naming \"a.go\" with range 1 to 1", Values: []brine.Value{brine.String("s1"), brine.String("a.go"), brine.Number(1.0), brine.Number(1.0)}, Pattern: "the good brief with section {} naming {} with range {} to {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.go"), Reads: []int{1}}, {Value: brine.Number(1.0), Reads: []int{2}}, {Value: brine.Number(1.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the number of problems is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "start", Value: brine.Number(5.0)}, {Column: "end", Value: brine.Number(4.0)}, {Column: "count", Value: brine.Number(1.0)}, {Column: "problems", Value: brine.String("section 's1': range [5 4] in 'a.go' is not [start, end] with 1 <= start <= end")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with section \"s1\" naming \"a.go\" with range 5 to 4", Values: []brine.Value{brine.String("s1"), brine.String("a.go"), brine.Number(5.0), brine.Number(4.0)}, Pattern: "the good brief with section {} naming {} with range {} to {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.go"), Reads: []int{1}}, {Value: brine.Number(5.0), Reads: []int{2}}, {Value: brine.Number(4.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the number of problems is 1", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the number of problems is {}", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the problems are \"section 's1': range [5 4] in 'a.go' is not [start, end] with 1 <= start <= end\"", Values: []brine.Value{brine.String("section 's1': range [5 4] in 'a.go' is not [start, end] with 1 <= start <= end")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("section 's1': range [5 4] in 'a.go' is not [start, end] with 1 <= start <= end"), Reads: []int{0}}}},
-			},
-		},
 	},
 }
 
 // BRIEF_010 is BRIEF-010: Decision problems
 var BRIEF_010 = &brine.ExampleSpec{
 	ID:      "BRIEF-010",
-	Hash:    "2d59",
+	Hash:    "5037",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R6", Text: "Each decision has a unique id, a section that exists, a title and a question, and evidence"},
+	Rule:    brine.RuleSpec{ID: "R6", Text: "Each decision has a unique id, a title and a question, and evidence"},
 	Title:   "Decision problems",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems include <problem>", Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("<problem>")}}},
 	},
 	Rows: []brine.RowSpec{
@@ -344,7 +304,7 @@ var BRIEF_010 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 id set to empty")}, {Column: "problem", Value: brine.String("decisions[0] has no id")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 id set to empty\"", Values: []brine.Value{brine.String("decision d1 id set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 id set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decisions[0] has no id\"", Values: []brine.Value{brine.String("decisions[0] has no id")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decisions[0] has no id"), Reads: []int{0}}}},
 			},
 		},
@@ -353,17 +313,8 @@ var BRIEF_010 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 added a second time")}, {Column: "problem", Value: brine.String("decision id 'd1' is used twice")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 added a second time\"", Values: []brine.Value{brine.String("decision d1 added a second time")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 added a second time"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision id 'd1' is used twice\"", Values: []brine.Value{brine.String("decision id 'd1' is used twice")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision id 'd1' is used twice"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 section set to nope")}, {Column: "problem", Value: brine.String("decision 'd1': section 'nope' does not exist")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"decision d1 section set to nope\"", Values: []brine.Value{brine.String("decision d1 section set to nope")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 section set to nope"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems include \"decision 'd1': section 'nope' does not exist\"", Values: []brine.Value{brine.String("decision 'd1': section 'nope' does not exist")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1': section 'nope' does not exist"), Reads: []int{0}}}},
 			},
 		},
 		{
@@ -371,7 +322,7 @@ var BRIEF_010 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 title set to empty")}, {Column: "problem", Value: brine.String("decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 title set to empty\"", Values: []brine.Value{brine.String("decision d1 title set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 title set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)\"", Values: []brine.Value{brine.String("decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)"), Reads: []int{0}}}},
 			},
 		},
@@ -380,7 +331,7 @@ var BRIEF_010 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 question set to empty")}, {Column: "problem", Value: brine.String("decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 question set to empty\"", Values: []brine.Value{brine.String("decision d1 question set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 question set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)\"", Values: []brine.Value{brine.String("decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)"), Reads: []int{0}}}},
 			},
 		},
@@ -389,7 +340,7 @@ var BRIEF_010 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 evidence removed")}, {Column: "problem", Value: brine.String("decision 'd1' has no evidence: show what you ran or read")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 evidence removed\"", Values: []brine.Value{brine.String("decision d1 evidence removed")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 evidence removed"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' has no evidence: show what you ran or read\"", Values: []brine.Value{brine.String("decision 'd1' has no evidence: show what you ran or read")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' has no evidence: show what you ran or read"), Reads: []int{0}}}},
 			},
 		},
@@ -399,7 +350,7 @@ var BRIEF_010 = &brine.ExampleSpec{
 // BRIEF_011 is BRIEF-011: Headline length
 var BRIEF_011 = &brine.ExampleSpec{
 	ID:      "BRIEF-011",
-	Hash:    "029e",
+	Hash:    "6eb9",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R7", Text: "A decision's headline is at most 48 characters, counted after trimming spaces"},
@@ -407,7 +358,7 @@ var BRIEF_011 = &brine.ExampleSpec{
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with decision \"d1\" headline of <length> characters", Values: []brine.Value{brine.String("d1")}, Pattern: "the good brief with decision {} headline of {} characters", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("<length>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems are <problems>", Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("<problems>")}}},
 	},
 	Rows: []brine.RowSpec{
@@ -416,7 +367,7 @@ var BRIEF_011 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "length", Value: brine.Number(47.0)}, {Column: "problems", Value: brine.String("")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with decision \"d1\" headline of 47 characters", Values: []brine.Value{brine.String("d1"), brine.Number(47.0)}, Pattern: "the good brief with decision {} headline of {} characters", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.Number(47.0), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
 			},
 		},
@@ -425,7 +376,7 @@ var BRIEF_011 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "length", Value: brine.Number(48.0)}, {Column: "problems", Value: brine.String("")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with decision \"d1\" headline of 48 characters", Values: []brine.Value{brine.String("d1"), brine.Number(48.0)}, Pattern: "the good brief with decision {} headline of {} characters", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.Number(48.0), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
 			},
 		},
@@ -434,7 +385,7 @@ var BRIEF_011 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "length", Value: brine.Number(49.0)}, {Column: "problems", Value: brine.String("decision 'd1': the headline is 49 characters; keep it to a few words, at most 48")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with decision \"d1\" headline of 49 characters", Values: []brine.Value{brine.String("d1"), brine.Number(49.0)}, Pattern: "the good brief with decision {} headline of {} characters", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.Number(49.0), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"decision 'd1': the headline is 49 characters; keep it to a few words, at most 48\"", Values: []brine.Value{brine.String("decision 'd1': the headline is 49 characters; keep it to a few words, at most 48")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1': the headline is 49 characters; keep it to a few words, at most 48"), Reads: []int{0}}}},
 			},
 		},
@@ -444,7 +395,7 @@ var BRIEF_011 = &brine.ExampleSpec{
 // BRIEF_012 is BRIEF-012: Option problems
 var BRIEF_012 = &brine.ExampleSpec{
 	ID:      "BRIEF-012",
-	Hash:    "e429",
+	Hash:    "2dd4",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R8", Text: "A decision offers at least two options with unique ids, each with an effect of blocking, accept or ask, and every blocking or ask option carries a draft comment"},
@@ -452,7 +403,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems include <problem>", Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("<problem>")}}},
 	},
 	Rows: []brine.RowSpec{
@@ -461,7 +412,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("only option a kept")}, {Column: "problem", Value: brine.String("decision 'd1' needs at least two options")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"only option a kept\"", Values: []brine.Value{brine.String("only option a kept")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("only option a kept"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' needs at least two options\"", Values: []brine.Value{brine.String("decision 'd1' needs at least two options")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' needs at least two options"), Reads: []int{0}}}},
 			},
 		},
@@ -470,7 +421,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("option b id set to a")}, {Column: "problem", Value: brine.String("decision 'd1': option ids must be present and unique")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"option b id set to a\"", Values: []brine.Value{brine.String("option b id set to a")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("option b id set to a"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1': option ids must be present and unique\"", Values: []brine.Value{brine.String("decision 'd1': option ids must be present and unique")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1': option ids must be present and unique"), Reads: []int{0}}}},
 			},
 		},
@@ -479,7 +430,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("option b id set to empty")}, {Column: "problem", Value: brine.String("decision 'd1': option ids must be present and unique")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"option b id set to empty\"", Values: []brine.Value{brine.String("option b id set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("option b id set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1': option ids must be present and unique\"", Values: []brine.Value{brine.String("decision 'd1': option ids must be present and unique")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1': option ids must be present and unique"), Reads: []int{0}}}},
 			},
 		},
@@ -488,7 +439,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("option b effect set to maybe")}, {Column: "problem", Value: brine.String("decision 'd1' option 'b': effect must be blocking, accept or ask, not 'maybe'")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"option b effect set to maybe\"", Values: []brine.Value{brine.String("option b effect set to maybe")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("option b effect set to maybe"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' option 'b': effect must be blocking, accept or ask, not 'maybe'\"", Values: []brine.Value{brine.String("decision 'd1' option 'b': effect must be blocking, accept or ask, not 'maybe'")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' option 'b': effect must be blocking, accept or ask, not 'maybe'"), Reads: []int{0}}}},
 			},
 		},
@@ -497,7 +448,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("option a comment set to empty")}, {Column: "problem", Value: brine.String("decision 'd1' option 'a': a blocking option needs a draft comment")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"option a comment set to empty\"", Values: []brine.Value{brine.String("option a comment set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("option a comment set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' option 'a': a blocking option needs a draft comment\"", Values: []brine.Value{brine.String("decision 'd1' option 'a': a blocking option needs a draft comment")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' option 'a': a blocking option needs a draft comment"), Reads: []int{0}}}},
 			},
 		},
@@ -506,7 +457,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("option a effect set to ask, comment empty")}, {Column: "problem", Value: brine.String("decision 'd1' option 'a': an ask option needs a draft comment")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"option a effect set to ask, comment empty\"", Values: []brine.Value{brine.String("option a effect set to ask, comment empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("option a effect set to ask, comment empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems include \"decision 'd1' option 'a': an ask option needs a draft comment\"", Values: []brine.Value{brine.String("decision 'd1' option 'a': an ask option needs a draft comment")}, Pattern: "the problems include {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' option 'a': an ask option needs a draft comment"), Reads: []int{0}}}},
 			},
 		},
@@ -516,7 +467,7 @@ var BRIEF_012 = &brine.ExampleSpec{
 // BRIEF_013 is BRIEF-013: Paths outside the diff
 var BRIEF_013 = &brine.ExampleSpec{
 	ID:      "BRIEF-013",
-	Hash:    "97d4",
+	Hash:    "6665",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R9", Text: "A decision's anchor and hot lines point only at files in the diff"},
@@ -524,7 +475,7 @@ var BRIEF_013 = &brine.ExampleSpec{
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems are <problems>", Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("<problems>")}}},
 	},
 	Rows: []brine.RowSpec{
@@ -533,7 +484,7 @@ var BRIEF_013 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 anchor path set to zz.go")}, {Column: "problems", Value: brine.String("decision 'd1': anchor path 'zz.go' is not in the diff")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 anchor path set to zz.go\"", Values: []brine.Value{brine.String("decision d1 anchor path set to zz.go")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 anchor path set to zz.go"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"decision 'd1': anchor path 'zz.go' is not in the diff\"", Values: []brine.Value{brine.String("decision 'd1': anchor path 'zz.go' is not in the diff")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1': anchor path 'zz.go' is not in the diff"), Reads: []int{0}}}},
 			},
 		},
@@ -542,7 +493,7 @@ var BRIEF_013 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 hot path q.go added")}, {Column: "problems", Value: brine.String("decision 'd1': hot path 'q.go' is not in the diff")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 hot path q.go added\"", Values: []brine.Value{brine.String("decision d1 hot path q.go added")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 hot path q.go added"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"decision 'd1': hot path 'q.go' is not in the diff\"", Values: []brine.Value{brine.String("decision 'd1': hot path 'q.go' is not in the diff")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1': hot path 'q.go' is not in the diff"), Reads: []int{0}}}},
 			},
 		},
@@ -551,71 +502,8 @@ var BRIEF_013 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 hot path b.go added")}, {Column: "problems", Value: brine.String("")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"decision d1 hot path b.go added\"", Values: []brine.Value{brine.String("decision d1 hot path b.go added")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 hot path b.go added"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// BRIEF_014 is BRIEF-014: Citing rules
-var BRIEF_014 = &brine.ExampleSpec{
-	ID:      "BRIEF-014",
-	Hash:    "05b5",
-	Feature: "BRIEF",
-	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R10", Text: "Decisions and rule hits cite only rules the agent was given, or \"repo\" for the repository's own conventions, and each rule hit is violated, passed or unclear"},
-	Title:   "Citing rules",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the problems are <problems>", Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("<problems>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 rule set to R99")}, {Column: "problems", Value: brine.String("decision 'd1' cites rule 'R99', which you were not given")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"decision d1 rule set to R99\"", Values: []brine.Value{brine.String("decision d1 rule set to R99")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 rule set to R99"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems are \"decision 'd1' cites rule 'R99', which you were not given\"", Values: []brine.Value{brine.String("decision 'd1' cites rule 'R99', which you were not given")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' cites rule 'R99', which you were not given"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("decision d1 rule set to repo")}, {Column: "problems", Value: brine.String("")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"decision d1 rule set to repo\"", Values: []brine.Value{brine.String("decision d1 rule set to repo")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("decision d1 rule set to repo"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("rule hit R02 with result violated added")}, {Column: "problems", Value: brine.String("ruleHits cites rule 'R02', which you were not given")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"rule hit R02 with result violated added\"", Values: []brine.Value{brine.String("rule hit R02 with result violated added")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("rule hit R02 with result violated added"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems are \"ruleHits cites rule 'R02', which you were not given\"", Values: []brine.Value{brine.String("ruleHits cites rule 'R02', which you were not given")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("ruleHits cites rule 'R02', which you were not given"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("rule hit repo with result passed added")}, {Column: "problems", Value: brine.String("")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"rule hit repo with result passed added\"", Values: []brine.Value{brine.String("rule hit repo with result passed added")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("rule hit repo with result passed added"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "e",
-			Values: []brine.Cell{{Column: "change", Value: brine.String("rule hit R01 with result ok added")}, {Column: "problems", Value: brine.String("ruleHits 'R01': result must be violated, passed or unclear")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the good brief with \"rule hit R01 with result ok added\"", Values: []brine.Value{brine.String("rule hit R01 with result ok added")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("rule hit R01 with result ok added"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the problems are \"ruleHits 'R01': result must be violated, passed or unclear\"", Values: []brine.Value{brine.String("ruleHits 'R01': result must be violated, passed or unclear")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("ruleHits 'R01': result must be violated, passed or unclear"), Reads: []int{0}}}},
 			},
 		},
 	},
@@ -624,7 +512,7 @@ var BRIEF_014 = &brine.ExampleSpec{
 // BRIEF_015 is BRIEF-015: Claim problems
 var BRIEF_015 = &brine.ExampleSpec{
 	ID:      "BRIEF-015",
-	Hash:    "a56b",
+	Hash:    "80d3",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "Each claim has a status of proved, contradicted, unproven or unstated and evidence; a claim names only a decision that exists, and a contradicted claim always names one"},
@@ -632,7 +520,7 @@ var BRIEF_015 = &brine.ExampleSpec{
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "the good brief with <change>", Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("<change>")}}},
-		{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 		{Keyword: brine.Then, Text: "the problems are <problems>", Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("<problems>")}}},
 	},
 	Rows: []brine.RowSpec{
@@ -641,7 +529,7 @@ var BRIEF_015 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("claim c1 status set to maybe")}, {Column: "problems", Value: brine.String("claim 'c1': status must be proved, contradicted, unproven or unstated, not 'maybe'")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"claim c1 status set to maybe\"", Values: []brine.Value{brine.String("claim c1 status set to maybe")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("claim c1 status set to maybe"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"claim 'c1': status must be proved, contradicted, unproven or unstated, not 'maybe'\"", Values: []brine.Value{brine.String("claim 'c1': status must be proved, contradicted, unproven or unstated, not 'maybe'")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("claim 'c1': status must be proved, contradicted, unproven or unstated, not 'maybe'"), Reads: []int{0}}}},
 			},
 		},
@@ -650,7 +538,7 @@ var BRIEF_015 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("claim c1 evidence set to empty")}, {Column: "problems", Value: brine.String("claim 'c1' has no evidence")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"claim c1 evidence set to empty\"", Values: []brine.Value{brine.String("claim c1 evidence set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("claim c1 evidence set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"claim 'c1' has no evidence\"", Values: []brine.Value{brine.String("claim 'c1' has no evidence")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("claim 'c1' has no evidence"), Reads: []int{0}}}},
 			},
 		},
@@ -659,7 +547,7 @@ var BRIEF_015 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("claim c1 decision set to d9")}, {Column: "problems", Value: brine.String("claim 'c1' points at decision 'd9', which does not exist")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"claim c1 decision set to d9\"", Values: []brine.Value{brine.String("claim c1 decision set to d9")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("claim c1 decision set to d9"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"claim 'c1' points at decision 'd9', which does not exist\"", Values: []brine.Value{brine.String("claim 'c1' points at decision 'd9', which does not exist")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("claim 'c1' points at decision 'd9', which does not exist"), Reads: []int{0}}}},
 			},
 		},
@@ -668,7 +556,7 @@ var BRIEF_015 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("claim c1 decision set to empty")}, {Column: "problems", Value: brine.String("claim 'c1' is contradicted but has no decision: the reviewer has to rule on it")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"claim c1 decision set to empty\"", Values: []brine.Value{brine.String("claim c1 decision set to empty")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("claim c1 decision set to empty"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"claim 'c1' is contradicted but has no decision: the reviewer has to rule on it\"", Values: []brine.Value{brine.String("claim 'c1' is contradicted but has no decision: the reviewer has to rule on it")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String("claim 'c1' is contradicted but has no decision: the reviewer has to rule on it"), Reads: []int{0}}}},
 			},
 		},
@@ -677,7 +565,7 @@ var BRIEF_015 = &brine.ExampleSpec{
 			Values: []brine.Cell{{Column: "change", Value: brine.String("claim c1 proved with no decision")}, {Column: "problems", Value: brine.String("")}},
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the good brief with \"claim c1 proved with no decision\"", Values: []brine.Value{brine.String("claim c1 proved with no decision")}, Pattern: "the good brief with {}", Slots: []brine.SlotSpec{{Value: brine.String("claim c1 proved with no decision"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "it is validated against the two-file diff with given rules \"R01\"", Values: []brine.Value{brine.String("R01")}, Pattern: "it is validated against the two-file diff with given rules {}", Slots: []brine.SlotSpec{{Value: brine.String("R01"), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "it is validated against the two-file diff", Pattern: "it is validated against the two-file diff"},
 				{Keyword: brine.Then, Text: "the problems are \"\"", Values: []brine.Value{brine.String("")}, Pattern: "the problems are {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}}},
 			},
 		},
@@ -909,82 +797,6 @@ var BRIEF_025 = &brine.ExampleSpec{
 	},
 }
 
-// BRIEF_026 is BRIEF-026: Changed lines in a section over "a.txt"
-var BRIEF_026 = &brine.ExampleSpec{
-	ID:      "BRIEF-026",
-	Hash:    "1108",
-	Feature: "BRIEF",
-	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R17", Text: "A section's changed-line count is filled in by Docket from the diff: added and removed lines within its ranges, or the whole file's when it gives none"},
-	Title:   "Changed lines in a section over \"a.txt\"",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the sample diff", Pattern: "the sample diff"},
-		{Keyword: brine.And, Text: "a brief whose section \"s1\" names \"a.txt\" with ranges <ranges> and says it has 99 lines", Values: []brine.Value{brine.String("s1"), brine.String("a.txt"), brine.Number(99.0)}, Pattern: "a brief whose section {} names {} with ranges {} and says it has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.txt"), Reads: []int{1}}, {Value: brine.String("<ranges>")}, {Value: brine.Number(99.0), Reads: []int{2}}}},
-		{Keyword: brine.When, Text: "its line counts are filled in", Pattern: "its line counts are filled in"},
-		{Keyword: brine.Then, Text: "section \"s1\" has <lines> lines", Values: []brine.Value{brine.String("s1")}, Pattern: "section {} has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("<lines>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "ranges", Value: brine.String("none")}, {Column: "lines", Value: brine.Number(5.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the sample diff", Pattern: "the sample diff"},
-				{Keyword: brine.And, Text: "a brief whose section \"s1\" names \"a.txt\" with ranges \"none\" and says it has 99 lines", Values: []brine.Value{brine.String("s1"), brine.String("a.txt"), brine.String("none"), brine.Number(99.0)}, Pattern: "a brief whose section {} names {} with ranges {} and says it has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.txt"), Reads: []int{1}}, {Value: brine.String("none"), Reads: []int{2}}, {Value: brine.Number(99.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "its line counts are filled in", Pattern: "its line counts are filled in"},
-				{Keyword: brine.Then, Text: "section \"s1\" has 5 lines", Values: []brine.Value{brine.String("s1"), brine.Number(5.0)}, Pattern: "section {} has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.Number(5.0), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "ranges", Value: brine.String("2 to 2")}, {Column: "lines", Value: brine.Number(3.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the sample diff", Pattern: "the sample diff"},
-				{Keyword: brine.And, Text: "a brief whose section \"s1\" names \"a.txt\" with ranges \"2 to 2\" and says it has 99 lines", Values: []brine.Value{brine.String("s1"), brine.String("a.txt"), brine.String("2 to 2"), brine.Number(99.0)}, Pattern: "a brief whose section {} names {} with ranges {} and says it has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.txt"), Reads: []int{1}}, {Value: brine.String("2 to 2"), Reads: []int{2}}, {Value: brine.Number(99.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "its line counts are filled in", Pattern: "its line counts are filled in"},
-				{Keyword: brine.Then, Text: "section \"s1\" has 3 lines", Values: []brine.Value{brine.String("s1"), brine.Number(3.0)}, Pattern: "section {} has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.Number(3.0), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "ranges", Value: brine.String("4 to 4")}, {Column: "lines", Value: brine.Number(1.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the sample diff", Pattern: "the sample diff"},
-				{Keyword: brine.And, Text: "a brief whose section \"s1\" names \"a.txt\" with ranges \"4 to 4\" and says it has 99 lines", Values: []brine.Value{brine.String("s1"), brine.String("a.txt"), brine.String("4 to 4"), brine.Number(99.0)}, Pattern: "a brief whose section {} names {} with ranges {} and says it has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.txt"), Reads: []int{1}}, {Value: brine.String("4 to 4"), Reads: []int{2}}, {Value: brine.Number(99.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "its line counts are filled in", Pattern: "its line counts are filled in"},
-				{Keyword: brine.Then, Text: "section \"s1\" has 1 lines", Values: []brine.Value{brine.String("s1"), brine.Number(1.0)}, Pattern: "section {} has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "ranges", Value: brine.String("6 to 7")}, {Column: "lines", Value: brine.Number(0.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the sample diff", Pattern: "the sample diff"},
-				{Keyword: brine.And, Text: "a brief whose section \"s1\" names \"a.txt\" with ranges \"6 to 7\" and says it has 99 lines", Values: []brine.Value{brine.String("s1"), brine.String("a.txt"), brine.String("6 to 7"), brine.Number(99.0)}, Pattern: "a brief whose section {} names {} with ranges {} and says it has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.txt"), Reads: []int{1}}, {Value: brine.String("6 to 7"), Reads: []int{2}}, {Value: brine.Number(99.0), Reads: []int{3}}}},
-				{Keyword: brine.When, Text: "its line counts are filled in", Pattern: "its line counts are filled in"},
-				{Keyword: brine.Then, Text: "section \"s1\" has 0 lines", Values: []brine.Value{brine.String("s1"), brine.Number(0.0)}, Pattern: "section {} has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-			},
-		},
-	},
-}
-
-// BRIEF_027 is BRIEF-027: Lines are summed across a section's files
-var BRIEF_027 = &brine.ExampleSpec{
-	ID:      "BRIEF-027",
-	Hash:    "1f9a",
-	Feature: "BRIEF",
-	Spec:    "specs/brief.feature",
-	Rule:    brine.RuleSpec{ID: "R17", Text: "A section's changed-line count is filled in by Docket from the diff: added and removed lines within its ranges, or the whole file's when it gives none"},
-	Title:   "Lines are summed across a section's files",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the sample diff", Pattern: "the sample diff"},
-		{Keyword: brine.And, Text: "a brief whose section \"s1\" names \"a.txt\" and \"new.go\" with no ranges", Values: []brine.Value{brine.String("s1"), brine.String("a.txt"), brine.String("new.go")}, Pattern: "a brief whose section {} names {} and {} with no ranges", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("a.txt"), Reads: []int{1}}, {Value: brine.String("new.go"), Reads: []int{2}}}},
-		{Keyword: brine.When, Text: "its line counts are filled in", Pattern: "its line counts are filled in"},
-		{Keyword: brine.Then, Text: "section \"s1\" has 7 lines", Values: []brine.Value{brine.String("s1"), brine.Number(7.0)}, Pattern: "section {} has {} lines", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.Number(7.0), Reads: []int{1}}}},
-	},
-}
-
 // BRIEF_028 is BRIEF-028: The retry prompt
 var BRIEF_028 = &brine.ExampleSpec{
 	ID:      "BRIEF-028",
@@ -1006,20 +818,19 @@ var BRIEF_028 = &brine.ExampleSpec{
 // BRIEF_029 is BRIEF-029: An agent that writes the same unusable brief every time
 var BRIEF_029 = &brine.ExampleSpec{
 	ID:      "BRIEF-029",
-	Hash:    "1c26",
+	Hash:    "fb1a",
 	Feature: "BRIEF",
 	Spec:    "specs/brief.feature",
 	Rule:    brine.RuleSpec{ID: "R19", Text: "A brief is sent back at most twice, so a read fails after three tries, with every problem of the last try in its error"},
 	Title:   "An agent that writes the same unusable brief every time",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "an agent named \"test agent\" that writes, on every try, a brief whose decision \"d1\" cites rule \"R07\"", Values: []brine.Value{brine.String("test agent"), brine.String("d1"), brine.String("R07")}, Pattern: "an agent named {} that writes, on every try, a brief whose decision {} cites rule {}", Slots: []brine.SlotSpec{{Value: brine.String("test agent"), Reads: []int{0}}, {Value: brine.String("d1"), Reads: []int{1}}, {Value: brine.String("R07"), Reads: []int{2}}}},
-		{Keyword: brine.And, Text: "the rulebook for the repository has no rule \"R07\"", Values: []brine.Value{brine.String("R07")}, Pattern: "the rulebook for the repository has no rule {}", Slots: []brine.SlotSpec{{Value: brine.String("R07"), Reads: []int{0}}}},
+		{Keyword: brine.Given, Text: "an agent named \"test agent\" that writes, on every try, a brief whose call is \"merge\"", Values: []brine.Value{brine.String("test agent"), brine.String("merge")}, Pattern: "an agent named {} that writes, on every try, a brief whose call is {}", Slots: []brine.SlotSpec{{Value: brine.String("test agent"), Reads: []int{0}}, {Value: brine.String("merge"), Reads: []int{1}}}},
 		{Keyword: brine.When, Text: "the pull request is read", Pattern: "the pull request is read"},
 		{Keyword: brine.Then, Text: "the agent is prompted 3 times", Values: []brine.Value{brine.Number(3.0)}, Pattern: "the agent is prompted {} times", Slots: []brine.SlotSpec{{Value: brine.Number(3.0), Reads: []int{0}}}},
 		{Keyword: brine.And, Text: "the review's status is \"failed\"", Values: []brine.Value{brine.String("failed")}, Pattern: "the review's status is {}", Slots: []brine.SlotSpec{{Value: brine.String("failed"), Reads: []int{0}}}},
 		{Keyword: brine.And, Text: "its error starts with \"test agent wrote a brief Docket could not use after 3 tries: \"", Values: []brine.Value{brine.String("test agent wrote a brief Docket could not use after 3 tries: ")}, Pattern: "its error starts with {}", Slots: []brine.SlotSpec{{Value: brine.String("test agent wrote a brief Docket could not use after 3 tries: "), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "its error contains \"decision 'd1' cites rule 'R07', which you were not given\"", Values: []brine.Value{brine.String("decision 'd1' cites rule 'R07', which you were not given")}, Pattern: "its error contains {}", Slots: []brine.SlotSpec{{Value: brine.String("decision 'd1' cites rule 'R07', which you were not given"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "its error contains \"call must be approve, request-changes or needs-you, not 'merge'\"", Values: []brine.Value{brine.String("call must be approve, request-changes or needs-you, not 'merge'")}, Pattern: "its error contains {}", Slots: []brine.SlotSpec{{Value: brine.String("call must be approve, request-changes or needs-you, not 'merge'"), Reads: []int{0}}}},
 	},
 }
 
@@ -1061,4 +872,4 @@ var BRIEF_031 = &brine.ExampleSpec{
 }
 
 // BRIEF_EXAMPLES is every example in specs/brief.feature.
-var BRIEF_EXAMPLES = []*brine.ExampleSpec{BRIEF_001, BRIEF_002, BRIEF_003, BRIEF_004, BRIEF_005, BRIEF_006, BRIEF_007, BRIEF_008, BRIEF_009, BRIEF_010, BRIEF_011, BRIEF_012, BRIEF_013, BRIEF_014, BRIEF_015, BRIEF_018, BRIEF_019, BRIEF_020, BRIEF_021, BRIEF_022, BRIEF_023, BRIEF_024, BRIEF_025, BRIEF_026, BRIEF_027, BRIEF_028, BRIEF_029, BRIEF_030, BRIEF_031}
+var BRIEF_EXAMPLES = []*brine.ExampleSpec{BRIEF_001, BRIEF_002, BRIEF_003, BRIEF_004, BRIEF_005, BRIEF_006, BRIEF_007, BRIEF_008, BRIEF_010, BRIEF_011, BRIEF_012, BRIEF_013, BRIEF_015, BRIEF_018, BRIEF_019, BRIEF_020, BRIEF_021, BRIEF_022, BRIEF_023, BRIEF_024, BRIEF_025, BRIEF_028, BRIEF_029, BRIEF_030, BRIEF_031}

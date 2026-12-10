@@ -8,7 +8,6 @@ Feature: Your own pull requests and self-review
     lane: "needs-you" when a blocker is on the user, "waiting" when every blocker is on someone else, "ready" with no blocker
     look: one pass of Docket over the user's open pull requests
     finding: one decision in a self-review's brief
-    risk finding: a finding Docket adds to a self-review for one way to lower its risk
     Fix first: the answer to a finding whose option has effect "blocking"
     Note for reviewers: the answer to a finding whose option has effect "ask"
     Fine as is: the answer to a finding whose option has effect "accept"
@@ -367,7 +366,6 @@ Feature: Your own pull requests and self-review
       Then the draft's event is "COMMENT"
       And the draft has 1 comment, for finding "d2", labelled "Note"
       And the draft has 0 locks
-      And the draft includes the receipt "no"
       And the queue row counts 1 fix and 1 note
 
     @MINE-032 @unit
@@ -384,7 +382,7 @@ Feature: Your own pull requests and self-review
 
   Rule: R14 Wrapping up posts the notes as one comment review in the user's words, and never approves
     Not: a self-review posts an approval or a request for changes
-    Not: the posted note carries a label or a receipt
+    Not: the posted note carries a label
 
     @MINE-034 @unit
     Scenario Outline: Verdicts on a self-review
@@ -400,11 +398,10 @@ Feature: Your own pull requests and self-review
     @MINE-035 @unit
     Example: The note posts as written
       Given a ready self-review with "d1" answered Note for reviewers with "The gateway dedupes refunds by id."
-      When I post it with event "COMMENT" and the receipt asked for
+      When I post it with event "COMMENT"
       Then the posted review's event is "COMMENT"
       And its text contains "The gateway dedupes refunds by id."
       And its text contains "**Note" 0 times
-      And its text contains "How this was reviewed" 0 times
 
   Rule: R15 Fixes the user hands to the agent become one run on their branch that names the findings
     Always: each fix's ask is the user's own comment, else the option's comment, else the option's label
@@ -470,74 +467,3 @@ Feature: Your own pull requests and self-review
       When the next read has "d1" with options "a, b, c" and "d2" with options "a, c"
       Then "d1" is answered "a"
       And "d2" has 0 answers
-
-  Rule: R18 On a self-review whose overall risk is medium or high, Docket adds one finding for each way to lower it, once the brief passes its checks
-    Always: a risk finding's id is "risk-", the axis it lowers, "-" and its place among that axis's ways, from 1
-    Always: its headline is the axis's word; its title is the axis's name with a capital, " is ", the axis's level, ". " and the axis's why; its question is "Make this change before anyone reviews it?"
-    Always: it offers Fix first, whose comment is the way's change, Note for reviewers, whose comment is the finding's title, and Fine as is, with no comment
-    Always: a risk finding counts as a finding everywhere a finding counts: the inbox row, the draft's warnings, handing fixes to the agent, and answers that carry over
-    Not: a self-review whose overall risk is low or not scored gets a risk finding
-    Not: a review of someone else's pull request gets a risk finding
-    Not: a risk finding is sent back to the agent or counts toward its tries
-
-    @MINE-042 @unit
-    Scenario Outline: Which reads get risk findings
-      Given a <whose> pull request whose brief has 1 finding, overall risk <risk> and <ways> ways to lower it, each bringing reversibility to "low"
-      When the pull request is read
-      Then the review has <total> findings
-      And the agent is prompted 1 times
-      Examples:
-        | row | whose       | risk         | ways | total |
-        | a   | "my own"    | "low"        | 0    | 1     |
-        | b   | "my own"    | "medium"     | 1    | 2     |
-        | c   | "my own"    | "high"       | 2    | 3     |
-        | d   | "my own"    | "not scored" | 0    | 1     |
-        | e   | "someone's" | "high"       | 1    | 1     |
-
-    @MINE-043 @unit
-    Example: What a risk finding says and offers
-      Given my pull request whose brief rates reversibility "high", word "One-way", why "It drops last_status, and a rollback won't bring it back."
-      And one way to lower it: "Keep last_status and drop it in a later release.", bringing reversibility to "low"
-      When the pull request is read
-      Then finding "risk-reversibility-1" has headline "One-way"
-      And its title is "Reversibility is high. It drops last_status, and a rollback won't bring it back."
-      And its question is "Make this change before anyone reviews it?"
-      And its options are "Fix first, Note for reviewers, Fine as is"
-      And its Fix first comment is "Keep last_status and drop it in a later release."
-      And its Note for reviewers comment is "Reversibility is high. It drops last_status, and a rollback won't bring it back."
-      And its Fine as is comment is ""
-
-    @MINE-044 @unit
-    Example: Ids follow the axis and the place among its ways
-      Given my pull request whose brief rates reversibility "high" and reach "medium"
-      And ways to lower it bringing, in order, reversibility to "low", reach to "low" and reversibility to "medium"
-      When the pull request is read
-      Then the risk findings are "risk-reversibility-1, risk-reach-1, risk-reversibility-2"
-
-    @MINE-045 @unit
-    Example: Handing a risk fix to the agent
-      Given my pull request read with one way to lower its risk: "Keep last_status and drop it in a later release.", bringing reversibility to "low"
-      And "risk-reversibility-1" answered Fix first
-      When I hand the fixes to "agent"
-      Then the run's trigger is "Fixing one finding from your self-review."
-      And the run's tasks are "risk-reversibility-1"
-      And the task's ask is "Keep last_status and drop it in a later release."
-
-    @MINE-046 @unit
-    Scenario Outline: After the fix is pushed
-      Given my pull request read with reversibility "high" and one way to lower it, and "risk-reversibility-1" answered Fix first
-      When the next read rates reversibility <level> with <ways> ways to lower it
-      Then "risk-reversibility-1" is a finding <present>
-      And "risk-reversibility-1" has <answers> answers
-      Examples:
-        | row | level  | ways | present | answers |
-        | a   | "high" | 1    | "yes"   | 1       |
-        | b   | "low"  | 0    | "no"    | 0       |
-
-    @MINE-047 @unit
-    Example: Risk findings put the row under a closer look
-      Given my pull request whose only blocker is "review-required", and a ready self-review whose brief has no findings and overall risk "high" with 1 way to lower it
-      When the inbox is built
-      Then the row's band is "closer"
-      And the row's action is "Self-review"
-      And the row's reason is "Your agent reviewed it the way you review others and found one thing to settle before anyone else looks."

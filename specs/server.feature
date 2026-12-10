@@ -105,7 +105,6 @@ Feature: Docket's local HTTP server and settings
         | a   | "pollSeconds"  | "120"  |
         | b   | "concurrency"  | "2"    |
         | c   | "runCode"      | "true" |
-        | d   | "receipt"      | "true" |
         | e   | "tend"         | "auto" |
         | f   | "selfReview"   | "auto" |
         | h   | "instructions" | ""     |

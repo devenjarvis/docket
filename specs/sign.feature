@@ -2,14 +2,13 @@ Feature: Deciding, signing and re-reading a review
   Prefix: SIGN
   Once the agent has read a pull request, the reviewer answers its decisions and signs one GitHub review.
   Approve opens only when nothing is left unanswered, blocking or waiting on the author.
-  The review posts against the commit that was read, with inline comments and an optional receipt of what the reviewer read.
+  The review posts against the commit that was read, with inline comments.
   After the author pushes, the pull request is read again and the answers that still fit carry over.
 
   Terms:
     ready review: a review of another author's pull request whose reading finished, with a brief, at a known read commit
     three-way decision: a decision with options "block" (effect blocking), "accept" (effect accept) and "ask" (effect ask), each with its own draft comment
     lock: a reason Approve is refused, with the decision it leads to
-    receipt: the "How this was reviewed" table of sections, changed lines, who covered them and the reviewer's time
     lane: where a review sits in the queue: "judgment", "skim", "clear", "reading", "failed" or "done"
 
   Rule: R1 Approve is locked while any decision is unanswered, and the lock leads to the first unanswered one
@@ -126,22 +125,6 @@ Feature: Deciding, signing and re-reading a review
       Then the draft body is ""
       And every draft comment is inline "true"
 
-  Rule: R6 A comment says whose standard it rests on: the repository's convention, the reviewer's preference, or the reviewer's standard
-
-    @SIGN-012 @unit
-    Scenario Outline: The standard behind a comment
-      Given a ready review whose diff adds lines 10 to 20 of "src/a.go", with a three-way decision "d1" raised by <raised> and anchored at "src/a.go" line 12
-      And the reviewer answered "d1" with option "block"
-      When the draft is composed and posted as "REQUEST_CHANGES"
-      Then the comment for "d1" rests on <standard>
-      And the posted inline comment begins <prefix>
-      Examples:
-        | row | raised                                | standard          | prefix                             |
-        | a   | "the repository's conventions (repo)" | "repo convention" | "**Blocking · repo convention.** " |
-        | b   | "rule R03 with severity note"         | "my preference"   | "**Blocking · my preference.** "   |
-        | c   | "rule R07 with severity blocking"     | "my standard"     | "**Blocking · my standard.** "     |
-        | d   | "no rule"                             | ""                | "**Blocking.** "                   |
-
   Rule: R7 A blocking comment carries the first failing probe of its decision, so the author can rerun it
 
     @SIGN-013 @unit
@@ -168,7 +151,7 @@ Feature: Deciding, signing and re-reading a review
     @SIGN-015 @unit
     Example: Inline and folded comments
       Given a ready review of "acme/api#7" read at commit "aaa111", whose diff adds lines 10 to 20 of "src/a.go"
-      And a "block" answer on a decision raised by no rule, anchored at "src/a.go" line 12, drafting "Retries are unsafe."
+      And a "block" answer on a decision anchored at "src/a.go" line 12, drafting "Retries are unsafe."
       And an "ask" answer on a decision anchored at "src/other.go" line 5 drafting "Is this used?"
       When the reviewer posts "REQUEST_CHANGES" with summary "Close." and the drafted comments
       Then GitHub received a review with event "REQUEST_CHANGES" on commit "aaa111"
@@ -206,74 +189,6 @@ Feature: Deciding, signing and re-reading a review
       And the reviewer answered "accept" on all three
       When the reviewer posts "APPROVE" with an empty summary and no comments
       Then GitHub received a review with event "APPROVE" and body ""
-
-  Rule: R10 The receipt says, for each section, who covered it: the reviewer, or the agent's proof and how far the reviewer checked it
-    Always: a section's time includes the time on the decisions in it
-    Always: the receipt closes with the agent that prepared it and the count of claims by status
-
-    @SIGN-020 @unit
-    Scenario Outline: Who covered a section
-      Given a ready review with a <kind> section "s1"
-      And the reviewer spent <seconds> seconds on it and <audited> spot-checked it
-      When the draft is composed
-      Then the receipt says "s1" is covered by <covered>
-      Examples:
-        | row | kind         | seconds | audited | covered                             |
-        | a   | "judgment"   | 40      | "not"   | "read by me"                        |
-        | b   | "judgment"   | 0       | "not"   | "not opened"                        |
-        | c   | "mechanical" | 0       | "has"   | "agent's proof, spot-checked by me" |
-        | d   | "skim"       | 15      | "not"   | "agent's proof, skimmed by me"      |
-        | e   | "skim"       | 0       | "not"   | "agent's proof, not read by me"     |
-
-    @SIGN-021 @unit
-    Example: Time on a decision counts toward its section
-      Given a ready review with a judgment section "s1" titled "The retry loop" of 24 changed lines, and a decision "d1" in it
-      And the reviewer spent 30 seconds on "s1" and 45 seconds on "d1"
-      When the draft is composed
-      Then the receipt line for "s1" has 75 seconds
-      And the receipt markdown contains "| The retry loop | 24 | read by me | 1:15 |"
-
-    @SIGN-022 @unit
-    Example: The receipt's closing line
-      Given a ready review prepared by agent "Claude Code" on model "opus" whose brief has 2 proved claims and 1 contradicted claim
-      When the draft is composed
-      Then the receipt markdown starts with a folded section titled "How this was reviewed"
-      And it contains "Prepared with Claude Code (opus) through [Docket](https://github.com/devenjarvis/docket). Claims checked: 2 proved, 1 contradicted."
-
-  Rule: R11 The receipt goes at the end of the posted body only when the reviewer includes it
-
-    @SIGN-023 @unit
-    Scenario Outline: Including the receipt
-      Given a ready review whose every decision is accepted
-      When the reviewer posts "APPROVE" with summary "LGTM" and receipt <receipt>
-      Then the posted body is <body>
-      Examples:
-        | row | receipt | body                                                     |
-        | a   | "on"    | "LGTM followed by a blank line and the receipt markdown" |
-        | b   | "off"   | "LGTM"                                                   |
-
-  Rule: R12 The draft warns about what the reviewer took on trust, without locking Approve
-
-    @SIGN-024 @unit
-    Example: Mechanical sections nobody spot-checked
-      Given a ready review with mechanical sections "s4" and "s5", neither spot-checked, and every decision accepted
-      When the draft is composed
-      Then the warnings include "2 mechanical sections taken on the agent's proof alone: spot-check one hunk to keep the proof honest"
-      And that warning leads to section "s4"
-      And there are 0 locks
-
-    @SIGN-025 @unit
-    Example: One spot-check clears the warning
-      Given a ready review with mechanical sections "s4" and "s5" and every decision accepted
-      And the reviewer spot-checked "s5"
-      When the draft is composed
-      Then the warnings do not include "mechanical"
-
-    @SIGN-026 @unit
-    Example: Risks nothing looked at
-      Given a ready review whose brief lists as uncovered "lease expiry mid-retry" and "load on endpoints"
-      When the draft is composed
-      Then the warnings include "Nothing looked at: lease expiry mid-retry; load on endpoints"
 
   Rule: R13 A posted review is marked "posted" with its verdict, link and commit, and changing an answer afterwards makes it "ready" again
 
@@ -351,10 +266,11 @@ Feature: Deciding, signing and re-reading a review
   Rule: R17 A review moves through "queued", "reading", then "ready" or "failed", and "posted"; its queue lane follows
     Always: a reading that was under way when Docket last quit starts over as "queued"
     Always: a reading that failed before any brief was written is tried again at the next sync
+    Always: a ready review is "judgment" when it has decisions, else "skim" when any file is marked read, else "clear"
 
     @SIGN-038 @unit
     Scenario Outline: The lane of a review
-      Given a review with status <status>, <decisions> decisions and <need> changed lines in judgment sections
+      Given a review with status <status>, <decisions> decisions and <need> files to read
       When the queue is listed
       Then its lane is <lane>
       Examples:
@@ -362,9 +278,9 @@ Feature: Deciding, signing and re-reading a review
         | a   | "queued"  | 0         | 0    | "reading"  |
         | b   | "reading" | 0         | 0    | "reading"  |
         | c   | "failed"  | 0         | 0    | "failed"   |
-        | d   | "posted"  | 2         | 40   | "done"     |
-        | e   | "ready"   | 2         | 40   | "judgment" |
-        | f   | "ready"   | 0         | 40   | "skim"     |
+        | d   | "posted"  | 2         | 3    | "done"     |
+        | e   | "ready"   | 2         | 3    | "judgment" |
+        | f   | "ready"   | 0         | 1    | "skim"     |
         | g   | "ready"   | 0         | 0    | "clear"    |
 
     @SIGN-039 @unit
