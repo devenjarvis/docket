@@ -140,32 +140,6 @@ var changes = map[string]func(b *model.Brief){
 	"claim c1 proved with no decision": func(b *model.Brief) {
 		b.Claims[0].Status, b.Claims[0].Decision = model.Proved, ""
 	},
-	// BRIEF-016
-	"decision d1 beforeAfter of kind timeline with nothing else": func(b *model.Brief) {
-		b.Decisions[0].BeforeAfter = &model.BeforeAfter{Kind: "timeline"}
-	},
-	"decision d1 timeline max 10, an empty after, and a before lane api spanning 2 to 11": func(b *model.Brief) {
-		b.Decisions[0].BeforeAfter = &model.BeforeAfter{
-			Kind: "timeline", Max: 10,
-			Before: &model.Timeline{Lanes: []model.Lane{{Label: "api", Spans: []model.Span{{From: 2, To: 11}}}}},
-			After:  &model.Timeline{},
-		}
-	},
-	"decision d1 beforeAfter of kind table with no rows": func(b *model.Brief) {
-		b.Decisions[0].BeforeAfter = &model.BeforeAfter{Kind: "table"}
-	},
-	"decision d1 beforeAfter of kind text with no texts": func(b *model.Brief) {
-		b.Decisions[0].BeforeAfter = &model.BeforeAfter{Kind: "text"}
-	},
-	"decision d1 beforeAfter of kind image with only afterText shot.png": func(b *model.Brief) {
-		b.Decisions[0].BeforeAfter = &model.BeforeAfter{Kind: "image", AfterText: "shot.png"}
-	},
-	"context beforeAfter of kind chart": func(b *model.Brief) {
-		b.Context = &model.Context{BeforeAfter: &model.BeforeAfter{Kind: "chart"}}
-	},
-	"decision d1 beforeAfter naming the recording resp, with no kind": func(b *model.Brief) {
-		b.Decisions[0].BeforeAfter = &model.BeforeAfter{Run: "resp"}
-	},
 }
 
 func goodBriefWith(s *brine.Step, change string) *model.Brief {
@@ -433,31 +407,6 @@ func TestBRIEF_014(t *testing.T) {
 
 func TestBRIEF_015(t *testing.T) {
 	changeTable(t, specs.BRIEF_015, "a56b", "the problems are {problems}", problemsAre)
-}
-
-func TestBRIEF_016(t *testing.T) {
-	changeTable(t, specs.BRIEF_016, "49f3", "the problems are {problems}", problemsAre)
-}
-
-func TestBRIEF_017(t *testing.T) {
-	brine.ScenarioRows(t, specs.BRIEF_017, "2418", func(row *brine.RowSpec) *brine.Steps {
-		var b *model.Brief
-		var ran map[string]bool
-		var problems []string
-		return brine.NewSteps().
-			Given("a brief whose decision {decision} credits lens {lens}", func(s *brine.Step) {
-				d := goodDecision()
-				d.ID, d.Lens = s.Str("decision"), s.Str("lens")
-				b = &model.Brief{Summary: "x", Decisions: []model.Decision{d}}
-			}).
-			And("the lenses that ran are {ran}", func(s *brine.Step) {
-				ran = ruleSet(strings.Split(s.Str("ran"), ",")...)
-			}).
-			When("its lenses are validated", func(s *brine.Step) {
-				problems = brief.ValidateLenses(b, ran)
-			}).
-			Then("the problems are {problems}", func(s *brine.Step) { problemsAre(s, problems) })
-	})
 }
 
 func TestBRIEF_018(t *testing.T) {
