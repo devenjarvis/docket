@@ -101,23 +101,20 @@ Feature: Docket's local HTTP server and settings
       When the state is fetched
       Then the config field <field> is <value>
       Examples:
-        | row | field          | value    |
-        | a   | "pollSeconds"  | "120"    |
-        | b   | "concurrency"  | "2"      |
-        | c   | "runCode"      | "true"   |
-        | d   | "receipt"      | "true"   |
-        | e   | "tend"         | "auto"   |
-        | f   | "selfReview"   | "auto"   |
-        | g   | "strategy"     | "single" |
-        | h   | "instructions" | ""       |
-        | i   | "pairLines"    | "100"    |
+        | row | field          | value  |
+        | a   | "pollSeconds"  | "120"  |
+        | b   | "concurrency"  | "2"    |
+        | c   | "runCode"      | "true" |
+        | d   | "receipt"      | "true" |
+        | e   | "tend"         | "auto" |
+        | f   | "selfReview"   | "auto" |
+        | h   | "instructions" | ""     |
 
     @API-008 @api
     Example: The choices the Settings page offers
       Given the server with no saved settings
       When the state is fetched
-      Then its "strategies" are "single, panel, swarm, critic, pair"
-      And its "notifyKinds" are "read, lane, activity, tend"
+      Then its "notifyKinds" are "read, lane, activity, tend"
 
   Rule: R6 Docket checks GitHub at most every 30 seconds
     Always: a shorter interval is refused with status 400 and the error "check GitHub at most every 30 seconds"
@@ -178,23 +175,6 @@ Feature: Docket's local HTTP server and settings
       And the state is fetched
       Then the config field "tend" is "ask"
 
-  Rule: R9 The reading strategy is one of single, panel, swarm, critic or pair
-    Always: any other is refused with status 400 and the error "strategy must be one of single, panel, swarm, critic, pair"
-
-    @API-014 @api
-    Scenario Outline: Reading strategies
-      Given the server
-      When "strategy" <strategy> is posted to "/api/settings"
-      Then the status is <status>
-      Examples:
-        | row | strategy | status |
-        | a   | "single" | 200    |
-        | b   | "panel"  | 200    |
-        | c   | "swarm"  | 200    |
-        | d   | "critic" | 200    |
-        | e   | "pair"   | 200    |
-        | f   | "mob"    | 400    |
-
   Rule: R10 Standing instructions are saved without surrounding space, and are kept to 4000 characters
     Always: longer instructions are refused with status 400 and the error "keep standing instructions under 4000 characters; these are " followed by their length
     Not: space around the instructions counts toward the limit
@@ -223,14 +203,7 @@ Feature: Docket's local HTTP server and settings
       When "instructions" of 3000 copies of "é" are posted to "/api/settings"
       Then the status is 200
 
-  Rule: R11 Model prices are never below zero, and blank agent folders are dropped
-
-    @API-018 @api
-    Example: A negative price
-      Given the server
-      When the price of model "m" with input -1 is posted to "/api/settings"
-      Then the status is 400
-      And the error is "a price for m is below zero"
+  Rule: R11 Blank agent folders are dropped
 
     @API-019 @api
     Example: Agent folders are trimmed and blanks dropped
@@ -255,7 +228,7 @@ Feature: Docket's local HTTP server and settings
         | d   | "not a repo"                      | 400    |
         | e   | "acme/ledger/extra"               | 400    |
 
-  Rule: R13 Each repository can override run-code, tend, self-review and the reading strategy, and "default" clears an override
+  Rule: R13 Each repository can override run-code, tend and self-review, and "default" clears an override
     Always: the repository list shows "default" for a setting the repository does not override
     Always: a setting left out of a change is kept
 
@@ -266,29 +239,27 @@ Feature: Docket's local HTTP server and settings
       Then the status is 400
       And the error is <error>
       Examples:
-        | row | field      | value       | error                                                                   |
-        | a   | "runCode"  | "maybe"     | "runCode must be default, on or off"                                    |
-        | b   | "tend"     | "sometimes" | "tend must be default, auto, ask or off"                                |
-        | c   | "self"     | "maybe"     | "self must be default, auto, ask or off"                                |
-        | d   | "strategy" | "mob"       | "strategy must be default or one of single, panel, swarm, critic, pair" |
+        | row | field     | value       | error                                    |
+        | a   | "runCode" | "maybe"     | "runCode must be default, on or off"     |
+        | b   | "tend"    | "sometimes" | "tend must be default, auto, ask or off" |
+        | c   | "self"    | "maybe"     | "self must be default, auto, ask or off" |
 
     @API-022 @api
     Example: Overrides show in the repository list
       Given the server
-      When "runCode" "off", "tend" "ask", "self" "off" and "strategy" "critic" are posted to "/api/repo" for repository "acme/ledger"
+      When "runCode" "off", "tend" "ask" and "self" "off" are posted to "/api/repo" for repository "acme/ledger"
       Then the status is 200
       And the repository list row "acme/ledger" has "runCode" "off"
       And it has "tend" "ask"
       And it has "self" "off"
-      And it has "strategy" "critic"
       And the row "acme/web-app" has "runCode" "default"
 
     @API-023 @api
     Example: A setting left out is kept
       Given the server with "tend" "ask" posted to "/api/repo" for repository "acme/ledger"
-      When "strategy" "panel" is posted to "/api/repo" for repository "acme/ledger"
+      When "self" "off" is posted to "/api/repo" for repository "acme/ledger"
       Then the repository list row "acme/ledger" has "tend" "ask"
-      And it has "strategy" "panel"
+      And it has "self" "off"
 
     @API-024 @api
     Example: Back to the defaults leaves nothing behind
@@ -455,25 +426,3 @@ Feature: Docket's local HTTP server and settings
         | a   | "/api/review?key=acme%2Fnone%231"        | 404    | "no such review"                |
         | b   | "/api/mine/pr?key=acme%2Fnone%231"       | 404    | "no such pull request of yours" |
         | c   | "/api/log?key=acme%2Fledger%23318&job=x" | 400    | "bad job id"                    |
-
-  Rule: R20 The pair's line limit is a whole number of changed lines, 0 or more
-    Always: a negative limit is refused with status 400 and the error "the pair's line limit is 0 or more"
-
-    @API-040 @api
-    Scenario Outline: The pair's line limit
-      Given the server
-      When "pairLines" <n> is posted to "/api/settings"
-      Then the status is <status>
-      And the error is <error>
-      Examples:
-        | row | n   | status | error                                |
-        | a   | -1  | 400    | "the pair's line limit is 0 or more" |
-        | b   | 0   | 200    | ""                                   |
-        | c   | 250 | 200    | ""                                   |
-
-    @API-041 @api
-    Example: A saved limit of 0 is what the state shows
-      Given the server
-      When "pairLines" 0 is posted to "/api/settings"
-      And the state is fetched
-      Then the config field "pairLines" is "0"

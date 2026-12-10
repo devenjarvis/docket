@@ -719,87 +719,6 @@ var SIGN_029 = &brine.ExampleSpec{
 	},
 }
 
-// SIGN_030 is SIGN-030: Read and skipped sections
-var SIGN_030 = &brine.ExampleSpec{
-	ID:      "SIGN-030",
-	Hash:    "707c",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R14", Text: "Posting a review records the areas of the repository the reviewer read, in their map"},
-	Title:   "Read and skipped sections",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review of \"acme/api#7\" with a judgment section on \"src/delivery/deliver.ts\", an unread skim section on \"web/dash.tsx\", and a spot-checked mechanical section on \"README.md\"", Values: []brine.Value{brine.String("acme/api#7"), brine.String("src/delivery/deliver.ts"), brine.String("web/dash.tsx"), brine.String("README.md")}, Pattern: "a ready review of {} with a judgment section on {}, an unread skim section on {}, and a spot-checked mechanical section on {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#7"), Reads: []int{0}}, {Value: brine.String("src/delivery/deliver.ts"), Reads: []int{1}}, {Value: brine.String("web/dash.tsx"), Reads: []int{2}}, {Value: brine.String("README.md"), Reads: []int{3}}}},
-		{Keyword: brine.And, Text: "the reviewer's map has no entry for \"acme/api\"", Values: []brine.Value{brine.String("acme/api")}, Pattern: "the reviewer's map has no entry for {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api"), Reads: []int{0}}}},
-		{Keyword: brine.When, Text: "the reviewer posts \"COMMENT\" with summary \"Thanks.\"", Values: []brine.Value{brine.String("COMMENT"), brine.String("Thanks.")}, Pattern: "the reviewer posts {} with summary {}", Slots: []brine.SlotSpec{{Value: brine.String("COMMENT"), Reads: []int{0}}, {Value: brine.String("Thanks."), Reads: []int{1}}}},
-		{Keyword: brine.Then, Text: "the map of \"acme/api\" has areas \"(root), src/delivery\"", Values: []brine.Value{brine.String("acme/api"), brine.String("(root), src/delivery")}, Pattern: "the map of {} has areas {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api"), Reads: []int{0}}, {Value: brine.String("(root), src/delivery"), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "area \"src/delivery\" has 1 review", Values: []brine.Value{brine.String("src/delivery"), brine.Number(1.0)}, Pattern: "area {} has {} review", Slots: []brine.SlotSpec{{Value: brine.String("src/delivery"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
-	},
-}
-
-// SIGN_031 is SIGN-031: The area a file belongs to
-var SIGN_031 = &brine.ExampleSpec{
-	ID:      "SIGN-031",
-	Hash:    "b3c0",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R14", Text: "Posting a review records the areas of the repository the reviewer read, in their map"},
-	Title:   "The area a file belongs to",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the file <path>", Pattern: "the file {}", Slots: []brine.SlotSpec{{Value: brine.String("<path>")}}},
-		{Keyword: brine.When, Text: "its area is named", Pattern: "its area is named"},
-		{Keyword: brine.Then, Text: "the area is <area>", Pattern: "the area is {}", Slots: []brine.SlotSpec{{Value: brine.String("<area>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "path", Value: brine.String("README.md")}, {Column: "area", Value: brine.String("(root)")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the file \"README.md\"", Values: []brine.Value{brine.String("README.md")}, Pattern: "the file {}", Slots: []brine.SlotSpec{{Value: brine.String("README.md"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "its area is named", Pattern: "its area is named"},
-				{Keyword: brine.Then, Text: "the area is \"(root)\"", Values: []brine.Value{brine.String("(root)")}, Pattern: "the area is {}", Slots: []brine.SlotSpec{{Value: brine.String("(root)"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "path", Value: brine.String("src/delivery/deliver.ts")}, {Column: "area", Value: brine.String("src/delivery")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the file \"src/delivery/deliver.ts\"", Values: []brine.Value{brine.String("src/delivery/deliver.ts")}, Pattern: "the file {}", Slots: []brine.SlotSpec{{Value: brine.String("src/delivery/deliver.ts"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "its area is named", Pattern: "its area is named"},
-				{Keyword: brine.Then, Text: "the area is \"src/delivery\"", Values: []brine.Value{brine.String("src/delivery")}, Pattern: "the area is {}", Slots: []brine.SlotSpec{{Value: brine.String("src/delivery"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "path", Value: brine.String("internal/main.go")}, {Column: "area", Value: brine.String("internal")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the file \"internal/main.go\"", Values: []brine.Value{brine.String("internal/main.go")}, Pattern: "the file {}", Slots: []brine.SlotSpec{{Value: brine.String("internal/main.go"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "its area is named", Pattern: "its area is named"},
-				{Keyword: brine.Then, Text: "the area is \"internal\"", Values: []brine.Value{brine.String("internal")}, Pattern: "the area is {}", Slots: []brine.SlotSpec{{Value: brine.String("internal"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "path", Value: brine.String("web/dashboard/Failed.tsx")}, {Column: "area", Value: brine.String("web")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the file \"web/dashboard/Failed.tsx\"", Values: []brine.Value{brine.String("web/dashboard/Failed.tsx")}, Pattern: "the file {}", Slots: []brine.SlotSpec{{Value: brine.String("web/dashboard/Failed.tsx"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "its area is named", Pattern: "its area is named"},
-				{Keyword: brine.Then, Text: "the area is \"web\"", Values: []brine.Value{brine.String("web")}, Pattern: "the area is {}", Slots: []brine.SlotSpec{{Value: brine.String("web"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "e",
-			Values: []brine.Cell{{Column: "path", Value: brine.String("cmd/docket/main.go")}, {Column: "area", Value: brine.String("cmd/docket")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the file \"cmd/docket/main.go\"", Values: []brine.Value{brine.String("cmd/docket/main.go")}, Pattern: "the file {}", Slots: []brine.SlotSpec{{Value: brine.String("cmd/docket/main.go"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "its area is named", Pattern: "its area is named"},
-				{Keyword: brine.Then, Text: "the area is \"cmd/docket\"", Values: []brine.Value{brine.String("cmd/docket")}, Pattern: "the area is {}", Slots: []brine.SlotSpec{{Value: brine.String("cmd/docket"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
 // SIGN_032 is SIGN-032: A push queues a new reading
 var SIGN_032 = &brine.ExampleSpec{
 	ID:      "SIGN-032",
@@ -1047,4 +966,4 @@ var SIGN_042 = &brine.ExampleSpec{
 }
 
 // SIGN_EXAMPLES is every example in specs/sign.feature.
-var SIGN_EXAMPLES = []*brine.ExampleSpec{SIGN_001, SIGN_002, SIGN_003, SIGN_004, SIGN_005, SIGN_006, SIGN_007, SIGN_008, SIGN_009, SIGN_010, SIGN_011, SIGN_012, SIGN_013, SIGN_014, SIGN_015, SIGN_016, SIGN_017, SIGN_018, SIGN_019, SIGN_020, SIGN_021, SIGN_022, SIGN_023, SIGN_024, SIGN_025, SIGN_026, SIGN_027, SIGN_028, SIGN_029, SIGN_030, SIGN_031, SIGN_032, SIGN_033, SIGN_034, SIGN_035, SIGN_036, SIGN_037, SIGN_038, SIGN_039, SIGN_040, SIGN_041, SIGN_042}
+var SIGN_EXAMPLES = []*brine.ExampleSpec{SIGN_001, SIGN_002, SIGN_003, SIGN_004, SIGN_005, SIGN_006, SIGN_007, SIGN_008, SIGN_009, SIGN_010, SIGN_011, SIGN_012, SIGN_013, SIGN_014, SIGN_015, SIGN_016, SIGN_017, SIGN_018, SIGN_019, SIGN_020, SIGN_021, SIGN_022, SIGN_023, SIGN_024, SIGN_025, SIGN_026, SIGN_027, SIGN_028, SIGN_029, SIGN_032, SIGN_033, SIGN_034, SIGN_035, SIGN_036, SIGN_037, SIGN_038, SIGN_039, SIGN_040, SIGN_041, SIGN_042}

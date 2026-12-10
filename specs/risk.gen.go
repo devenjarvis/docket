@@ -675,7 +675,7 @@ var RISK_015 = &brine.ExampleSpec{
 // RISK_016 is RISK-016: Floors in the prompt
 var RISK_016 = &brine.ExampleSpec{
 	ID:      "RISK-016",
-	Hash:    "b3a0",
+	Hash:    "fb14",
 	Feature: "RISK",
 	Spec:    "specs/risk.feature",
 	Rule:    brine.RuleSpec{ID: "R10", Text: "The prompt for every session that writes a brief lists the floors that apply to the change under \"## Risk floors\", one line per rule"},
@@ -704,26 +704,6 @@ var RISK_016 = &brine.ExampleSpec{
 			Steps: []brine.StepSpec{
 				{Keyword: brine.Given, Text: "the floor of reversibility is \"high\" from \"**/migrations/**\", why \"Migrations are one-way.\"", Values: []brine.Value{brine.String("high"), brine.String("**/migrations/**"), brine.String("Migrations are one-way.")}, Pattern: "the floor of reversibility is {} from {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("**/migrations/**"), Reads: []int{1}}, {Value: brine.String("Migrations are one-way."), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the \"self\" prompt is written with those floors", Values: []brine.Value{brine.String("self")}, Pattern: "the {} prompt is written with those floors", Slots: []brine.SlotSpec{{Value: brine.String("self"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "it contains \"## Risk floors\"", Values: []brine.Value{brine.String("## Risk floors")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("## Risk floors"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "it contains \"- reversibility high on `**/migrations/**`: Migrations are one-way.\"", Values: []brine.Value{brine.String("- reversibility high on `**/migrations/**`: Migrations are one-way.")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("- reversibility high on `**/migrations/**`: Migrations are one-way."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "prompt", Value: brine.String("critic")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the floor of reversibility is \"high\" from \"**/migrations/**\", why \"Migrations are one-way.\"", Values: []brine.Value{brine.String("high"), brine.String("**/migrations/**"), brine.String("Migrations are one-way.")}, Pattern: "the floor of reversibility is {} from {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("**/migrations/**"), Reads: []int{1}}, {Value: brine.String("Migrations are one-way."), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the \"critic\" prompt is written with those floors", Values: []brine.Value{brine.String("critic")}, Pattern: "the {} prompt is written with those floors", Slots: []brine.SlotSpec{{Value: brine.String("critic"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "it contains \"## Risk floors\"", Values: []brine.Value{brine.String("## Risk floors")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("## Risk floors"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "it contains \"- reversibility high on `**/migrations/**`: Migrations are one-way.\"", Values: []brine.Value{brine.String("- reversibility high on `**/migrations/**`: Migrations are one-way.")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("- reversibility high on `**/migrations/**`: Migrations are one-way."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "prompt", Value: brine.String("merge")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the floor of reversibility is \"high\" from \"**/migrations/**\", why \"Migrations are one-way.\"", Values: []brine.Value{brine.String("high"), brine.String("**/migrations/**"), brine.String("Migrations are one-way.")}, Pattern: "the floor of reversibility is {} from {}, why {}", Slots: []brine.SlotSpec{{Value: brine.String("high"), Reads: []int{0}}, {Value: brine.String("**/migrations/**"), Reads: []int{1}}, {Value: brine.String("Migrations are one-way."), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the \"merge\" prompt is written with those floors", Values: []brine.Value{brine.String("merge")}, Pattern: "the {} prompt is written with those floors", Slots: []brine.SlotSpec{{Value: brine.String("merge"), Reads: []int{0}}}},
 				{Keyword: brine.Then, Text: "it contains \"## Risk floors\"", Values: []brine.Value{brine.String("## Risk floors")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("## Risk floors"), Reads: []int{0}}}},
 				{Keyword: brine.And, Text: "it contains \"- reversibility high on `**/migrations/**`: Migrations are one-way.\"", Values: []brine.Value{brine.String("- reversibility high on `**/migrations/**`: Migrations are one-way.")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("- reversibility high on `**/migrations/**`: Migrations are one-way."), Reads: []int{0}}}},
 			},
