@@ -1,5 +1,6 @@
 // Package demo runs Docket with no GitHub account and no real agent: three
-// sample pull requests and a scripted agent that speaks ACP. It exists so
+// sample pull requests to review, four of the user's own, and a scripted
+// agent that speaks ACP. It exists so
 // the whole loop can be seen and tested end to end.
 package demo
 
@@ -101,16 +102,11 @@ func (c Checkout) Prepare(_ context.Context, pr model.PR) (repo.Workspace, strin
 		}
 	}
 	d := fixture(fmt.Sprintf("%d.patch", pr.Number))
-	if f := fixedFixture(pr.Number, pr.HeadSHA, "patch"); f != "" {
-		d = f
-	}
 	if d == "" {
 		return ws, "", fmt.Errorf("the demo has no diff for #%d", pr.Number)
 	}
-	if pr.HeadSHA != commitRefundFix {
-		if err := layOut(ws, pr.Number, d); err != nil {
-			return ws, "", err
-		}
+	if err := layOut(ws, pr.Number, d); err != nil {
+		return ws, "", err
 	}
 	return ws, d, nil
 }
@@ -123,7 +119,7 @@ var _ repo.Shower = Checkout{}
 // demo has whole: fixtures/files/<number>/<path>. Other files have only
 // their diff.
 func (Checkout) Show(_ context.Context, pr model.PR, _, path string) ([]byte, error) {
-	if pr.HeadSHA == commitRefundFix || strings.Contains(path, "..") {
+	if strings.Contains(path, "..") {
 		return nil, fmt.Errorf("the demo has only the diff of %s", path)
 	}
 	b, err := fixtures.ReadFile(fmt.Sprintf("fixtures/files/%d/%s", pr.Number, path))
@@ -131,15 +127,6 @@ func (Checkout) Show(_ context.Context, pr model.PR, _, path string) ([]byte, er
 		return nil, fmt.Errorf("the demo has only the diff of %s", path)
 	}
 	return b, nil
-}
-
-// fixedFixture is the diff or brief of a demo pull request after the
-// scripted agent fixed its self-review findings, or "" when head is not that.
-func fixedFixture(number int, head, ext string) string {
-	if head != commitRefundFix {
-		return ""
-	}
-	return fixture(fmt.Sprintf("%d-fixed.%s", number, ext))
 }
 
 // IsDemoPrompt reports whether an agent prompt came from Docket's reading or

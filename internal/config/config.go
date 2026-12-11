@@ -33,13 +33,6 @@ type Config struct {
 	// RunCode lets the agent execute the pull request's code in its
 	// throwaway checkouts. On unless set to false.
 	RunCode *bool `json:"run_code,omitempty"`
-	// Tend is how the agent works on the user's own pull requests: auto
-	// (on its own when the gate allows), ask (every step waits) or off.
-	Tend string `json:"tend,omitempty"`
-	// SelfReview is whether the agent reads the user's own pull requests the
-	// way it reads others': auto (every new head), ask (when the user asks)
-	// or off.
-	SelfReview string `json:"self_review,omitempty"`
 	// Instructions are the user's standing instructions, given to every
 	// reading session after Docket's own prompt.
 	Instructions string `json:"instructions,omitempty"`
@@ -58,10 +51,6 @@ type Repo struct {
 	Off bool `json:"off,omitempty"`
 	// RunCode, when set, overrides Config.RunCode here.
 	RunCode *bool `json:"run_code,omitempty"`
-	// Tend, when set (auto, ask or off), overrides Config.Tend here.
-	Tend string `json:"tend,omitempty"`
-	// SelfReview, when set (auto, ask or off), overrides Config.SelfReview.
-	SelfReview string `json:"self_review,omitempty"`
 }
 
 // Kinds of desktop notification the user can turn off.
@@ -69,11 +58,10 @@ const (
 	NotifyRead     = "read"     // a pull request was read and waits on the user
 	NotifyLane     = "lane"     // one of theirs became ready to merge, or started to need them
 	NotifyActivity = "activity" // someone reviewed or commented on one of theirs
-	NotifyTend     = "tend"     // the agent did steps on one of theirs, or holds one for them
 )
 
 // NotifyKinds lists every kind, in the order Settings shows them.
-var NotifyKinds = []string{NotifyRead, NotifyLane, NotifyActivity, NotifyTend}
+var NotifyKinds = []string{NotifyRead, NotifyLane, NotifyActivity}
 
 // Notifies reports whether notifications of kind are on.
 func (c Config) Notifies(kind string) bool {
@@ -96,49 +84,13 @@ func (c Config) RunsIn(repo string) bool {
 	return c.Runs()
 }
 
-// TendIn is the tend mode for repo: its own when set, else TendMode.
-func (c Config) TendIn(repo string) string {
-	switch t := c.Repos[repo].Tend; t {
-	case "auto", "ask", "off":
-		return t
-	}
-	return c.TendMode()
-}
-
-// TendMode is Tend with its default, auto.
-func (c Config) TendMode() string {
-	switch c.Tend {
-	case "ask", "off":
-		return c.Tend
-	}
-	return "auto"
-}
-
-// SelfIn is the self-review mode for repo: its own when set, else SelfMode.
-func (c Config) SelfIn(repo string) string {
-	switch t := c.Repos[repo].SelfReview; t {
-	case "auto", "ask", "off":
-		return t
-	}
-	return c.SelfMode()
-}
-
-// SelfMode is SelfReview with its default, auto.
-func (c Config) SelfMode() string {
-	switch c.SelfReview {
-	case "ask", "off":
-		return c.SelfReview
-	}
-	return "auto"
-}
-
 // MaxInstructions bounds the user's standing instructions.
 const MaxInstructions = 4000
 
 // VoiceFile is the user's writing voice, as Markdown, in Docket's home
 // directory. Anything the agent drafts for the user to post under their own
-// name (review comments, self-review notes to reviewers, replies on their own
-// pull requests) follows it. It lives in a file, not in config.json, because a
+// name (review comments, and what the agent writes on their own pull requests
+// when they hand one to it) follows it. It lives in a file, not in config.json, because a
 // good voice guide is longer than a setting and is easier to edit by hand.
 const VoiceFile = "voice.md"
 

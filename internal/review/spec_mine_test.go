@@ -9,8 +9,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
-	"regexp"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -284,33 +286,19 @@ type mineWorld struct {
 	notes mineNotes
 
 	mu       sync.Mutex
-	selfMode map[string]string // by repo; "" key is the default
-	agentOff bool
 	idle     bool
 	notifOff map[string]bool
 	repoOff  map[string]bool
 }
 
 func newMineWorld(t *testing.T, viewer string) *mineWorld {
-	return &mineWorld{t: t, gh: newMineGH(viewer), selfMode: map[string]string{"": review.SelfOff},
-		notifOff: map[string]bool{}, repoOff: map[string]bool{}}
+	return &mineWorld{t: t, gh: newMineGH(viewer), notifOff: map[string]bool{}, repoOff: map[string]bool{}}
 }
 
-func (w *mineWorld) setSelf(mode string) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.selfMode[""] = mode
-}
-
-func (w *mineWorld) breakAgent(off bool) {
-	w.mu.Lock()
-	defer w.mu.Unlock()
-	w.agentOff = off
-}
-
-// start builds and starts the engine. Tend is off throughout, so no run
-// starts unless a test hands one off.
-func (w *mineWorld) start(branches bool) {
+// start builds and starts the engine. No agent works on the user's own
+// pull requests unless a test hands one over (ownWork, which is not
+// sealed, turns off whatever the engine would otherwise start on its own).
+func (w *mineWorld) start() {
 	t := w.t
 	t.Helper()
 	home := t.TempDir()
@@ -319,29 +307,9 @@ func (w *mineWorld) start(branches bool) {
 	t.Setenv("DOCKET_DEMO_STEP_MS", "1")
 	eng := newSeededEngine(t, home, w.gh, demo.Checkout{Home: home})
 	self, _ := os.Executable()
-	eng.Agent = func() (string, string) {
-		w.mu.Lock()
-		defer w.mu.Unlock()
-		if w.agentOff {
-			return "false", "broken agent"
-		}
-		return fmt.Sprintf("DOCKET_TEST_AGENT=1 %q", self), "test agent"
-	}
+	eng.Agent = func() (string, string) { return fmt.Sprintf("DOCKET_TEST_AGENT=1 %q", self), "test agent" }
 	eng.Inbox = w.gh
-	if branches {
-		eng.Branches = demo.Checkout{Home: home}
-		eng.TendMode = func(string) string { return review.TendAsk }
-	} else {
-		eng.TendMode = func(string) string { return review.TendOff }
-	}
-	eng.SelfMode = func(repo string) string {
-		w.mu.Lock()
-		defer w.mu.Unlock()
-		if m, ok := w.selfMode[repo]; ok {
-			return m
-		}
-		return w.selfMode[""]
-	}
+	ownWork(eng, nil)
 	eng.RepoOff = func(repo string) bool {
 		w.mu.Lock()
 		defer w.mu.Unlock()
@@ -362,8 +330,22 @@ func (w *mineWorld) start(branches bool) {
 	eng.Start(ctx, 2, time.Hour)
 	// Start looks once on its own; let that look finish, so the looks the
 	// steps take are the only ones after it.
-	waitFor(t, "the first look", func() bool { return !eng.List().LastSync.IsZero() })
+	mineWaitFor(t, "the first look", func() bool { return !eng.List().LastSync.IsZero() })
 	time.Sleep(100 * time.Millisecond)
+}
+
+// mineWaitFor waits up to 20 seconds for ok, failing the test if it never
+// holds.
+func mineWaitFor(t *testing.T, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(20 * time.Second)
+	for time.Now().Before(deadline) {
+		if ok() {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", what)
 }
 
 // startIdle builds the engine without starting its poller and readers, for
@@ -371,7 +353,7 @@ func (w *mineWorld) start(branches bool) {
 func (w *mineWorld) startIdle() {
 	w.t.Helper()
 	w.idle = true
-	w.start(false)
+	w.start()
 }
 
 // look is one pass of Docket over the user's pull requests.
@@ -392,48 +374,6 @@ func (w *mineWorld) listed(key string) int {
 	return n
 }
 
-func (w *mineWorld) selfFound(key string) int {
-	if v, ok := w.eng.Get(key); ok && v.Self {
-		return 1
-	}
-	return 0
-}
-
-// readySelf waits for the self-review of key to be read.
-func (w *mineWorld) readySelf(key string) *review.View {
-	w.t.Helper()
-	return waitReady(w.t, w.eng, key)
-}
-
-// option is the id of the option with effect on decision d.
-func (w *mineWorld) option(key, d, effect string) string {
-	w.t.Helper()
-	v, ok := w.eng.Get(key)
-	if !ok || v.Brief == nil {
-		w.t.Fatalf("no brief for %s", key)
-	}
-	for _, dec := range v.Brief.Decisions {
-		if dec.ID != d {
-			continue
-		}
-		for _, o := range dec.Options {
-			if o.Effect == effect {
-				return o.ID
-			}
-		}
-		w.t.Fatalf("%s has no %s option: %+v", d, effect, dec.Options)
-	}
-	w.t.Fatalf("%s has no finding %s", key, d)
-	return ""
-}
-
-func (w *mineWorld) answer(key, d, effect, comment string) {
-	w.t.Helper()
-	if err := w.eng.SetAnswer(key, d, model.Answer{Option: w.option(key, d, effect), Comment: comment}); err != nil {
-		w.t.Fatalf("answer %s: %v", d, err)
-	}
-}
-
 func mineErr(err error) string {
 	if err == nil {
 		return ""
@@ -450,13 +390,6 @@ func mineList(s string) []string {
 		out[i] = strings.TrimSpace(out[i])
 	}
 	return out
-}
-
-func mineYes(b bool) string {
-	if b {
-		return "yes"
-	}
-	return "no"
 }
 
 // setLane puts a pull request in a lane: ready has nothing in the way,
@@ -558,10 +491,6 @@ func (w *mineWorld) addThread(key, who string) {
 	})
 }
 
-func (w *mineWorld) setHead(key, sha string) {
-	w.gh.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) { p.HeadSHA = sha })
-}
-
 // mineSettle reads a count: a count of none after a pause, so something
 // still on its way is not missed; any other count once it is reached.
 func mineSettle(f func() int, want int) int {
@@ -577,40 +506,6 @@ func mineSettle(f func() int, want int) int {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
-}
-
-// readAt is when key was last read; zero when it never was.
-func (w *mineWorld) readAt(key string) time.Time {
-	if v, ok := w.eng.Get(key); ok {
-		return v.ReadAt
-	}
-	return time.Time{}
-}
-
-// queued says whether a read of key at head was queued after the read
-// finished at before: it is queued or under way, or a new one is done.
-func (w *mineWorld) queued(key, head string, before time.Time) bool {
-	deadline := time.Now().Add(1500 * time.Millisecond)
-	for time.Now().Before(deadline) {
-		if v, ok := w.eng.Get(key); ok {
-			switch {
-			case v.Status == "queued", v.Status == "reading":
-				return true
-			case v.Status == "ready" && v.ReadSHA == head && !v.ReadAt.Equal(before):
-				return true
-			}
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
-	return false
-}
-
-func (w *mineWorld) waitStatus(key, status string) {
-	w.t.Helper()
-	waitFor(w.t, key+" "+status, func() bool {
-		v, ok := w.eng.Get(key)
-		return ok && v.Status == status
-	})
 }
 
 func mineDate(t *testing.T, s string) time.Time {
@@ -748,20 +643,18 @@ func TestMINE_009(t *testing.T) {
 	})
 }
 
-// MINE-010: A merged pull request leaves the list and takes its self-review with it
+// MINE-010: A merged pull request leaves the list
 func TestMINE_010(t *testing.T) {
 	w := newMineWorld(t, "devenjarvis")
 	var key string
-	brine.Scenario(t, specs.MINE_010, "1d92", brine.NewSteps().
-		Given("my pull request {request} with a self-review, in a repository that allows {allows}", func(s *brine.Step) {
+	brine.Scenario(t, specs.MINE_010, "f79d", brine.NewSteps().
+		Given("my pull request {request} in a repository that allows {allows}", func(s *brine.Step) {
 			key = s.Str("request")
 			w.gh.addOwn(key)
 			methods := mineList(s.Str("allows"))
 			w.gh.edit(key, func(_ *model.PR, st *model.MergeState, _ *[]model.Check, _ *model.Conversation) { st.Methods = methods })
-			w.setSelf(review.SelfAuto)
-			w.start(false)
+			w.startIdle()
 			w.look()
-			w.readySelf(key)
 		}).
 		When("I merge it with method {method}", func(s *brine.Step) {
 			if err := w.eng.Act(context.Background(), key, review.Action{Kind: "merge", Method: s.Str("method")}); err != nil {
@@ -770,9 +663,6 @@ func TestMINE_010(t *testing.T) {
 		}).
 		Then("{text} is listed {times} times", func(s *brine.Step) {
 			s.Equal(w.listed(s.Str("text")), s.Int("times"))
-		}).
-		And("the self-review of {text} is found {times} times", func(s *brine.Step) {
-			s.Equal(w.selfFound(s.Str("text")), s.Int("times"))
 		}))
 }
 
@@ -1119,914 +1009,509 @@ func TestMINE_022(t *testing.T) {
 	})
 }
 
-// MINE-024: What the first look does
-func TestMINE_024(t *testing.T) {
-	brine.ScenarioRows(t, specs.MINE_024, "1a86", func(row *brine.RowSpec) *brine.Steps {
-		w := newMineWorld(t, "devenjarvis")
-		return brine.NewSteps().
-			Given("self-review mode {mode} and my open pull request {request}", func(s *brine.Step) {
-				w.setSelf(s.Str("mode"))
-				w.gh.addOwn(s.Str("request"))
-				w.start(false)
-			}).
-			When("Docket looks at my pull requests", func(s *brine.Step) {
-				w.look()
-			}).
-			Then("a self-review of {text} is found {found} times", func(s *brine.Step) {
-				k := s.Str("text")
-				s.Equal(mineSettle(func() int { return w.selfFound(k) }, s.Int("found")), s.Int("found"))
-			})
-	})
-}
+// --- MINE R18: handing a pull request of mine to the agent ---
+//
+// The hand-off world is one pull request of mine, acme/ledger#318, on the
+// fake GitHub, whose branch lives in a real git repository: origin, a bare
+// repository Docket checks the branch out from and pushes to (repo.Git with
+// origin as its remote), and src, a working copy someone else pushes from.
+// GitHub's head for the pull request is origin's branch tip, whenever it is
+// asked.
+//
+// The agent is the test binary started with HAND_SPEC_AGENT=1. It logs every
+// prompt to the control directory, and does what the control directory's
+// "mode" file says: "commit" commits one change in the checkout it was
+// started in, "race" does that and then has someone else push to the branch
+// on origin, "hold" waits for a "release" file before answering.
+//
+// Docket starts the hand-off through Engine.HandToAgent(key, note string)
+// error, called by name, and the run shows on the pull request's JSON (as
+// Engine.MineOne gives it) under "run": its "status" (running, done or
+// failed) and its "error".
 
-// MINE-025: In ask mode the user starts it
-func TestMINE_025(t *testing.T) {
-	w := newMineWorld(t, "devenjarvis")
-	var key string
-	var err error
-	brine.Scenario(t, specs.MINE_025, "c542", brine.NewSteps().
-		Given("self-review mode {mode} and my open pull request {request} after a look", func(s *brine.Step) {
-			w.setSelf(s.Str("mode"))
-			key = s.Str("request")
-			w.gh.addOwn(key)
-			w.start(false)
-			w.look()
-		}).
-		When("I ask for its self-review", func(s *brine.Step) {
-			err = w.eng.SelfReview(key)
-		}).
-		Then("a self-review of {text} is found {time} time", func(s *brine.Step) {
-			s.NoError(err)
-			k := s.Str("text")
-			s.Equal(mineSettle(func() int { return w.selfFound(k) }, s.Int("time")), s.Int("time"))
-		}).
-		And("a new read is queued {queued}", func(s *brine.Step) {
-			p, _ := w.gh.PR(context.Background(), "acme", "payments-api", 4140)
-			s.Equal(mineYes(w.queued(key, p.HeadSHA, time.Time{})), s.Str("queued"))
-		}))
-}
-
-// MINE-026: Turning it off removes the self-review on the next look
-func TestMINE_026(t *testing.T) {
-	w := newMineWorld(t, "devenjarvis")
-	brine.Scenario(t, specs.MINE_026, "3c61", brine.NewSteps().
-		Given("self-review mode {mode} and a self-review of my pull request {request}", func(s *brine.Step) {
-			w.setSelf(s.Str("mode"))
-			w.gh.addOwn(s.Str("request"))
-			w.start(false)
-			w.look()
-			w.readySelf(s.Str("request"))
-		}).
-		When("the mode becomes {becomes} and Docket looks again", func(s *brine.Step) {
-			w.setSelf(s.Str("becomes"))
-			w.look()
-		}).
-		Then("a self-review of {text} is found {times} times", func(s *brine.Step) {
-			s.Equal(w.selfFound(s.Str("text")), s.Int("times"))
-		}))
-}
-
-// MINE-027: Asking for a self-review it cannot start
-func TestMINE_027(t *testing.T) {
-	brine.ScenarioRows(t, specs.MINE_027, "3562", func(row *brine.RowSpec) *brine.Steps {
-		w := newMineWorld(t, "devenjarvis")
-		var err error
-		return brine.NewSteps().
-			Given("{setup}", func(s *brine.Step) {
-				switch setup := s.Str("setup"); setup {
-				case "self-review mode off":
-					w.setSelf(review.SelfOff)
-					w.gh.addOwn("acme/payments-api#4140")
-				case "no own pull request acme/payments-api#4140 listed":
-					w.setSelf(review.SelfAuto)
-				default:
-					t.Fatalf("no setup for %q", setup)
-				}
-				w.start(false)
-				w.look()
-			}).
-			When("I ask for the self-review of {text}", func(s *brine.Step) {
-				err = w.eng.SelfReview(s.Str("text"))
-			}).
-			Then("the error is {error}", func(s *brine.Step) {
-				s.Equal(mineErr(err), s.Str("error"))
-			})
-	})
-}
-
-// MINE-028: A new head is read again in auto mode
-func TestMINE_028(t *testing.T) {
-	brine.ScenarioRows(t, specs.MINE_028, "3c71", func(row *brine.RowSpec) *brine.Steps {
-		w := newMineWorld(t, "devenjarvis")
-		var key, head string
-		var before time.Time
-		return brine.NewSteps().
-			Given("self-review mode {mode} and a self-review of {text} read at head {head}, now with status {status} and last seen at head {known}", func(s *brine.Step) {
-				w.setSelf(s.Str("mode"))
-				key = s.Str("text")
-				w.gh.addOwn(key)
-				w.setHead(key, s.Str("head"))
-				w.start(false)
-				w.look()
-				if v := w.readySelf(key); v.ReadSHA != s.Str("head") {
-					t.Fatalf("read at %q, want %q", v.ReadSHA, s.Str("head"))
-				}
-				switch s.Str("status") {
-				case "ready":
-					if s.Str("known") != s.Str("head") {
-						t.Fatalf("a ready self-review last seen at %q is not read at %q", s.Str("known"), s.Str("head"))
-					}
-				case "failed":
-					// The read of the head last seen fails.
-					w.breakAgent(true)
-					w.setHead(key, s.Str("known"))
-					w.look()
-					w.waitStatus(key, "failed")
-					w.breakAgent(false)
-				default:
-					t.Fatalf("no setup for status %q", s.Str("status"))
-				}
-			}).
-			When("the next look finds head {head}", func(s *brine.Step) {
-				head = s.Str("head")
-				before = w.readAt(key)
-				w.setHead(key, head)
-				w.look()
-			}).
-			Then("a new read is queued {queued}", func(s *brine.Step) {
-				s.Equal(mineYes(w.queued(key, head, before)), s.Str("queued"))
-			})
-	})
-}
-
-// MINE-029: A self-review is not listed as a review
-func TestMINE_029(t *testing.T) {
-	w := newMineWorld(t, "devenjarvis")
-	var reviews []review.Summary
-	brine.Scenario(t, specs.MINE_029, "a88e", brine.NewSteps().
-		Given("self-review mode {mode} and a self-review of my pull request {request}", func(s *brine.Step) {
-			w.setSelf(s.Str("mode"))
-			w.gh.addOwn(s.Str("request"))
-			w.start(false)
-			w.look()
-			w.readySelf(s.Str("request"))
-		}).
-		When("the review queue is listed", func(s *brine.Step) {
-			reviews = w.eng.List().Reviews
-		}).
-		Then("{text} is in it {times} times", func(s *brine.Step) {
-			key := s.Str("text")
-			n := 0
-			for _, r := range reviews {
-				if r.Key == key {
-					n++
-				}
-			}
-			s.Equal(n, s.Int("times"))
-		}))
-}
-
-// MINE-030: Pasting my own pull request starts a self-review
-func TestMINE_030(t *testing.T) {
-	var w *mineWorld
-	var key string
-	var err error
-	brine.Scenario(t, specs.MINE_030, "ed7e", brine.NewSteps().
-		Given("my login is {text} and self-review mode {mode}", func(s *brine.Step) {
-			w = newMineWorld(t, s.Str("text"))
-			w.setSelf(s.Str("mode"))
-			// Docket is running and has looked once, so it knows the login.
-			w.start(false)
-			w.look()
-		}).
-		When("I add {add}, which I wrote", func(s *brine.Step) {
-			// Opened since that look, so Docket has not listed it yet.
-			w.gh.addOwn(s.Str("add"))
-			key, err = w.eng.Add(context.Background(), s.Str("add"))
-			if err != nil {
-				t.Fatalf("add: %v", err)
-			}
-		}).
-		Then("the key returned is {text}", func(s *brine.Step) {
-			s.Equal(key, s.Str("text"))
-		}).
-		And("the review of {text} is a self-review {selfreview}", func(s *brine.Step) {
-			v, ok := w.eng.Get(s.Str("text"))
-			s.Equal(mineYes(ok && v.Self), s.Str("selfreview"))
-		}))
-}
-
-// mineSelfReady starts a world with a ready self-review of key, in auto mode,
-// read by the demo agent: acme/payments-api#4140 reads with two findings.
-// (mineSelfStaged gives a set of findings exactly.)
-func mineSelfReady(t *testing.T, key string, branches bool) *mineWorld {
-	t.Helper()
-	w := newMineWorld(t, "devenjarvis")
-	w.setSelf(review.SelfAuto)
-	w.gh.addOwn(key)
-	w.start(branches)
-	w.look()
-	w.readySelf(key)
-	return w
-}
-
-// mineSelfStaged starts a world with a ready self-review of key whose brief
-// has exactly the findings ids, each offering Fix first, Note for reviewers
-// and Fine as is, and no risk. It is read through the staged agent of
-// MINE-041; the world it returns has no poller of its own to drive.
-func mineSelfStaged(t *testing.T, key string, ids ...string) *mineWorld {
-	t.Helper()
-	rw := newMineRiskWorld(t, false)
-	rw.gh.addOwn(key)
-	rw.setHead(key, "h1")
-	var decs []model.Decision
-	for i, id := range ids {
-		decs = append(decs, mineFinding(t, id, 5+5*i, []string{"a", "b", "c"}))
-	}
-	rw.stage(key, "h1", mineBrief(decs...))
-	if v := rw.read(key, "h1"); !v.Self {
-		t.Fatalf("%s is not a self-review", key)
-	}
-	return &mineWorld{t: t, gh: rw.gh, eng: rw.eng, home: rw.prep.home}
-}
-
-func mineFindings(t *testing.T, w *mineWorld, key string, want []string) {
-	t.Helper()
-	v, _ := w.eng.Get(key)
-	var ids []string
-	for _, d := range v.Brief.Decisions {
-		ids = append(ids, d.ID)
-	}
-	if strings.Join(ids, ",") != strings.Join(want, ",") {
-		t.Fatalf("the self-review has findings %v, want %v", ids, want)
-	}
-}
-
-func mineWarnings(d *review.Draft) []string {
-	var out []string
-	for _, r := range d.Warnings {
-		out = append(out, r.Text)
-	}
-	return out
-}
-
-// MINE-031: The answers decide what wraps up
-func TestMINE_031(t *testing.T) {
-	const key = "acme/payments-api#4127"
-	var w *mineWorld
-	var d *review.Draft
-	brine.Scenario(t, specs.MINE_031, "6540", brine.NewSteps().
-		Given("a ready self-review with findings {findings}, {text} and {text2}", func(s *brine.Step) {
-			w = mineSelfStaged(t, key, s.Str("findings"), s.Str("text"), s.Str("text2"))
-			mineFindings(t, w, key, []string{s.Str("findings"), s.Str("text"), s.Str("text2")})
-		}).
-		When("I answer {answer} Fix first, {first} Note for reviewers with {text} and {text2} Fine as is", func(s *brine.Step) {
-			w.answer(key, s.Str("answer"), model.Blocking, "")
-			w.answer(key, s.Str("first"), model.Ask, s.Str("text"))
-			w.answer(key, s.Str("text2"), model.Accept, "")
-			var err error
-			if d, err = w.eng.Compose(key, true); err != nil {
-				t.Fatalf("compose: %v", err)
-			}
-		}).
-		Then("the draft's event is {text}", func(s *brine.Step) {
-			s.Equal(d.Event, s.Str("text"))
-		}).
-		And("the draft has {comment} comment, for finding {finding}, labelled {labelled}", func(s *brine.Step) {
-			s.Equal(len(d.Comments), s.Int("comment"))
-			var found []string
-			for _, c := range d.Comments {
-				found = append(found, c.Decision+" "+c.Label)
-			}
-			s.Equal(strings.Join(found, ", "), s.Str("finding")+" "+s.Str("labelled"))
-		}).
-		And("the draft has {locks} locks", func(s *brine.Step) {
-			s.Equal(len(d.Locks), s.Int("locks"))
-		}).
-		And("the queue row counts {fix} fix and {note} note", func(s *brine.Step) {
-			v, _ := w.eng.Get(key)
-			s.Equal(v.Summary.Fixes, s.Int("fix"))
-			s.Equal(v.Summary.Notes, s.Int("note"))
-		}))
-}
-
-// MINE-032: Unsettled findings and fixes not handed off are warnings
-func TestMINE_032(t *testing.T) {
-	const key = "acme/payments-api#4127"
-	var w *mineWorld
-	var d *review.Draft
-	brine.Scenario(t, specs.MINE_032, "c7ab", brine.NewSteps().
-		Given("a ready self-review with findings {findings}, {text} and {text2}", func(s *brine.Step) {
-			w = mineSelfStaged(t, key, s.Str("findings"), s.Str("text"), s.Str("text2"))
-			mineFindings(t, w, key, []string{s.Str("findings"), s.Str("text"), s.Str("text2")})
-		}).
-		When("I answer only {only} Fix first", func(s *brine.Step) {
-			w.answer(key, s.Str("only"), model.Blocking, "")
-			var err error
-			if d, err = w.eng.Compose(key, true); err != nil {
-				t.Fatalf("compose: %v", err)
-			}
-		}).
-		Then("the draft warnings are {are}", func(s *brine.Step) {
-			s.Equal(strings.Join(mineWarnings(d), "; "), s.Str("are"))
-		}))
-}
-
-// MINE-033: A push since the read is a warning
-func TestMINE_033(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	w := newMineWorld(t, "devenjarvis")
-	var d *review.Draft
-	brine.Scenario(t, specs.MINE_033, "e35b", brine.NewSteps().
-		Given("a ready self-review read at head {head} whose pull request is now at head {head2}", func(s *brine.Step) {
-			// In ask mode the new head is not read again on its own.
-			w.setSelf(review.SelfAsk)
-			w.gh.addOwn(key)
-			w.setHead(key, s.Str("head"))
-			w.start(false)
-			w.look()
-			if err := w.eng.SelfReview(key); err != nil {
-				t.Fatalf("self-review: %v", err)
-			}
-			if v := w.readySelf(key); v.ReadSHA != s.Str("head") {
-				t.Fatalf("read at %q, want %q", v.ReadSHA, s.Str("head"))
-			}
-			w.setHead(key, s.Str("head2"))
-			w.look()
-		}).
-		When("its draft is composed", func(s *brine.Step) {
-			var err error
-			if d, err = w.eng.Compose(key, true); err != nil {
-				t.Fatalf("compose: %v", err)
-			}
-		}).
-		Then("the draft warnings include {include}", func(s *brine.Step) {
-			s.Equal(mineCount(mineWarnings(d), s.Str("include")), 1)
-		}))
-}
-
-// MINE-034: Verdicts on a self-review
-func TestMINE_034(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	brine.ScenarioRows(t, specs.MINE_034, "0105", func(row *brine.RowSpec) *brine.Steps {
-		var w *mineWorld
-		var err error
-		return brine.NewSteps().
-			Given("a ready self-review with {text} answered Note for reviewers", func(s *brine.Step) {
-				w = mineSelfReady(t, key, false)
-				w.answer(key, s.Str("text"), model.Ask, "")
-			}).
-			When("I post it with event {event}", func(s *brine.Step) {
-				d, cerr := w.eng.Compose(key, true)
-				if cerr != nil {
-					t.Fatalf("compose: %v", cerr)
-				}
-				_, err = w.eng.Post(context.Background(), key, review.PostInput{Event: s.Str("event"), Body: d.Body, Comments: d.Comments})
-			}).
-			Then("the result is {result}", func(s *brine.Step) {
-				got := mineErr(err)
-				if err == nil {
-					got = "posted"
-				}
-				s.Equal(got, s.Str("result"))
-			})
-	})
-}
-
-// MINE-035: The note posts as written
-func TestMINE_035(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	var w *mineWorld
-	var posted gh.ReviewInput
-	var text string
-	brine.Scenario(t, specs.MINE_035, "c651", brine.NewSteps().
-		Given("a ready self-review with {text} answered Note for reviewers with {text2}", func(s *brine.Step) {
-			w = mineSelfReady(t, key, false)
-			w.answer(key, s.Str("text"), model.Ask, s.Str("text2"))
-		}).
-		When("I post it with event {event}", func(s *brine.Step) {
-			d, err := w.eng.Compose(key, true)
-			if err != nil {
-				t.Fatalf("compose: %v", err)
-			}
-			if _, err := w.eng.Post(context.Background(), key, review.PostInput{Event: s.Str("event"), Body: d.Body, Comments: d.Comments}); err != nil {
-				t.Fatalf("post: %v", err)
-			}
-			w.gh.mu.Lock()
-			defer w.gh.mu.Unlock()
-			if len(w.gh.posted) != 1 {
-				t.Fatalf("%d reviews posted, want 1", len(w.gh.posted))
-			}
-			posted = w.gh.posted[0]
-			parts := []string{posted.Body}
-			for _, c := range posted.Comments {
-				parts = append(parts, c.Body)
-			}
-			text = strings.Join(parts, "\n")
-		}).
-		Then("the posted review's event is {text}", func(s *brine.Step) {
-			s.Equal(posted.Event, s.Str("text"))
-		}).
-		And("its text contains {contains}", func(s *brine.Step) {
-			s.Contains(text, s.Str("contains"))
-		}).
-		And("its text contains {contains} {times} times", func(s *brine.Step) {
-			s.Equal(strings.Count(text, s.Str("contains")), s.Int("times"))
-		}))
-}
-
-// MINE-036: Handing two fixes to the agent
-func TestMINE_036(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	var w *mineWorld
-	var run *model.Tend
-	brine.Scenario(t, specs.MINE_036, "dede", brine.NewSteps().
-		Given("a ready self-review with {text} and {text2} answered Fix first", func(s *brine.Step) {
-			w = mineSelfReady(t, key, true)
-			w.answer(key, s.Str("text"), model.Blocking, "")
-			w.answer(key, s.Str("text2"), model.Blocking, "")
-		}).
-		When("I hand the fixes to {text}", func(s *brine.Step) {
-			if err := w.eng.HandOff(key, s.Str("text")); err != nil {
-				t.Fatalf("hand off: %v", err)
-			}
-			waitFor(t, "a run on "+key, func() bool {
-				m, ok := w.eng.MineOne(key)
-				return ok && m.Tend != nil
-			})
-			m, _ := w.eng.MineOne(key)
-			run = m.Tend
-		}).
-		Then("the run's trigger is {text}", func(s *brine.Step) {
-			s.Equal(run.Trigger, s.Str("text"))
-		}).
-		And("the run's tasks are {are}", func(s *brine.Step) {
-			var ids []string
-			for _, task := range run.Tasks {
-				ids = append(ids, task.ID)
-			}
-			s.Equal(strings.Join(ids, ", "), strings.Join(mineList(s.Str("are")), ", "))
-		}))
-}
-
-// MINE-037: Handing the fixes to myself
-func TestMINE_037(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	var w *mineWorld
-	brine.Scenario(t, specs.MINE_037, "aba6", brine.NewSteps().
-		Given("a ready self-review with {text} answered Fix first", func(s *brine.Step) {
-			w = mineSelfReady(t, key, true)
-			w.answer(key, s.Str("text"), model.Blocking, "")
-		}).
-		When("I hand the fixes to {text}", func(s *brine.Step) {
-			if err := w.eng.HandOff(key, s.Str("text")); err != nil {
-				t.Fatalf("hand off: %v", err)
-			}
-		}).
-		Then("the self-review's fixes are handed by {text} for {text2}", func(s *brine.Step) {
-			v, _ := w.eng.Get(key)
-			by, for_ := "", ""
-			if v.Handed != nil {
-				by, for_ = v.Handed.By, strings.Join(v.Handed.Decisions, ", ")
-			}
-			s.Equal(by, s.Str("text"))
-			s.Equal(for_, s.Str("text2"))
-		}).
-		And("{runs} runs are started", func(s *brine.Step) {
-			runs := func() int {
-				if m, ok := w.eng.MineOne(key); ok && m.Tend != nil {
-					return 1
-				}
-				return 0
-			}
-			s.Equal(mineSettle(runs, s.Int("runs")), s.Int("runs"))
-		}))
-}
-
-// MINE-038: Hand-offs that cannot happen
-func TestMINE_038(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	brine.ScenarioRows(t, specs.MINE_038, "d989", func(row *brine.RowSpec) *brine.Steps {
-		var w *mineWorld
-		var err error
-		return brine.NewSteps().
-			Given("{setup}", func(s *brine.Step) {
-				switch setup := s.Str("setup"); setup {
-				case "a ready self-review with d1 answered Fix first":
-					w = mineSelfReady(t, key, true)
-					w.answer(key, "d1", model.Blocking, "")
-				case "a ready self-review with d1 answered Fine as is":
-					w = mineSelfReady(t, key, true)
-					w.answer(key, "d1", model.Accept, "")
-				case "a self-review with no read yet":
-					// The agent cannot start, so the self-review is never read.
-					w = newMineWorld(t, "devenjarvis")
-					w.setSelf(review.SelfAuto)
-					w.breakAgent(true)
-					w.gh.addOwn(key)
-					w.start(true)
-					w.look()
-					waitFor(t, "a self-review of "+key, func() bool { return w.selfFound(key) == 1 })
-				default:
-					t.Fatalf("no setup for %q", setup)
-				}
-			}).
-			When("I hand the fixes to {by}", func(s *brine.Step) {
-				err = w.eng.HandOff(key, s.Str("by"))
-			}).
-			Then("the error is {error}", func(s *brine.Step) {
-				s.Equal(mineErr(err), s.Str("error"))
-			})
-	})
-}
-
-// mineRow builds the inbox row of one own pull request with a self-review.
-func mineRow(t *testing.T, m model.Mine, self review.Summary) review.Item {
-	t.Helper()
-	key := m.PR.Key()
-	self.Key, self.PR, self.Self = key, m.PR, true
-	items := review.BuildInbox("devenjarvis", nil, []model.Mine{m}, map[string]review.Summary{key: self}, nil, time.Now())
-	for _, it := range items {
-		if it.Key == key {
-			return it
-		}
-	}
-	t.Fatalf("%s has no row in %+v", key, items)
-	return review.Item{}
-}
-
-// mineOwn is an own pull request whose only blocker is kind ("none" for no
-// blocker), with failing checks failing.
-func mineOwn(t *testing.T, kind string, failing int) model.Mine {
-	t.Helper()
-	pr := model.PR{Owner: "acme", Repo: "payments-api", Number: 4140, Title: "Retry refunds", Author: "devenjarvis",
-		HeadSHA: "abc", BaseRef: "main", HeadRef: "retry", UpdatedAt: time.Now().Add(-time.Hour), Additions: 40, Deletions: 3, Files: 3}
-	st := model.MergeState{Mergeable: "MERGEABLE", MergeStateStatus: "CLEAN", ReviewDecision: "APPROVED", Methods: []string{"SQUASH"}}
-	cs := []model.Check{{ID: "ok", Name: "build", Status: "COMPLETED", Conclusion: "SUCCESS"}}
-	for i := 0; i < failing; i++ {
-		cs = append(cs, model.Check{ID: fmt.Sprintf("f%d", i), Name: "test", Status: "COMPLETED", Conclusion: "FAILURE"})
-	}
-	switch kind {
-	case model.BlockDraft:
-		pr.Draft = true
-		st.MergeStateStatus = "DRAFT"
-	case model.BlockReviewRequired:
-		st.ReviewDecision = "REVIEW_REQUIRED"
-		st.MergeStateStatus = "BLOCKED"
-	case model.BlockChecksFailing:
-		st.MergeStateStatus = "UNSTABLE"
-	case "none":
-	default:
-		t.Fatalf("no setup for blocker %q", kind)
-	}
-	bs := model.Blockers("devenjarvis", pr.Draft, st, cs, model.Conversation{})
-	want := kind
-	if kind == "none" {
-		want = ""
-	}
-	if got := strings.Join(mineKinds(model.Mine{Blockers: bs}), ","); got != want {
-		t.Fatalf("setup has blockers %q, want only %q", got, want)
-	}
-	return model.Mine{PR: pr, State: st, Checks: cs, Blockers: bs, Lane: model.LaneOf(bs), FetchedAt: time.Now()}
-}
-
-// MINE-039: Self-review rows
-func TestMINE_039(t *testing.T) {
-	brine.ScenarioRows(t, specs.MINE_039, "de5e", func(row *brine.RowSpec) *brine.Steps {
-		var m model.Mine
-		var self review.Summary
-		var it review.Item
-		return brine.NewSteps().
-			Given("my pull request whose only blocker is {blocker}, with {failing} failing checks, and a ready self-review with {findings} findings of which {answered} are answered, {fixes} to fix and {notes} to note", func(s *brine.Step) {
-				m = mineOwn(t, s.Str("blocker"), s.Int("failing"))
-				self = review.Summary{Status: "ready", Decisions: s.Int("findings"), Answered: s.Int("answered"), Fixes: s.Int("fixes"), Notes: s.Int("notes")}
-			}).
-			When("the inbox is built", func(s *brine.Step) {
-				it = mineRow(t, m, self)
-			}).
-			Then("the row's band is {band}", func(s *brine.Step) {
-				s.Equal(it.Band, s.Str("band"))
-			}).
-			And("the row's action is {action}", func(s *brine.Step) {
-				s.Equal(it.Action, s.Str("action"))
-			}).
-			And("the row's reason is {why}", func(s *brine.Step) {
-				s.Equal(it.Why, s.Str("why"))
-			})
-	})
-}
-
-// MINE-040: A draft being self-reviewed waits instead of offering Mark ready
-func TestMINE_040(t *testing.T) {
-	var m model.Mine
-	var self review.Summary
-	var it review.Item
-	brine.Scenario(t, specs.MINE_040, "1128", brine.NewSteps().
-		Given("my draft pull request whose only blocker is {text} and a self-review with status {status}", func(s *brine.Step) {
-			m = mineOwn(t, s.Str("text"), 0)
-			self = review.Summary{Status: s.Str("status")}
-		}).
-		When("the inbox is built", func(s *brine.Step) {
-			it = mineRow(t, m, self)
-		}).
-		Then("the row's band is {text}", func(s *brine.Step) {
-			s.Equal(it.Band, s.Str("text"))
-		}).
-		And("the row's status is {text}", func(s *brine.Step) {
-			s.Equal(it.Status, s.Str("text"))
-		}).
-		And("the row's reason is {text}", func(s *brine.Step) {
-			s.Equal(it.Why, s.Str("text"))
-		}))
-}
-
-// --- MINE-041: a reading agent that writes the brief the test staged ---
-
-const mineStaged = "mine-staged-brief.json"
-
-// The test binary, started with MINE_TEST_AGENT=1, is a reading agent that
-// copies the brief staged beside the workspace to the out/brief.json path
-// the reading prompt names.
-func init() {
-	if os.Getenv("MINE_TEST_AGENT") != "1" {
-		return
-	}
-	a := &acptest.Agent{Reply: mineAgentReply}
-	_ = a.Serve(os.Stdin, os.Stdout)
-	os.Exit(0)
-}
-
-var mineOutRe = regexp.MustCompile("`([^`]*brief\\.json)`")
-
-func mineAgentReply(prompt string) string {
-	m := mineOutRe.FindStringSubmatch(prompt)
-	if m == nil {
-		return "ok"
-	}
-	out := m[1]
-	b, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(out)), mineStaged))
-	if err != nil {
-		return "no staged brief: " + err.Error()
-	}
-	_ = os.MkdirAll(filepath.Dir(out), 0o755)
-	_ = os.WriteFile(out, b, 0o644)
-	return "done"
-}
-
-// mineStage is the brief.json the agent writes for one head (built by
-// signDoc) and the diff the checkout gives.
-type mineStage struct {
-	raw   []byte
-	patch string
-}
-
-// mineStagePrep is the checkout: the staged diff for each head, with the
-// staged brief left beside the workspace for the agent.
-type mineStagePrep struct {
-	home   string
-	mu     sync.Mutex
-	stages map[string]mineStage // key@head
-}
-
-func (p *mineStagePrep) Prepare(_ context.Context, pr model.PR) (repo.Workspace, string, error) {
-	id := pr.Key() + "@" + pr.HeadSHA
-	p.mu.Lock()
-	st, ok := p.stages[id]
-	p.mu.Unlock()
-	if !ok {
-		return repo.Workspace{}, "", fmt.Errorf("no brief staged for %s", id)
-	}
-	ws := repo.Layout(p.home, pr)
-	for _, d := range []string{ws.Dir, ws.Head, ws.Base, ws.Scratch, ws.Out} {
-		if err := os.MkdirAll(d, 0o755); err != nil {
-			return repo.Workspace{}, "", err
-		}
-	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(ws.Out), mineStaged), st.raw, 0o644); err != nil {
-		return repo.Workspace{}, "", err
-	}
-	return ws, st.patch, nil
-}
-
-func (p *mineStagePrep) Release(context.Context, model.PR, repo.Workspace) {}
-
-const minePatch = "diff --git a/src/a.go b/src/a.go\nnew file mode 100644\nindex 0000000..2222222\n--- /dev/null\n+++ b/src/a.go\n@@ -0,0 +1,20 @@\n" +
-	"+line 1\n+line 2\n+line 3\n+line 4\n+line 5\n+line 6\n+line 7\n+line 8\n+line 9\n+line 10\n" +
-	"+line 11\n+line 12\n+line 13\n+line 14\n+line 15\n+line 16\n+line 17\n+line 18\n+line 19\n+line 20\n"
-
-// mineEffects gives each option id its effect: a fixes first, b is a note
-// for reviewers, c is fine as is.
-var mineEffects = map[string]string{"a": model.Blocking, "b": model.Ask, "c": model.Accept}
-
-// mineFinding is a finding offering the options named.
-func mineFinding(t *testing.T, id string, line int, options []string) model.Decision {
-	t.Helper()
-	d := model.Decision{ID: id, Title: "Finding " + id + " holds.", Headline: "Finding " + id,
-		Detail: "The code does something worth a look.", Question: "What do you do about it?",
-		Anchor:   model.Anchor{Path: "src/a.go", Line: line},
-		Hot:      []model.FileRange{{Path: "src/a.go", Ranges: [][2]int{{line, line}}}},
-		Evidence: []model.Evidence{{Kind: "read", Title: "Read the code"}}}
-	for _, o := range options {
-		eff, ok := mineEffects[o]
-		if !ok {
-			t.Fatalf("no effect for option %q", o)
-		}
-		c := ""
-		if eff != model.Accept {
-			c = "About " + id + "."
-		}
-		d.Options = append(d.Options, model.Option{ID: o, Label: "Option " + o, Detail: "Do " + o + ".", Effect: eff, Comment: c})
-	}
-	return d
-}
-
-// mineBrief is the brief over minePatch; signDoc writes it as brief.json,
-// with src/a.go to read and, for the sections-era brief, in one judgment
-// section.
-func mineBrief(decs ...model.Decision) *model.Brief {
-	return &model.Brief{
-		Summary:   "The change.",
-		Claims:    []model.Claim{{ID: "c1", Text: "It does what it says.", Status: model.Proved, Evidence: "Ran the tests."}},
-		Decisions: decs,
-	}
-}
-
-// stageRead sets the brief the agent writes for key at head, checking first
-// that Docket would accept it.
-func (p *mineStagePrep) stageRead(t *testing.T, key, head string, b *model.Brief) {
-	t.Helper()
-	raw := signDoc(t, b, minePatch, nil)
-	if probs := checkStaged(t, raw, minePatch); len(probs) > 0 {
-		t.Fatalf("setup: the staged brief for %s@%s would be refused: %q", key, head, probs)
-	}
-	p.mu.Lock()
-	p.stages[key+"@"+head] = mineStage{raw: raw, patch: minePatch}
-	p.mu.Unlock()
-}
-
-// MINE-041: Answers carry over after a push
-func TestMINE_041(t *testing.T) {
-	const key = "acme/api#41"
-	home := t.TempDir()
-	t.Setenv("DOCKET_HOME", home)
-	fake := newMineGH("me")
-	prep := &mineStagePrep{home: home, stages: map[string]mineStage{}}
-	eng := newEngine(t, home, fake, prep)
-	self, _ := os.Executable()
-	eng.Agent = func() (string, string) { return fmt.Sprintf("MINE_TEST_AGENT=1 %q", self), "test agent" }
-	eng.Inbox = fake
-	eng.TendMode = func(string) string { return review.TendOff }
-	eng.SelfMode = func(string) string { return review.SelfAuto }
-	eng.RunCode = func(string) bool { return false }
-	look := func() {
-		t.Helper()
-		if err := eng.Sync(context.Background()); err != nil {
-			t.Fatalf("look: %v", err)
-		}
-	}
-	readAt := func(head string) *review.View {
-		t.Helper()
-		var v *review.View
-		waitFor(t, "a read of "+key+" at "+head, func() bool {
-			got, ok := eng.Get(key)
-			if ok && got.Status == "failed" {
-				t.Fatalf("%s failed: %s", key, got.Error)
-			}
-			v = got
-			return ok && got.Status == "ready" && got.ReadSHA == head
-		})
-		return v
-	}
-	var v *review.View
-	brine.Scenario(t, specs.MINE_041, "96f5", brine.NewSteps().
-		Given("a self-review with {text} answered {answered} and {text2} answered {answered2}", func(s *brine.Step) {
-			fake.addOwn(key)
-			fake.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) { p.HeadSHA = "h1" })
-			all := []string{"a", "b", "c"}
-			prep.stageRead(t, key, "h1", mineBrief(mineFinding(t, s.Str("text"), 5, all), mineFinding(t, s.Str("text2"), 10, all)))
-			ctx, cancel := context.WithCancel(context.Background())
-			t.Cleanup(func() { cancel(); eng.Wait() })
-			eng.Start(ctx, 2, time.Hour)
-			look()
-			if v := readAt("h1"); !v.Self {
-				t.Fatalf("%s is not a self-review", key)
-			}
-			for _, a := range [][2]string{{s.Str("text"), s.Str("answered")}, {s.Str("text2"), s.Str("answered2")}} {
-				if err := eng.SetAnswer(key, a[0], model.Answer{Option: a[1]}); err != nil {
-					t.Fatalf("answer %s: %v", a[0], err)
-				}
-			}
-		}).
-		When("the next read has {has} with options {options} and {text} with options {options2}", func(s *brine.Step) {
-			prep.stageRead(t, key, "h2", mineBrief(
-				mineFinding(t, s.Str("has"), 5, mineList(s.Str("options"))),
-				mineFinding(t, s.Str("text"), 10, mineList(s.Str("options2")))))
-			fake.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) { p.HeadSHA = "h2" })
-			look()
-			v = readAt("h2")
-		}).
-		Then("{text} is answered {answered}", func(s *brine.Step) {
-			s.Equal(v.Answers[s.Str("text")].Option, s.Str("answered"))
-		}).
-		And("{text} has {answers} answers", func(s *brine.Step) {
-			n := 0
-			if _, ok := v.Answers[s.Str("text")]; ok {
-				n = 1
-			}
-			s.Equal(n, s.Int("answers"))
-		}))
-}
-
-// --- The staged agent of MINE-041 in an engine that self-reviews every new
-// head, logging every prompt it gets. ---
+const handKey = "acme/ledger#318"
 
 func init() {
-	if os.Getenv("MINE_RISK_AGENT") != "1" {
+	if os.Getenv("HAND_SPEC_AGENT") != "1" {
 		return
 	}
-	logPath := os.Getenv("MINE_RISK_LOG")
-	a := &acptest.Agent{Reply: func(prompt string) string {
-		if f, err := os.OpenFile(logPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			b, _ := json.Marshal(prompt)
-			_, _ = f.Write(append(b, '\n'))
-			_ = f.Close()
+	ctl := os.Getenv("HAND_SPEC_CTL")
+	var a *acptest.Agent
+	a = &acptest.Agent{Reply: func(prompt string) string {
+		handLog(filepath.Join(ctl, "prompts.jsonl"), prompt)
+		cwd, _ := os.Getwd()
+		if n := len(a.Cwds); n > 0 && a.Cwds[n-1] != "" {
+			cwd = a.Cwds[n-1]
 		}
-		return mineAgentReply(prompt)
+		mode, _ := os.ReadFile(filepath.Join(ctl, "mode"))
+		switch strings.TrimSpace(string(mode)) {
+		case "commit":
+			return handCommit(cwd)
+		case "race":
+			out := handCommit(cwd)
+			src, _ := os.ReadFile(filepath.Join(ctl, "src"))
+			origin, _ := os.ReadFile(filepath.Join(ctl, "origin"))
+			if err := handRace(string(src), string(origin)); err != nil {
+				return out + " The race failed: " + err.Error()
+			}
+			return out
+		case "hold":
+			for i := 0; i < 600; i++ {
+				if _, err := os.Stat(filepath.Join(ctl, "release")); err == nil {
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			return "Done."
+		}
+		return "Nothing to do."
 	}}
 	_ = a.Serve(os.Stdin, os.Stdout)
 	os.Exit(0)
 }
 
-// mineRiskWorld is one engine whose reads write the briefs a test stages.
-type mineRiskWorld struct {
-	t    *testing.T
-	gh   *mineGH
-	prep *mineStagePrep
-	eng  *review.Engine
-	log  string
+func handLog(path, prompt string) {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	b, _ := json.Marshal(prompt)
+	_, _ = f.Write(append(b, '\n'))
 }
 
-// newMineRiskWorld starts an engine that self-reviews every new head. With
-// branches, the agent can work on the user's branches when handed fixes.
-func newMineRiskWorld(t *testing.T, branches bool) *mineRiskWorld {
+// handBranch is the pull request's branch name, and the agent's commits say
+// handAgentMark in their message.
+const (
+	handBranch    = "topic-318"
+	handAgentMark = "agent:"
+)
+
+// handGitCmd runs git in dir as a test author.
+func handGitCmd(dir string, args ...string) (string, error) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(),
+		"GIT_AUTHOR_NAME=Spec", "GIT_AUTHOR_EMAIL=spec@example.com",
+		"GIT_COMMITTER_NAME=Spec", "GIT_COMMITTER_EMAIL=spec@example.com",
+		"GIT_CONFIG_NOSYSTEM=1",
+	)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, out)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// handCommit is the agent committing one change in the checkout at cwd (or
+// its "work" directory, when cwd holds the checkout's directories).
+func handCommit(cwd string) string {
+	dir := cwd
+	if _, err := handGitCmd(dir, "rev-parse", "--show-toplevel"); err != nil {
+		dir = filepath.Join(cwd, "work")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "retry_limit.txt"), []byte("retryLimit = 3\n"), 0o644); err != nil {
+		return "Could not write the change: " + err.Error()
+	}
+	if _, err := handGitCmd(dir, "add", "-A"); err != nil {
+		return "Could not stage the change: " + err.Error()
+	}
+	if _, err := handGitCmd(dir, "commit", "-q", "-m", handAgentMark+" rename the flag to retryLimit"); err != nil {
+		return "Could not commit the change: " + err.Error()
+	}
+	return "I committed one change."
+}
+
+// handRace is someone else pushing a commit to the branch on origin.
+func handRace(src, origin string) error {
+	steps := [][]string{
+		{"checkout", "-q", handBranch},
+		{"commit", "-q", "--allow-empty", "-m", "someone else pushed"},
+		{"push", "-q", origin, "HEAD:refs/heads/" + handBranch, "HEAD:refs/pull/318/head"},
+	}
+	for _, args := range steps {
+		if _, err := handGitCmd(src, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// handGH is the fake GitHub, with the pull request's head read from origin.
+type handGH struct {
+	*mineGH
+	w *handWorld
+}
+
+func (g handGH) refresh() {
+	head, err := handGitCmd(g.w.origin, "rev-parse", "refs/heads/"+handBranch)
+	if err != nil {
+		return
+	}
+	g.mineGH.mu.Lock()
+	if p := g.mineGH.prs[handKey]; p != nil && p.HeadSHA != head {
+		p.HeadSHA = head
+		p.UpdatedAt = time.Now()
+	}
+	g.mineGH.mu.Unlock()
+}
+
+func (g handGH) PR(ctx context.Context, owner, repo string, n int) (model.PR, error) {
+	g.refresh()
+	return g.mineGH.PR(ctx, owner, repo, n)
+}
+
+func (g handGH) Mine(ctx context.Context) ([]model.PR, error) {
+	g.refresh()
+	return g.mineGH.Mine(ctx)
+}
+
+type handWorld struct {
+	t           *testing.T
+	gh          *mineGH
+	eng         *review.Engine
+	ctl         string
+	src, origin string
+	start       string // the branch's head before any hand-off
+}
+
+// newHandWorld lists my pull request acme/ledger#318, with its branch on
+// origin, and starts the engine with the agent doing mode.
+func newHandWorld(t *testing.T, key, mode string) *handWorld {
 	t.Helper()
+	if key != handKey {
+		t.Fatalf("setup: the hand-off world's pull request is %s, not %s", handKey, key)
+	}
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
 	t.Setenv("DOCKET_DEMO_STEP_MS", "1")
-	w := &mineRiskWorld{t: t, gh: newMineGH("me"), prep: &mineStagePrep{home: home, stages: map[string]mineStage{}},
-		log: filepath.Join(t.TempDir(), "prompts.jsonl")}
-	var eng *review.Engine
-	if branches {
-		eng = newSeededEngine(t, home, w.gh, w.prep)
-	} else {
-		eng = newEngine(t, home, w.gh, w.prep)
+	root := t.TempDir()
+	w := &handWorld{t: t, gh: newMineGH("me"), ctl: filepath.Join(root, "ctl"),
+		src: filepath.Join(root, "src"), origin: filepath.Join(root, "origin.git")}
+	must := func(_ string, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatalf("setup: %v", err)
+		}
 	}
+	for _, d := range []string{w.ctl, w.src} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.setMode(mode)
+	for name, v := range map[string]string{"src": w.src, "origin": w.origin} {
+		if err := os.WriteFile(filepath.Join(w.ctl, name), []byte(v), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// main, then the pull request's branch one commit ahead of it.
+	must(handGitCmd(w.src, "init", "-q", "-b", "main"))
+	if err := os.WriteFile(filepath.Join(w.src, "flags.txt"), []byte("retries = 3\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	must(handGitCmd(w.src, "add", "-A"))
+	must(handGitCmd(w.src, "commit", "-q", "-m", "base"))
+	base, err := handGitCmd(w.src, "rev-parse", "HEAD")
+	must(base, err)
+	must(handGitCmd(w.src, "checkout", "-q", "-b", handBranch))
+	if err := os.WriteFile(filepath.Join(w.src, "flags.txt"), []byte("retries = 3\nflag = on\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	must(handGitCmd(w.src, "commit", "-q", "-am", "add the flag"))
+	w.start, err = handGitCmd(w.src, "rev-parse", "HEAD")
+	must(w.start, err)
+	must(handGitCmd(w.src, "update-ref", "refs/pull/318/head", w.start))
+	must(handGitCmd(w.src, "checkout", "-q", "main"))
+	must(handGitCmd(root, "init", "-q", "--bare", w.origin))
+	must(handGitCmd(w.origin, "config", "uploadpack.allowAnySHA1InWant", "true"))
+	must(handGitCmd(w.src, "push", "-q", w.origin, "refs/heads/*:refs/heads/*", "refs/pull/*:refs/pull/*"))
+
+	w.gh.addOwn(key)
+	w.gh.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) {
+		p.HeadSHA, p.HeadRef, p.BaseSHA, p.BaseRef = w.start, handBranch, base, "main"
+	})
+
+	eng := newEngine(t, home, handGH{mineGH: w.gh, w: w}, demo.Checkout{Home: home})
 	self, _ := os.Executable()
 	eng.Agent = func() (string, string) {
-		return fmt.Sprintf("MINE_RISK_AGENT=1 MINE_RISK_LOG=%q %q", w.log, self), "test agent"
+		return fmt.Sprintf("HAND_SPEC_AGENT=1 HAND_SPEC_CTL=%q %q", w.ctl, self), "test agent"
 	}
-	eng.Inbox = w.gh
-	eng.SelfMode = func(string) string { return review.SelfAuto }
-	eng.RunCode = func(string) bool { return false }
-	if branches {
-		eng.Branches = demo.Checkout{Home: home}
-		eng.TendMode = func(string) string { return review.TendAsk }
-	} else {
-		eng.TendMode = func(string) string { return review.TendOff }
-	}
+	eng.Inbox = handGH{mineGH: w.gh, w: w}
+	ownWork(eng, repo.Git{Home: home, Remote: func(model.PR) string { return w.origin }})
+	eng.RunCode = func(string) bool { return true }
+	eng.Logf = func(format string, args ...any) { t.Logf(format, args...) }
 	w.eng = eng
 	ctx, cancel := context.WithCancel(context.Background())
-	t.Cleanup(func() { cancel(); eng.Wait() })
+	t.Cleanup(func() {
+		_ = os.WriteFile(filepath.Join(w.ctl, "release"), nil, 0o644)
+		cancel()
+		eng.Wait()
+	})
 	eng.Start(ctx, 2, time.Hour)
+	mineWaitFor(t, "the first look", func() bool { return !eng.List().LastSync.IsZero() })
 	return w
 }
 
-// stage sets the brief the agent writes for key at head, checking first that
-// Docket would accept it.
-func (w *mineRiskWorld) stage(key, head string, b *model.Brief) {
-	w.t.Helper()
-	w.prep.stageRead(w.t, key, head, b)
-}
-
-func (w *mineRiskWorld) setHead(key, head string) {
-	w.gh.edit(key, func(p *model.PR, _ *model.MergeState, _ *[]model.Check, _ *model.Conversation) { p.HeadSHA = head })
-}
-
-// read looks once and waits for key to be read at head.
-func (w *mineRiskWorld) read(key, head string) *review.View {
-	t := w.t
-	t.Helper()
-	if err := w.eng.Sync(context.Background()); err != nil {
-		t.Fatalf("look: %v", err)
+func (w *handWorld) setMode(mode string) {
+	if err := os.WriteFile(filepath.Join(w.ctl, "mode"), []byte(mode), 0o644); err != nil {
+		w.t.Fatal(err)
 	}
-	var v *review.View
-	waitFor(t, "a read of "+key+" at "+head, func() bool {
-		got, ok := w.eng.Get(key)
-		if ok && got.Status == "failed" {
-			t.Fatalf("%s failed: %s", key, got.Error)
+}
+
+// look is one pass of Docket over my pull requests.
+func (w *handWorld) look() {
+	w.t.Helper()
+	if err := w.eng.Sync(context.Background()); err != nil {
+		w.t.Fatalf("look: %v", err)
+	}
+}
+
+// hand calls Engine.HandToAgent(key, note) by name, so this file compiles
+// before the method exists; until it does, the hand-off fails saying so.
+func (w *handWorld) hand(key, note string) error {
+	m := reflect.ValueOf(w.eng).MethodByName("HandToAgent")
+	if !m.IsValid() {
+		return errors.New("review.Engine has no HandToAgent method")
+	}
+	mt := m.Type()
+	args := make([]reflect.Value, mt.NumIn())
+	strs := []string{key, note}
+	for i := range args {
+		in := mt.In(i)
+		switch {
+		case in.Kind() == reflect.String && len(strs) > 0:
+			args[i] = reflect.ValueOf(strs[0]).Convert(in)
+			strs = strs[1:]
+		case in == reflect.TypeOf((*context.Context)(nil)).Elem():
+			args[i] = reflect.ValueOf(context.Background())
+		default:
+			args[i] = reflect.Zero(in)
 		}
-		v = got
-		return ok && got.Status == "ready" && got.ReadSHA == head
+	}
+	if len(strs) > 0 {
+		return fmt.Errorf("HandToAgent takes %s, not a key and a note", mt)
+	}
+	outs := m.Call(args)
+	if len(outs) > 0 {
+		if err, ok := outs[len(outs)-1].Interface().(error); ok {
+			return err
+		}
+	}
+	return nil
+}
+
+// run is the pull request's run as its JSON says: "status" and "error"
+// under "run". Both are "" when there is none.
+func (w *handWorld) run() (status, errText string) {
+	m, ok := w.eng.MineOne(handKey)
+	if !ok {
+		return "", ""
+	}
+	raw, err := json.Marshal(m)
+	if err != nil {
+		return "", ""
+	}
+	var doc struct {
+		Run *struct {
+			Status string `json:"status"`
+			Error  string `json:"error"`
+		} `json:"run"`
+	}
+	_ = json.Unmarshal(raw, &doc)
+	if doc.Run == nil {
+		return "", ""
+	}
+	return doc.Run.Status, doc.Run.Error
+}
+
+// waitRun waits up to a minute for the run to reach a status in want, and
+// returns the status it has then.
+func (w *handWorld) waitRun(want ...string) string {
+	deadline := time.Now().Add(60 * time.Second)
+	for {
+		st, _ := w.run()
+		if slices.Contains(want, st) || time.Now().After(deadline) {
+			return st
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// handOff hands the pull request over and, once the hand-off is taken,
+// waits for its run to end.
+func (w *handWorld) handOff(key, note string) error {
+	err := w.hand(key, note)
+	if err == nil {
+		w.waitRun("done", "failed")
+	}
+	return err
+}
+
+// prompts is every prompt the agent was sent, in order.
+func (w *handWorld) prompts() []string {
+	b, err := os.ReadFile(filepath.Join(w.ctl, "prompts.jsonl"))
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+		var p string
+		if json.Unmarshal([]byte(line), &p) == nil {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// newCommits counts the commits on the branch on origin since the hand-off
+// began; with agentOnly, only the agent's.
+func (w *handWorld) newCommits(agentOnly bool) int {
+	args := []string{"log", "--format=%s", w.start + "..refs/heads/" + handBranch}
+	out, err := handGitCmd(w.origin, args...)
+	if err != nil {
+		return -1
+	}
+	n := 0
+	for _, subject := range strings.Split(out, "\n") {
+		if subject == "" || (agentOnly && !strings.HasPrefix(subject, handAgentMark)) {
+			continue
+		}
+		n++
+	}
+	return n
+}
+
+// addThread opens an unresolved thread by a reviewer whose comment is body.
+func (w *handWorld) addThread(key, body string) {
+	w.gh.edit(key, func(_ *model.PR, _ *model.MergeState, _ *[]model.Check, conv *model.Conversation) {
+		conv.Threads = append(conv.Threads, model.Thread{ID: "t1", Path: "flags.txt", Line: 2, Comments: []model.Comment{
+			{ID: "t1-c1", Author: "sam", Body: body, At: time.Now().Add(-time.Hour)},
+		}})
 	})
-	return v
+}
+
+func thenPromptContains(w **handWorld) func(s *brine.Step) {
+	return func(s *brine.Step) {
+		s.Contains(strings.Join((*w).prompts(), "\n---\n"), s.Str("text"))
+	}
+}
+
+// MINE-023: A run that commits a fix
+func TestMINE_023(t *testing.T) {
+	var w *handWorld
+	var key string
+	var err error
+	brine.Scenario(t, specs.MINE_023, "906f", brine.NewSteps().
+		Given("my pull request {request} with an unresolved thread {thread} and an agent that commits one change", func(s *brine.Step) {
+			key = s.Str("request")
+			w = newHandWorld(t, key, "commit")
+			w.addThread(key, s.Str("thread"))
+			w.look()
+		}).
+		When("I hand it to the agent with the note {note}", func(s *brine.Step) {
+			err = w.handOff(key, s.Str("note"))
+		}).
+		Then("the agent's prompt contains {text}", func(s *brine.Step) {
+			s.NoError(err)
+			thenPromptContains(&w)(s)
+		}).
+		And("the agent's prompt contains {text}", thenPromptContains(&w)).
+		And("the branch has {n} new commit", func(s *brine.Step) {
+			s.Equal(w.newCommits(false), s.Int("n"))
+		}).
+		And("the run's status is {status}", func(s *brine.Step) {
+			st, _ := w.run()
+			s.Equal(st, s.Str("status"))
+		}))
+}
+
+// MINE-024: The branch moved while the agent worked
+func TestMINE_024(t *testing.T) {
+	var w *handWorld
+	var key string
+	var err error
+	brine.Scenario(t, specs.MINE_024, "f3d7", brine.NewSteps().
+		Given("my pull request {request} and an agent that commits one change while someone pushes to the branch", func(s *brine.Step) {
+			key = s.Str("request")
+			w = newHandWorld(t, key, "race")
+			w.look()
+		}).
+		When("I hand it to the agent with the note {note}", func(s *brine.Step) {
+			err = w.handOff(key, s.Str("note"))
+		}).
+		Then("the branch has {n} new commits from the agent", func(s *brine.Step) {
+			s.NoError(err)
+			s.Equal(w.newCommits(true), s.Int("n"))
+		}).
+		And("the run's status is {status}", func(s *brine.Step) {
+			st, _ := w.run()
+			s.Equal(st, s.Str("status"))
+		}).
+		And("the run's error is {error}", func(s *brine.Step) {
+			_, e := w.run()
+			s.Equal(e, s.Str("error"))
+		}))
+}
+
+// MINE-025: One run at a time
+func TestMINE_025(t *testing.T) {
+	var w *handWorld
+	var key string
+	var first, err error
+	brine.Scenario(t, specs.MINE_025, "de6b", brine.NewSteps().
+		Given("my pull request {request} with a run under way", func(s *brine.Step) {
+			key = s.Str("request")
+			w = newHandWorld(t, key, "hold")
+			w.look()
+			first = w.hand(key, "Fix the failing test.")
+			if first == nil {
+				w.waitRun("running")
+			}
+		}).
+		When("I hand it to the agent with the note {note}", func(s *brine.Step) {
+			err = w.hand(key, s.Str("note"))
+		}).
+		Then("the hand-off is refused with {error}", func(s *brine.Step) {
+			s.NoError(first)
+			msg := ""
+			if err != nil {
+				msg = err.Error()
+			}
+			s.Equal(msg, s.Str("error"))
+		}))
+}
+
+// MINE-026: New activity starts no run
+func TestMINE_026(t *testing.T) {
+	var w *handWorld
+	var key string
+	var setup error
+	var before int
+	brine.Scenario(t, specs.MINE_026, "c85b", brine.NewSteps().
+		Given("my pull request {request} that I have handed to the agent before, and whose run is done", func(s *brine.Step) {
+			key = s.Str("request")
+			w = newHandWorld(t, key, "commit")
+			w.look()
+			setup = w.handOff(key, "Tidy the flag.")
+			if st, _ := w.run(); setup == nil && st != "done" {
+				setup = fmt.Errorf("the run that was handed over ended %q, not done", st)
+			}
+			w.setMode("")
+			before = len(w.prompts())
+		}).
+		When("a reviewer comments and a check fails, and Docket looks again", func(s *brine.Step) {
+			w.gh.edit(key, func(_ *model.PR, st *model.MergeState, c *[]model.Check, conv *model.Conversation) {
+				conv.Comments = append(conv.Comments, model.Comment{ID: "sam-1", Author: "sam", Body: "One more thing.", At: time.Now()})
+				*c = append(*c, model.Check{ID: "fail", Name: "test", Status: "COMPLETED", Conclusion: "FAILURE", RunID: 5, JobID: 55})
+				st.MergeStateStatus = "UNSTABLE"
+			})
+			w.look()
+		}).
+		Then("the number of runs started is {n}", func(s *brine.Step) {
+			s.NoError(setup)
+			// Give a run Docket might start time to reach the agent.
+			time.Sleep(2 * time.Second)
+			s.Equal(len(w.prompts())-before, s.Int("n"))
+		}))
 }

@@ -15,7 +15,7 @@ var ws = repo.Workspace{Dir: "/w", Head: "/w/head", Base: "/w/base", Scratch: "/
 func TestTheReadingPromptIsForOneReader(t *testing.T) {
 	for _, p := range []string{
 		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
-		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true, Previous: true}),
+		brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Previous: true}),
 	} {
 		for _, not := range []string{"lenses.json", `"lens"`, "reader of a pair", "beforeAfter", " sides ", "slice"} {
 			if strings.Contains(p, not) {
@@ -28,9 +28,8 @@ func TestTheReadingPromptIsForOneReader(t *testing.T) {
 func TestEveryPromptAPersonReadsTheOutputOfCarriesTheWritingGuide(t *testing.T) {
 	head := strings.SplitN(style.Text, "\n", 2)[0]
 	for name, p := range map[string]string{
-		"review":      brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
-		"self-review": brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true, Self: true}),
-		"ask":         brief.AskPrompt(ws, "", "Does this retry forever?", true),
+		"review": brief.Prompt(brief.PromptData{Workspace: ws, RunCode: true}),
+		"ask":    brief.AskPrompt(ws, "", "Does this retry forever?", true),
 	} {
 		if !strings.Contains(p, head) || !strings.Contains(p, "Explain it like a teammate") {
 			t.Errorf("the %s prompt should carry the writing guide", name)

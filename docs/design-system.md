@@ -18,7 +18,7 @@ To change a colour: change it in both mode blocks of its colourway in `docket.cs
 | Drum | Token | Means | Used for |
 |---|---|---|---|
 | **Key** | `--ink`, `--text` | what is in the pull request, and what the agent found | every word and line, frames, headings, code, the primary button, a chosen verdict, an answered ticket |
-| **Spot** | `--spot` | **only ever yours** | your actions, a call that waits on you (the pass under it), a chosen option, what locks Approve, a step held for you, the time you have |
+| **Spot** | `--spot` | **only ever yours** | your actions, a call that waits on you (the pass under it), a chosen option, what locks Approve, the time you have |
 
 The agent prints in the key drum too, but in its own voice: **dashed** rules (`--pencil`) and **italic** text. A finding is told apart from a fact by line and type, not hue. Claims are marked **Proved**, **Contradicted**, **Unproven** or **Unstated**.
 
@@ -63,7 +63,7 @@ Every colourway declares the same tokens:
 | `--on-spot`, `--on-ink` | text on a spot fill, on a key-drum fill |
 | `--add` / `--add-ink`, `--del` / `--del-ink` | diff fills and their text |
 
-On a spot-wash ground (a call that waits on you, a held step, a red banner, the locks) `--text-3` and `--pencil` fall back to `--text-2`, which reads there in every colourway. `tokens.json` lists every pair that is checked, all at 4.5:1.
+On a spot-wash ground (a call that waits on you, a red banner, the locks) `--text-3` and `--pencil` fall back to `--text-2`, which reads there in every colourway. `tokens.json` lists every pair that is checked, all at 4.5:1.
 
 ## Type
 
@@ -89,13 +89,13 @@ Each has a class in `docket.css` and a rendered example in the style guide.
 
 **Frame**
 - **Sheet** (`.sheet`): the page.
-- **Masthead** (`header.mast`): heads the app's own pages (Inbox, Waiting on others, Posted, Settings). The wordmark, printed over the spot drum; a dateline (today, the reviewer, the agent, when GitHub was last checked, and what the agent is reading now); and the ways round, each with its count. The current one is filled with the key drum.
-- **Strip** (`header.pr-top`): heads a review and your own pull request's page, and stays at the top of the window. The wordmark, back to the inbox, the pull request, how many calls are answered, and the ways out (Sign-off, Open on GitHub, Remove from the queue, Your pull request or The self-review).
+- **Masthead** (`header.mast`): heads the app's own pages (Inbox, Waiting on others, Posted, Settings). The wordmark, printed over the spot drum; a dateline (today, the reviewer, the agent, when GitHub was last checked, and what the agent is reading or working on now); and the ways round, each with its count. The current one is filled with the key drum.
+- **Strip** (`header.pr-top`): heads a review and your own pull request's page, and stays at the top of the window. The wordmark, back to the inbox, the pull request, how many calls are answered, and the ways out (Sign-off, Open on GitHub, Remove from the queue).
 - **Tabs** (`nav.sheets`): the ways round Settings and your own pull request, on a sunk strip. The current one is filled with the key drum. A review has no tabs: it is one page.
 
 **A review: one page, read top to bottom** (`review.js`)
 
-A pull request someone asked you to review, or your own self-review, is one scrolling document (`article.doc`) on the sheet, in a single column, its sections (`.doc-sec`, headed by `.sec-h`) divided by hairlines. In order: the header (`.doc-head`: the title, `.doc-meta` with the author, the reference, the size, CI when Docket knows it, and Open on GitHub); any banners (`.doc-banners`); the agent's call; what it does (`.doc-summary`); the risk; what the agent checked; your calls; where to look; since your last read, after a push; sign-off (wrap-up on a self-review); and the foot (`.doc-foot`, `.keys-line`). `#/r/<owner>/<repo>/<n>/signoff` and `/d/<id>` open the same page scrolled to sign-off or to one call.
+A pull request someone asked you to review is one scrolling document (`article.doc`) on the sheet, in a single column, its sections (`.doc-sec`, headed by `.sec-h`) divided by hairlines. In order: the header (`.doc-head`: the title, `.doc-meta` with the author, the reference, the size, CI when Docket knows it, and Open on GitHub); any banners (`.doc-banners`); the agent's call; what it does (`.doc-summary`); the risk; what the agent checked; your calls; where to look; since your last read, after a push; sign-off; and the foot (`.doc-foot`, `.keys-line`). `#/r/<owner>/<repo>/<n>/signoff` and `/d/<id>` open the same page scrolled to sign-off or to one call.
 - **The agent's call** (`.doc-sec.call`, `.call-word`, `.call-why`): Approve, Request changes or Needs you, on a sunk ground with a heavy key-drum edge, with one sentence on why. It is a suggestion: the verdict buttons at the foot are where you decide.
 - **Risk** (`.risk-line`, `.risk-lv`): the level in poster type (`.h` prints it in `--spot-ink` when high), its stamp, and the sentence it rests on; "Not scored" when the brief gives none. In the inbox it is a stamp beside the pull request.
 - **Claims** (`ul.claims`, `details.claim`, `.claim-ev`): one line a claim with its stamp; open one for its evidence and the call it leads to.
@@ -111,8 +111,7 @@ A pull request someone asked you to review, or your own self-review, is one scro
 
 **Yours** (the spot drum: the next move is yours)
 - **A call that waits on you** and **its options**: see a review, above.
-- **Your panel** (`.yours`): a pass of the spot drum under a key-drum frame, off register: what comes after a review posts (the way on to the next pull request), or after a self-review is wrapped up.
-- **Held step** (`.held`): a step the agent planned on your own pull request and the gate held for you.
+- **Your panel** (`.yours`): a pass of the spot drum under a key-drum frame, off register: what comes after a review posts (the way on to the next pull request), and Your move on a pull request of yours.
 
 **Controls**
 - **Button** (`.btn`, `.primary`, `.red`, `.quiet`, `.small`): square, uppercase, outlined. `.primary` fills with the key drum. `.red` is your move: filled with the key drum, the spot drum printed under it off register; pressing it lands it on its print.  A disabled button is dashed and says why next to it.
@@ -122,7 +121,7 @@ A pull request someone asked you to review, or your own self-review, is one scro
 
 **Data**
 - **Register** (`table.reg`): every table. `tr.go` is a whole-row link.
-- **Inbox** (`.sheet.issue`): a summary beside a list. The summary (`.cover`) says how much there is in words: the count in poster type (`.cover-n`), "things waiting on you tonight" (`.cover-head`), one sentence on the bands (`.cover-dek`), the counts that matter, the time you have, Start, and Read another; behind the count, a halftone disc and a block of the spot drum (`.cover-art`), the cover's one decorative print. The list (`.contents`) holds everything in bands (`.band`), numbered straight through (`.item-no`), each entry (`.item`) led by its title as a link, then why it is here in the agent's voice (`.why`), and on the right your move (`.btn.red`) and Snooze. A confirm opens under an entry (`.item-expand`). Under 980 px the summary sits above the list.
+- **Inbox** (`.sheet.issue`): a summary beside a list. The summary (`.cover`) says how much there is in words: the count in poster type (`.cover-n`), "things waiting on you tonight" (`.cover-head`), one sentence on what is in it (`.cover-dek`), the counts that matter, the time you have, Start, and Read another; behind the count, a halftone disc and a block of the spot drum (`.cover-art`), the cover's one decorative print. The list (`.contents`) holds what needs you (`.band`, Needs you), numbered straight through (`.item-no`), each entry (`.item`) led by its title as a link, then why it is here in the agent's voice (`.why`), and on the right your move (`.btn.red`) and Snooze. A confirm opens under an entry (`.item-expand`). Under 980 px the summary sits above the list.
 - **Cut line** (`.dim`): the time you said you have, a dashed line to cut along with a spot label. Entries past it (`.item.past`) fade to the secondary inks, and their move loses its spot print.
 - **Diff** (`.diff`): the key drum only. A decision's lines carry a spot bar in the margin (`.hot`).
 - **Code** (`.diff.code`, built by `diffBlock()` in `code.js`): every diff in the app. Syntax by weight and tone only: keywords at 600, strings and numbers in `--text-2`, comments in `--text-3` (`--text-2` on an added line). A changed word inside an edited line gets a second pass of the key drum (`.wd`); on a removed line only the changed words are struck. Folds (`.gap`) open the lines around a change from the file's text at the commit that was read. The file head (`.file`) folds the file, copies its path and links to it on GitHub; a line number copies `path:line`. **Diff tools** (`.diff-tools`) choose unified or side by side (`.split`, always wrapped, unified under 900 px and on a review's page) and whether long lines wrap (`.wrap`), kept in `docket-diff-layout` and `docket-diff-wrap`.

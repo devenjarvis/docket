@@ -3,6 +3,7 @@ package server_test
 import (
 	"testing"
 
+	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
@@ -26,3 +27,8 @@ func newServer(t *testing.T, eng *review.Engine, home string) *server.Server {
 	t.Helper()
 	return server.New(eng, home)
 }
+
+// ownWorkFromSettings has the engine read, from the saved settings, how it
+// works on the user's own pull requests on its own. Nothing does now: the
+// agent works on one only when the user hands it over.
+func ownWorkFromSettings(eng *review.Engine, cfg func() config.Config) {}

@@ -502,20 +502,19 @@ var MINE_009 = &brine.ExampleSpec{
 	},
 }
 
-// MINE_010 is MINE-010: A merged pull request leaves the list and takes its self-review with it
+// MINE_010 is MINE-010: A merged pull request leaves the list
 var MINE_010 = &brine.ExampleSpec{
 	ID:      "MINE-010",
-	Hash:    "1d92",
+	Hash:    "f79d",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
 	Rule:    brine.RuleSpec{ID: "R6", Text: "A merge is done only with a method the repository allows"},
-	Title:   "A merged pull request leaves the list and takes its self-review with it",
+	Title:   "A merged pull request leaves the list",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "my pull request \"acme/payments-api#4133\" with a self-review, in a repository that allows \"SQUASH\"", Values: []brine.Value{brine.String("acme/payments-api#4133"), brine.String("SQUASH")}, Pattern: "my pull request {} with a self-review, in a repository that allows {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4133"), Reads: []int{0}}, {Value: brine.String("SQUASH"), Reads: []int{1}}}},
+		{Keyword: brine.Given, Text: "my pull request \"acme/payments-api#4133\" in a repository that allows \"SQUASH\"", Values: []brine.Value{brine.String("acme/payments-api#4133"), brine.String("SQUASH")}, Pattern: "my pull request {} in a repository that allows {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4133"), Reads: []int{0}}, {Value: brine.String("SQUASH"), Reads: []int{1}}}},
 		{Keyword: brine.When, Text: "I merge it with method \"SQUASH\"", Values: []brine.Value{brine.String("SQUASH")}, Pattern: "I merge it with method {}", Slots: []brine.SlotSpec{{Value: brine.String("SQUASH"), Reads: []int{0}}}},
 		{Keyword: brine.Then, Text: "\"acme/payments-api#4133\" is listed 0 times", Values: []brine.Value{brine.String("acme/payments-api#4133"), brine.Number(0.0)}, Pattern: "{} is listed {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4133"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "the self-review of \"acme/payments-api#4133\" is found 0 times", Values: []brine.Value{brine.String("acme/payments-api#4133"), brine.Number(0.0)}, Pattern: "the self-review of {} is found {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4133"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
 	},
 }
 
@@ -992,592 +991,74 @@ var MINE_022 = &brine.ExampleSpec{
 	},
 }
 
-// MINE_023 is MINE-023: Settings resolve the mode for a repository
+// MINE_023 is MINE-023: A run that commits a fix
 var MINE_023 = &brine.ExampleSpec{
 	ID:      "MINE-023",
-	Hash:    "2a6b",
+	Hash:    "906f",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "Self-review follows its mode: every new head, on demand, or off, and each repository can override the default"},
-	Title:   "Settings resolve the mode for a repository",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "Handing a pull request of mine to the agent starts one run with my note, its unresolved threads and its failing checks, and pushes the agent's commits on top of the branch when the run ends"},
+	Title:   "A run that commits a fix",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "the default self-review mode is <default> and \"acme/ledger\" has its own mode <own>", Values: []brine.Value{brine.String("acme/ledger")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String("<default>")}, {Value: brine.String("acme/ledger"), Reads: []int{0}}, {Value: brine.String("<own>")}}},
-		{Keyword: brine.When, Text: "the mode for <repo> is worked out", Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("<repo>")}}},
-		{Keyword: brine.Then, Text: "the mode is <mode>", Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("<mode>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "default", Value: brine.String("")}, {Column: "own", Value: brine.String("")}, {Column: "repo", Value: brine.String("acme/ledger")}, {Column: "mode", Value: brine.String("auto")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the default self-review mode is \"\" and \"acme/ledger\" has its own mode \"\"", Values: []brine.Value{brine.String(""), brine.String("acme/ledger"), brine.String("")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String(""), Reads: []int{0}}, {Value: brine.String("acme/ledger"), Reads: []int{1}}, {Value: brine.String(""), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the mode for \"acme/ledger\" is worked out", Values: []brine.Value{brine.String("acme/ledger")}, Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the mode is \"auto\"", Values: []brine.Value{brine.String("auto")}, Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "default", Value: brine.String("ask")}, {Column: "own", Value: brine.String("")}, {Column: "repo", Value: brine.String("acme/ledger")}, {Column: "mode", Value: brine.String("ask")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the default self-review mode is \"ask\" and \"acme/ledger\" has its own mode \"\"", Values: []brine.Value{brine.String("ask"), brine.String("acme/ledger"), brine.String("")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}, {Value: brine.String("acme/ledger"), Reads: []int{1}}, {Value: brine.String(""), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the mode for \"acme/ledger\" is worked out", Values: []brine.Value{brine.String("acme/ledger")}, Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the mode is \"ask\"", Values: []brine.Value{brine.String("ask")}, Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "default", Value: brine.String("ask")}, {Column: "own", Value: brine.String("off")}, {Column: "repo", Value: brine.String("acme/ledger")}, {Column: "mode", Value: brine.String("off")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the default self-review mode is \"ask\" and \"acme/ledger\" has its own mode \"off\"", Values: []brine.Value{brine.String("ask"), brine.String("acme/ledger"), brine.String("off")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}, {Value: brine.String("acme/ledger"), Reads: []int{1}}, {Value: brine.String("off"), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the mode for \"acme/ledger\" is worked out", Values: []brine.Value{brine.String("acme/ledger")}, Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the mode is \"off\"", Values: []brine.Value{brine.String("off")}, Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("off"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "default", Value: brine.String("off")}, {Column: "own", Value: brine.String("auto")}, {Column: "repo", Value: brine.String("acme/ledger")}, {Column: "mode", Value: brine.String("auto")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the default self-review mode is \"off\" and \"acme/ledger\" has its own mode \"auto\"", Values: []brine.Value{brine.String("off"), brine.String("acme/ledger"), brine.String("auto")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String("off"), Reads: []int{0}}, {Value: brine.String("acme/ledger"), Reads: []int{1}}, {Value: brine.String("auto"), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the mode for \"acme/ledger\" is worked out", Values: []brine.Value{brine.String("acme/ledger")}, Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the mode is \"auto\"", Values: []brine.Value{brine.String("auto")}, Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "e",
-			Values: []brine.Cell{{Column: "default", Value: brine.String("off")}, {Column: "own", Value: brine.String("auto")}, {Column: "repo", Value: brine.String("acme/payments-api")}, {Column: "mode", Value: brine.String("off")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the default self-review mode is \"off\" and \"acme/ledger\" has its own mode \"auto\"", Values: []brine.Value{brine.String("off"), brine.String("acme/ledger"), brine.String("auto")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String("off"), Reads: []int{0}}, {Value: brine.String("acme/ledger"), Reads: []int{1}}, {Value: brine.String("auto"), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the mode for \"acme/payments-api\" is worked out", Values: []brine.Value{brine.String("acme/payments-api")}, Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the mode is \"off\"", Values: []brine.Value{brine.String("off")}, Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("off"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "f",
-			Values: []brine.Cell{{Column: "default", Value: brine.String("junk")}, {Column: "own", Value: brine.String("")}, {Column: "repo", Value: brine.String("acme/ledger")}, {Column: "mode", Value: brine.String("auto")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the default self-review mode is \"junk\" and \"acme/ledger\" has its own mode \"\"", Values: []brine.Value{brine.String("junk"), brine.String("acme/ledger"), brine.String("")}, Pattern: "the default self-review mode is {} and {} has its own mode {}", Slots: []brine.SlotSpec{{Value: brine.String("junk"), Reads: []int{0}}, {Value: brine.String("acme/ledger"), Reads: []int{1}}, {Value: brine.String(""), Reads: []int{2}}}},
-				{Keyword: brine.When, Text: "the mode for \"acme/ledger\" is worked out", Values: []brine.Value{brine.String("acme/ledger")}, Pattern: "the mode for {} is worked out", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the mode is \"auto\"", Values: []brine.Value{brine.String("auto")}, Pattern: "the mode is {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}}},
-			},
-		},
+		{Keyword: brine.Given, Text: "my pull request \"acme/ledger#318\" with an unresolved thread \"Please rename the flag.\" and an agent that commits one change", Values: []brine.Value{brine.String("acme/ledger#318"), brine.String("Please rename the flag.")}, Pattern: "my pull request {} with an unresolved thread {} and an agent that commits one change", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger#318"), Reads: []int{0}}, {Value: brine.String("Please rename the flag."), Reads: []int{1}}}},
+		{Keyword: brine.When, Text: "I hand it to the agent with the note \"Rename it to retryLimit.\"", Values: []brine.Value{brine.String("Rename it to retryLimit.")}, Pattern: "I hand it to the agent with the note {}", Slots: []brine.SlotSpec{{Value: brine.String("Rename it to retryLimit."), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the agent's prompt contains \"Rename it to retryLimit.\"", Values: []brine.Value{brine.String("Rename it to retryLimit.")}, Pattern: "the agent's prompt contains {}", Slots: []brine.SlotSpec{{Value: brine.String("Rename it to retryLimit."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the agent's prompt contains \"Please rename the flag.\"", Values: []brine.Value{brine.String("Please rename the flag.")}, Pattern: "the agent's prompt contains {}", Slots: []brine.SlotSpec{{Value: brine.String("Please rename the flag."), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the branch has 1 new commit", Values: []brine.Value{brine.Number(1.0)}, Pattern: "the branch has {} new commit", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the run's status is \"done\"", Values: []brine.Value{brine.String("done")}, Pattern: "the run's status is {}", Slots: []brine.SlotSpec{{Value: brine.String("done"), Reads: []int{0}}}},
 	},
 }
 
-// MINE_024 is MINE-024: What the first look does
+// MINE_024 is MINE-024: The branch moved while the agent worked
 var MINE_024 = &brine.ExampleSpec{
 	ID:      "MINE-024",
-	Hash:    "1a86",
+	Hash:    "f3d7",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "Self-review follows its mode: every new head, on demand, or off, and each repository can override the default"},
-	Title:   "What the first look does",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "Handing a pull request of mine to the agent starts one run with my note, its unresolved threads and its failing checks, and pushes the agent's commits on top of the branch when the run ends"},
+	Title:   "The branch moved while the agent worked",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "self-review mode <mode> and my open pull request \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and my open pull request {}", Slots: []brine.SlotSpec{{Value: brine.String("<mode>")}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}}},
-		{Keyword: brine.When, Text: "Docket looks at my pull requests", Pattern: "Docket looks at my pull requests"},
-		{Keyword: brine.Then, Text: "a self-review of \"acme/payments-api#4140\" is found <found> times", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "a self-review of {} is found {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.String("<found>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "mode", Value: brine.String("auto")}, {Column: "found", Value: brine.Number(1.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"auto\" and my open pull request \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and my open pull request {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "Docket looks at my pull requests", Pattern: "Docket looks at my pull requests"},
-				{Keyword: brine.Then, Text: "a self-review of \"acme/payments-api#4140\" is found 1 times", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.Number(1.0)}, Pattern: "a self-review of {} is found {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "mode", Value: brine.String("ask")}, {Column: "found", Value: brine.Number(0.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"ask\" and my open pull request \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("ask"), brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and my open pull request {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "Docket looks at my pull requests", Pattern: "Docket looks at my pull requests"},
-				{Keyword: brine.Then, Text: "a self-review of \"acme/payments-api#4140\" is found 0 times", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.Number(0.0)}, Pattern: "a self-review of {} is found {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "mode", Value: brine.String("off")}, {Column: "found", Value: brine.Number(0.0)}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"off\" and my open pull request \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("off"), brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and my open pull request {}", Slots: []brine.SlotSpec{{Value: brine.String("off"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "Docket looks at my pull requests", Pattern: "Docket looks at my pull requests"},
-				{Keyword: brine.Then, Text: "a self-review of \"acme/payments-api#4140\" is found 0 times", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.Number(0.0)}, Pattern: "a self-review of {} is found {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-			},
-		},
+		{Keyword: brine.Given, Text: "my pull request \"acme/ledger#318\" and an agent that commits one change while someone pushes to the branch", Values: []brine.Value{brine.String("acme/ledger#318")}, Pattern: "my pull request {} and an agent that commits one change while someone pushes to the branch", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger#318"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "I hand it to the agent with the note \"Fix the failing test.\"", Values: []brine.Value{brine.String("Fix the failing test.")}, Pattern: "I hand it to the agent with the note {}", Slots: []brine.SlotSpec{{Value: brine.String("Fix the failing test."), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the branch has 0 new commits from the agent", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the branch has {} new commits from the agent", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the run's status is \"failed\"", Values: []brine.Value{brine.String("failed")}, Pattern: "the run's status is {}", Slots: []brine.SlotSpec{{Value: brine.String("failed"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "the run's error is \"the pull request's branch moved while your agent worked; nothing was pushed\"", Values: []brine.Value{brine.String("the pull request's branch moved while your agent worked; nothing was pushed")}, Pattern: "the run's error is {}", Slots: []brine.SlotSpec{{Value: brine.String("the pull request's branch moved while your agent worked; nothing was pushed"), Reads: []int{0}}}},
 	},
 }
 
-// MINE_025 is MINE-025: In ask mode the user starts it
+// MINE_025 is MINE-025: One run at a time
 var MINE_025 = &brine.ExampleSpec{
 	ID:      "MINE-025",
-	Hash:    "c542",
+	Hash:    "de6b",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "Self-review follows its mode: every new head, on demand, or off, and each repository can override the default"},
-	Title:   "In ask mode the user starts it",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "Handing a pull request of mine to the agent starts one run with my note, its unresolved threads and its failing checks, and pushes the agent's commits on top of the branch when the run ends"},
+	Title:   "One run at a time",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "self-review mode \"ask\" and my open pull request \"acme/payments-api#4140\" after a look", Values: []brine.Value{brine.String("ask"), brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and my open pull request {} after a look", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "I ask for its self-review", Pattern: "I ask for its self-review"},
-		{Keyword: brine.Then, Text: "a self-review of \"acme/payments-api#4140\" is found 1 time", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.Number(1.0)}, Pattern: "a self-review of {} is found {} time", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "a new read is queued \"yes\"", Values: []brine.Value{brine.String("yes")}, Pattern: "a new read is queued {}", Slots: []brine.SlotSpec{{Value: brine.String("yes"), Reads: []int{0}}}},
+		{Keyword: brine.Given, Text: "my pull request \"acme/ledger#318\" with a run under way", Values: []brine.Value{brine.String("acme/ledger#318")}, Pattern: "my pull request {} with a run under way", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger#318"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "I hand it to the agent with the note \"Also fix the docs.\"", Values: []brine.Value{brine.String("Also fix the docs.")}, Pattern: "I hand it to the agent with the note {}", Slots: []brine.SlotSpec{{Value: brine.String("Also fix the docs."), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "the hand-off is refused with \"your agent is already working on this pull request\"", Values: []brine.Value{brine.String("your agent is already working on this pull request")}, Pattern: "the hand-off is refused with {}", Slots: []brine.SlotSpec{{Value: brine.String("your agent is already working on this pull request"), Reads: []int{0}}}},
 	},
 }
 
-// MINE_026 is MINE-026: Turning it off removes the self-review on the next look
+// MINE_026 is MINE-026: New activity starts no run
 var MINE_026 = &brine.ExampleSpec{
 	ID:      "MINE-026",
-	Hash:    "3c61",
+	Hash:    "c85b",
 	Feature: "MINE",
 	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "Self-review follows its mode: every new head, on demand, or off, and each repository can override the default"},
-	Title:   "Turning it off removes the self-review on the next look",
+	Rule:    brine.RuleSpec{ID: "R18", Text: "Handing a pull request of mine to the agent starts one run with my note, its unresolved threads and its failing checks, and pushes the agent's commits on top of the branch when the run ends"},
+	Title:   "New activity starts no run",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of my pull request \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and a self-review of my pull request {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "the mode becomes \"off\" and Docket looks again", Values: []brine.Value{brine.String("off")}, Pattern: "the mode becomes {} and Docket looks again", Slots: []brine.SlotSpec{{Value: brine.String("off"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "a self-review of \"acme/payments-api#4140\" is found 0 times", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.Number(0.0)}, Pattern: "a self-review of {} is found {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-	},
-}
-
-// MINE_027 is MINE-027: Asking for a self-review it cannot start
-var MINE_027 = &brine.ExampleSpec{
-	ID:      "MINE-027",
-	Hash:    "3562",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "Self-review follows its mode: every new head, on demand, or off, and each repository can override the default"},
-	Title:   "Asking for a self-review it cannot start",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "<setup>", Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("<setup>")}}},
-		{Keyword: brine.When, Text: "I ask for the self-review of \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "I ask for the self-review of {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the error is <error>", Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("<error>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "setup", Value: brine.String("self-review mode off")}, {Column: "error", Value: brine.String("self-review is off for this repository: change it in Settings, under Policy")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "\"self-review mode off\"", Values: []brine.Value{brine.String("self-review mode off")}, Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("self-review mode off"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I ask for the self-review of \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "I ask for the self-review of {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the error is \"self-review is off for this repository: change it in Settings, under Policy\"", Values: []brine.Value{brine.String("self-review is off for this repository: change it in Settings, under Policy")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("self-review is off for this repository: change it in Settings, under Policy"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "setup", Value: brine.String("no own pull request acme/payments-api#4140 listed")}, {Column: "error", Value: brine.String("no such pull request of yours")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "\"no own pull request acme/payments-api#4140 listed\"", Values: []brine.Value{brine.String("no own pull request acme/payments-api#4140 listed")}, Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("no own pull request acme/payments-api#4140 listed"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I ask for the self-review of \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "I ask for the self-review of {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the error is \"no such pull request of yours\"", Values: []brine.Value{brine.String("no such pull request of yours")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("no such pull request of yours"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// MINE_028 is MINE-028: A new head is read again in auto mode
-var MINE_028 = &brine.ExampleSpec{
-	ID:      "MINE-028",
-	Hash:    "3c71",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "Self-review follows its mode: every new head, on demand, or off, and each repository can override the default"},
-	Title:   "A new head is read again in auto mode",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of \"acme/payments-api#4140\" read at head \"abc\", now with status <status> and last seen at head <known>", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140"), brine.String("abc")}, Pattern: "self-review mode {} and a self-review of {} read at head {}, now with status {} and last seen at head {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}, {Value: brine.String("abc"), Reads: []int{2}}, {Value: brine.String("<status>")}, {Value: brine.String("<known>")}}},
-		{Keyword: brine.When, Text: "the next look finds head <head>", Pattern: "the next look finds head {}", Slots: []brine.SlotSpec{{Value: brine.String("<head>")}}},
-		{Keyword: brine.Then, Text: "a new read is queued <queued>", Pattern: "a new read is queued {}", Slots: []brine.SlotSpec{{Value: brine.String("<queued>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "known", Value: brine.String("abc")}, {Column: "head", Value: brine.String("def")}, {Column: "queued", Value: brine.String("yes")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of \"acme/payments-api#4140\" read at head \"abc\", now with status \"ready\" and last seen at head \"abc\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140"), brine.String("abc"), brine.String("ready"), brine.String("abc")}, Pattern: "self-review mode {} and a self-review of {} read at head {}, now with status {} and last seen at head {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}, {Value: brine.String("abc"), Reads: []int{2}}, {Value: brine.String("ready"), Reads: []int{3}}, {Value: brine.String("abc"), Reads: []int{4}}}},
-				{Keyword: brine.When, Text: "the next look finds head \"def\"", Values: []brine.Value{brine.String("def")}, Pattern: "the next look finds head {}", Slots: []brine.SlotSpec{{Value: brine.String("def"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "a new read is queued \"yes\"", Values: []brine.Value{brine.String("yes")}, Pattern: "a new read is queued {}", Slots: []brine.SlotSpec{{Value: brine.String("yes"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "known", Value: brine.String("abc")}, {Column: "head", Value: brine.String("abc")}, {Column: "queued", Value: brine.String("no")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of \"acme/payments-api#4140\" read at head \"abc\", now with status \"ready\" and last seen at head \"abc\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140"), brine.String("abc"), brine.String("ready"), brine.String("abc")}, Pattern: "self-review mode {} and a self-review of {} read at head {}, now with status {} and last seen at head {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}, {Value: brine.String("abc"), Reads: []int{2}}, {Value: brine.String("ready"), Reads: []int{3}}, {Value: brine.String("abc"), Reads: []int{4}}}},
-				{Keyword: brine.When, Text: "the next look finds head \"abc\"", Values: []brine.Value{brine.String("abc")}, Pattern: "the next look finds head {}", Slots: []brine.SlotSpec{{Value: brine.String("abc"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "a new read is queued \"no\"", Values: []brine.Value{brine.String("no")}, Pattern: "a new read is queued {}", Slots: []brine.SlotSpec{{Value: brine.String("no"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("failed")}, {Column: "known", Value: brine.String("def")}, {Column: "head", Value: brine.String("def")}, {Column: "queued", Value: brine.String("no")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of \"acme/payments-api#4140\" read at head \"abc\", now with status \"failed\" and last seen at head \"def\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140"), brine.String("abc"), brine.String("failed"), brine.String("def")}, Pattern: "self-review mode {} and a self-review of {} read at head {}, now with status {} and last seen at head {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}, {Value: brine.String("abc"), Reads: []int{2}}, {Value: brine.String("failed"), Reads: []int{3}}, {Value: brine.String("def"), Reads: []int{4}}}},
-				{Keyword: brine.When, Text: "the next look finds head \"def\"", Values: []brine.Value{brine.String("def")}, Pattern: "the next look finds head {}", Slots: []brine.SlotSpec{{Value: brine.String("def"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "a new read is queued \"no\"", Values: []brine.Value{brine.String("no")}, Pattern: "a new read is queued {}", Slots: []brine.SlotSpec{{Value: brine.String("no"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("failed")}, {Column: "known", Value: brine.String("def")}, {Column: "head", Value: brine.String("ghi")}, {Column: "queued", Value: brine.String("yes")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of \"acme/payments-api#4140\" read at head \"abc\", now with status \"failed\" and last seen at head \"def\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140"), brine.String("abc"), brine.String("failed"), brine.String("def")}, Pattern: "self-review mode {} and a self-review of {} read at head {}, now with status {} and last seen at head {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}, {Value: brine.String("abc"), Reads: []int{2}}, {Value: brine.String("failed"), Reads: []int{3}}, {Value: brine.String("def"), Reads: []int{4}}}},
-				{Keyword: brine.When, Text: "the next look finds head \"ghi\"", Values: []brine.Value{brine.String("ghi")}, Pattern: "the next look finds head {}", Slots: []brine.SlotSpec{{Value: brine.String("ghi"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "a new read is queued \"yes\"", Values: []brine.Value{brine.String("yes")}, Pattern: "a new read is queued {}", Slots: []brine.SlotSpec{{Value: brine.String("yes"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// MINE_029 is MINE-029: A self-review is not listed as a review
-var MINE_029 = &brine.ExampleSpec{
-	ID:      "MINE-029",
-	Hash:    "a88e",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R12", Text: "A self-review belongs to the pull request's own row, never to the review queue"},
-	Title:   "A self-review is not listed as a review",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "self-review mode \"auto\" and a self-review of my pull request \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("auto"), brine.String("acme/payments-api#4140")}, Pattern: "self-review mode {} and a self-review of my pull request {}", Slots: []brine.SlotSpec{{Value: brine.String("auto"), Reads: []int{0}}, {Value: brine.String("acme/payments-api#4140"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "the review queue is listed", Pattern: "the review queue is listed"},
-		{Keyword: brine.Then, Text: "\"acme/payments-api#4140\" is in it 0 times", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.Number(0.0)}, Pattern: "{} is in it {} times", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-	},
-}
-
-// MINE_030 is MINE-030: Pasting my own pull request starts a self-review
-var MINE_030 = &brine.ExampleSpec{
-	ID:      "MINE-030",
-	Hash:    "ed7e",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R12", Text: "A self-review belongs to the pull request's own row, never to the review queue"},
-	Title:   "Pasting my own pull request starts a self-review",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "my login is \"devenjarvis\" and self-review mode \"auto\"", Values: []brine.Value{brine.String("devenjarvis"), brine.String("auto")}, Pattern: "my login is {} and self-review mode {}", Slots: []brine.SlotSpec{{Value: brine.String("devenjarvis"), Reads: []int{0}}, {Value: brine.String("auto"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "I add \"acme/payments-api#4140\", which I wrote", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "I add {}, which I wrote", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the key returned is \"acme/payments-api#4140\"", Values: []brine.Value{brine.String("acme/payments-api#4140")}, Pattern: "the key returned is {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the review of \"acme/payments-api#4140\" is a self-review \"yes\"", Values: []brine.Value{brine.String("acme/payments-api#4140"), brine.String("yes")}, Pattern: "the review of {} is a self-review {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/payments-api#4140"), Reads: []int{0}}, {Value: brine.String("yes"), Reads: []int{1}}}},
-	},
-}
-
-// MINE_031 is MINE-031: The answers decide what wraps up
-var MINE_031 = &brine.ExampleSpec{
-	ID:      "MINE-031",
-	Hash:    "6540",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R13", Text: "Each finding takes one of three answers: Fix first, Note for reviewers, or Fine as is"},
-	Title:   "The answers decide what wraps up",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review with findings \"d1\", \"d2\" and \"d3\"", Values: []brine.Value{brine.String("d1"), brine.String("d2"), brine.String("d3")}, Pattern: "a ready self-review with findings {}, {} and {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("d2"), Reads: []int{1}}, {Value: brine.String("d3"), Reads: []int{2}}}},
-		{Keyword: brine.When, Text: "I answer \"d1\" Fix first, \"d2\" Note for reviewers with \"The gateway dedupes refunds by id.\" and \"d3\" Fine as is", Values: []brine.Value{brine.String("d1"), brine.String("d2"), brine.String("The gateway dedupes refunds by id."), brine.String("d3")}, Pattern: "I answer {} Fix first, {} Note for reviewers with {} and {} Fine as is", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("d2"), Reads: []int{1}}, {Value: brine.String("The gateway dedupes refunds by id."), Reads: []int{2}}, {Value: brine.String("d3"), Reads: []int{3}}}},
-		{Keyword: brine.Then, Text: "the draft's event is \"COMMENT\"", Values: []brine.Value{brine.String("COMMENT")}, Pattern: "the draft's event is {}", Slots: []brine.SlotSpec{{Value: brine.String("COMMENT"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the draft has 1 comment, for finding \"d2\", labelled \"Note\"", Values: []brine.Value{brine.Number(1.0), brine.String("d2"), brine.String("Note")}, Pattern: "the draft has {} comment, for finding {}, labelled {}", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}, {Value: brine.String("d2"), Reads: []int{1}}, {Value: brine.String("Note"), Reads: []int{2}}}},
-		{Keyword: brine.And, Text: "the draft has 0 locks", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the draft has {} locks", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the queue row counts 1 fix and 1 note", Values: []brine.Value{brine.Number(1.0), brine.Number(1.0)}, Pattern: "the queue row counts {} fix and {} note", Slots: []brine.SlotSpec{{Value: brine.Number(1.0), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
-	},
-}
-
-// MINE_032 is MINE-032: Unsettled findings and fixes not handed off are warnings
-var MINE_032 = &brine.ExampleSpec{
-	ID:      "MINE-032",
-	Hash:    "c7ab",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R13", Text: "Each finding takes one of three answers: Fix first, Note for reviewers, or Fine as is"},
-	Title:   "Unsettled findings and fixes not handed off are warnings",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review with findings \"d1\", \"d2\" and \"d3\"", Values: []brine.Value{brine.String("d1"), brine.String("d2"), brine.String("d3")}, Pattern: "a ready self-review with findings {}, {} and {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("d2"), Reads: []int{1}}, {Value: brine.String("d3"), Reads: []int{2}}}},
-		{Keyword: brine.When, Text: "I answer only \"d1\" Fix first", Values: []brine.Value{brine.String("d1")}, Pattern: "I answer only {} Fix first", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the draft warnings are \"2 findings not settled yet; 1 finding you chose to fix: hand it to the agent, or fix it yourself\"", Values: []brine.Value{brine.String("2 findings not settled yet; 1 finding you chose to fix: hand it to the agent, or fix it yourself")}, Pattern: "the draft warnings are {}", Slots: []brine.SlotSpec{{Value: brine.String("2 findings not settled yet; 1 finding you chose to fix: hand it to the agent, or fix it yourself"), Reads: []int{0}}}},
-	},
-}
-
-// MINE_033 is MINE-033: A push since the read is a warning
-var MINE_033 = &brine.ExampleSpec{
-	ID:      "MINE-033",
-	Hash:    "e35b",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R13", Text: "Each finding takes one of three answers: Fix first, Note for reviewers, or Fine as is"},
-	Title:   "A push since the read is a warning",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review read at head \"abc\" whose pull request is now at head \"def\"", Values: []brine.Value{brine.String("abc"), brine.String("def")}, Pattern: "a ready self-review read at head {} whose pull request is now at head {}", Slots: []brine.SlotSpec{{Value: brine.String("abc"), Reads: []int{0}}, {Value: brine.String("def"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "its draft is composed", Pattern: "its draft is composed"},
-		{Keyword: brine.Then, Text: "the draft warnings include \"You pushed since this was read. Notes would attach to the commit that was read.\"", Values: []brine.Value{brine.String("You pushed since this was read. Notes would attach to the commit that was read.")}, Pattern: "the draft warnings include {}", Slots: []brine.SlotSpec{{Value: brine.String("You pushed since this was read. Notes would attach to the commit that was read."), Reads: []int{0}}}},
-	},
-}
-
-// MINE_034 is MINE-034: Verdicts on a self-review
-var MINE_034 = &brine.ExampleSpec{
-	ID:      "MINE-034",
-	Hash:    "0105",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R14", Text: "Wrapping up posts the notes as one comment review in the user's words, and never approves"},
-	Title:   "Verdicts on a self-review",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review with \"d1\" answered Note for reviewers", Values: []brine.Value{brine.String("d1")}, Pattern: "a ready self-review with {} answered Note for reviewers", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}}},
-		{Keyword: brine.When, Text: "I post it with event <event>", Pattern: "I post it with event {}", Slots: []brine.SlotSpec{{Value: brine.String("<event>")}}},
-		{Keyword: brine.Then, Text: "the result is <result>", Pattern: "the result is {}", Slots: []brine.SlotSpec{{Value: brine.String("<result>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "event", Value: brine.String("APPROVE")}, {Column: "result", Value: brine.String("your own pull request takes notes for reviewers, not a verdict")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready self-review with \"d1\" answered Note for reviewers", Values: []brine.Value{brine.String("d1")}, Pattern: "a ready self-review with {} answered Note for reviewers", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I post it with event \"APPROVE\"", Values: []brine.Value{brine.String("APPROVE")}, Pattern: "I post it with event {}", Slots: []brine.SlotSpec{{Value: brine.String("APPROVE"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the result is \"your own pull request takes notes for reviewers, not a verdict\"", Values: []brine.Value{brine.String("your own pull request takes notes for reviewers, not a verdict")}, Pattern: "the result is {}", Slots: []brine.SlotSpec{{Value: brine.String("your own pull request takes notes for reviewers, not a verdict"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "event", Value: brine.String("REQUEST_CHANGES")}, {Column: "result", Value: brine.String("your own pull request takes notes for reviewers, not a verdict")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready self-review with \"d1\" answered Note for reviewers", Values: []brine.Value{brine.String("d1")}, Pattern: "a ready self-review with {} answered Note for reviewers", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I post it with event \"REQUEST_CHANGES\"", Values: []brine.Value{brine.String("REQUEST_CHANGES")}, Pattern: "I post it with event {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the result is \"your own pull request takes notes for reviewers, not a verdict\"", Values: []brine.Value{brine.String("your own pull request takes notes for reviewers, not a verdict")}, Pattern: "the result is {}", Slots: []brine.SlotSpec{{Value: brine.String("your own pull request takes notes for reviewers, not a verdict"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "event", Value: brine.String("COMMENT")}, {Column: "result", Value: brine.String("posted")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready self-review with \"d1\" answered Note for reviewers", Values: []brine.Value{brine.String("d1")}, Pattern: "a ready self-review with {} answered Note for reviewers", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I post it with event \"COMMENT\"", Values: []brine.Value{brine.String("COMMENT")}, Pattern: "I post it with event {}", Slots: []brine.SlotSpec{{Value: brine.String("COMMENT"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the result is \"posted\"", Values: []brine.Value{brine.String("posted")}, Pattern: "the result is {}", Slots: []brine.SlotSpec{{Value: brine.String("posted"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// MINE_035 is MINE-035: The note posts as written
-var MINE_035 = &brine.ExampleSpec{
-	ID:      "MINE-035",
-	Hash:    "c651",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R14", Text: "Wrapping up posts the notes as one comment review in the user's words, and never approves"},
-	Title:   "The note posts as written",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review with \"d1\" answered Note for reviewers with \"The gateway dedupes refunds by id.\"", Values: []brine.Value{brine.String("d1"), brine.String("The gateway dedupes refunds by id.")}, Pattern: "a ready self-review with {} answered Note for reviewers with {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("The gateway dedupes refunds by id."), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "I post it with event \"COMMENT\"", Values: []brine.Value{brine.String("COMMENT")}, Pattern: "I post it with event {}", Slots: []brine.SlotSpec{{Value: brine.String("COMMENT"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the posted review's event is \"COMMENT\"", Values: []brine.Value{brine.String("COMMENT")}, Pattern: "the posted review's event is {}", Slots: []brine.SlotSpec{{Value: brine.String("COMMENT"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "its text contains \"The gateway dedupes refunds by id.\"", Values: []brine.Value{brine.String("The gateway dedupes refunds by id.")}, Pattern: "its text contains {}", Slots: []brine.SlotSpec{{Value: brine.String("The gateway dedupes refunds by id."), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "its text contains \"**Note\" 0 times", Values: []brine.Value{brine.String("**Note"), brine.Number(0.0)}, Pattern: "its text contains {} {} times", Slots: []brine.SlotSpec{{Value: brine.String("**Note"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
-	},
-}
-
-// MINE_036 is MINE-036: Handing two fixes to the agent
-var MINE_036 = &brine.ExampleSpec{
-	ID:      "MINE-036",
-	Hash:    "dede",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R15", Text: "Fixes the user hands to the agent become one run on their branch that names the findings"},
-	Title:   "Handing two fixes to the agent",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review with \"d1\" and \"d2\" answered Fix first", Values: []brine.Value{brine.String("d1"), brine.String("d2")}, Pattern: "a ready self-review with {} and {} answered Fix first", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("d2"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "I hand the fixes to \"agent\"", Values: []brine.Value{brine.String("agent")}, Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("agent"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the run's trigger is \"Fixing two findings from your self-review.\"", Values: []brine.Value{brine.String("Fixing two findings from your self-review.")}, Pattern: "the run's trigger is {}", Slots: []brine.SlotSpec{{Value: brine.String("Fixing two findings from your self-review."), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the run's tasks are \"d1, d2\"", Values: []brine.Value{brine.String("d1, d2")}, Pattern: "the run's tasks are {}", Slots: []brine.SlotSpec{{Value: brine.String("d1, d2"), Reads: []int{0}}}},
-	},
-}
-
-// MINE_037 is MINE-037: Handing the fixes to myself
-var MINE_037 = &brine.ExampleSpec{
-	ID:      "MINE-037",
-	Hash:    "aba6",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R15", Text: "Fixes the user hands to the agent become one run on their branch that names the findings"},
-	Title:   "Handing the fixes to myself",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready self-review with \"d1\" answered Fix first", Values: []brine.Value{brine.String("d1")}, Pattern: "a ready self-review with {} answered Fix first", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}}},
-		{Keyword: brine.When, Text: "I hand the fixes to \"you\"", Values: []brine.Value{brine.String("you")}, Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("you"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the self-review's fixes are handed by \"you\" for \"d1\"", Values: []brine.Value{brine.String("you"), brine.String("d1")}, Pattern: "the self-review's fixes are handed by {} for {}", Slots: []brine.SlotSpec{{Value: brine.String("you"), Reads: []int{0}}, {Value: brine.String("d1"), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "0 runs are started", Values: []brine.Value{brine.Number(0.0)}, Pattern: "{} runs are started", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
-	},
-}
-
-// MINE_038 is MINE-038: Hand-offs that cannot happen
-var MINE_038 = &brine.ExampleSpec{
-	ID:      "MINE-038",
-	Hash:    "d989",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R15", Text: "Fixes the user hands to the agent become one run on their branch that names the findings"},
-	Title:   "Hand-offs that cannot happen",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "<setup>", Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("<setup>")}}},
-		{Keyword: brine.When, Text: "I hand the fixes to <by>", Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("<by>")}}},
-		{Keyword: brine.Then, Text: "the error is <error>", Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("<error>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "setup", Value: brine.String("a ready self-review with d1 answered Fix first")}, {Column: "by", Value: brine.String("someone")}, {Column: "error", Value: brine.String("hand the fixes to the agent or to yourself")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "\"a ready self-review with d1 answered Fix first\"", Values: []brine.Value{brine.String("a ready self-review with d1 answered Fix first")}, Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("a ready self-review with d1 answered Fix first"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I hand the fixes to \"someone\"", Values: []brine.Value{brine.String("someone")}, Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("someone"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the error is \"hand the fixes to the agent or to yourself\"", Values: []brine.Value{brine.String("hand the fixes to the agent or to yourself")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("hand the fixes to the agent or to yourself"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "setup", Value: brine.String("a ready self-review with d1 answered Fine as is")}, {Column: "by", Value: brine.String("agent")}, {Column: "error", Value: brine.String("no finding is marked to fix")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "\"a ready self-review with d1 answered Fine as is\"", Values: []brine.Value{brine.String("a ready self-review with d1 answered Fine as is")}, Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("a ready self-review with d1 answered Fine as is"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I hand the fixes to \"agent\"", Values: []brine.Value{brine.String("agent")}, Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("agent"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the error is \"no finding is marked to fix\"", Values: []brine.Value{brine.String("no finding is marked to fix")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("no finding is marked to fix"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "setup", Value: brine.String("a self-review with no read yet")}, {Column: "by", Value: brine.String("agent")}, {Column: "error", Value: brine.String("this self-review is not ready yet")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "\"a self-review with no read yet\"", Values: []brine.Value{brine.String("a self-review with no read yet")}, Pattern: "{}", Slots: []brine.SlotSpec{{Value: brine.String("a self-review with no read yet"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "I hand the fixes to \"agent\"", Values: []brine.Value{brine.String("agent")}, Pattern: "I hand the fixes to {}", Slots: []brine.SlotSpec{{Value: brine.String("agent"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the error is \"this self-review is not ready yet\"", Values: []brine.Value{brine.String("this self-review is not ready yet")}, Pattern: "the error is {}", Slots: []brine.SlotSpec{{Value: brine.String("this self-review is not ready yet"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// MINE_039 is MINE-039: Self-review rows
-var MINE_039 = &brine.ExampleSpec{
-	ID:      "MINE-039",
-	Hash:    "de5e",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R16", Text: "The inbox row of a pull request with a self-review says what the self-review needs, unless a failing check, a conflict or a reviewer's request comes first"},
-	Title:   "Self-review rows",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "my pull request whose only blocker is <blocker>, with <failing> failing checks, and a ready self-review with 2 findings of which <answered> are answered, <fixes> to fix and <notes> to note", Values: []brine.Value{brine.Number(2.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("<blocker>")}, {Value: brine.String("<failing>")}, {Value: brine.Number(2.0), Reads: []int{0}}, {Value: brine.String("<answered>")}, {Value: brine.String("<fixes>")}, {Value: brine.String("<notes>")}}},
-		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-		{Keyword: brine.Then, Text: "the row's band is <band>", Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("<band>")}}},
-		{Keyword: brine.And, Text: "the row's action is <action>", Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("<action>")}}},
-		{Keyword: brine.And, Text: "the row's reason is <why>", Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("<why>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "blocker", Value: brine.String("review-required")}, {Column: "failing", Value: brine.Number(0.0)}, {Column: "answered", Value: brine.Number(0.0)}, {Column: "fixes", Value: brine.Number(0.0)}, {Column: "notes", Value: brine.Number(0.0)}, {Column: "band", Value: brine.String("closer")}, {Column: "action", Value: brine.String("Self-review")}, {Column: "why", Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks.")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "my pull request whose only blocker is \"review-required\", with 0 failing checks, and a ready self-review with 2 findings of which 0 are answered, 0 to fix and 0 to note", Values: []brine.Value{brine.String("review-required"), brine.Number(0.0), brine.Number(2.0), brine.Number(0.0), brine.Number(0.0), brine.Number(0.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("review-required"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(0.0), Reads: []int{3}}, {Value: brine.Number(0.0), Reads: []int{4}}, {Value: brine.Number(0.0), Reads: []int{5}}}},
-				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-				{Keyword: brine.Then, Text: "the row's band is \"closer\"", Values: []brine.Value{brine.String("closer")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("closer"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's action is \"Self-review\"", Values: []brine.Value{brine.String("Self-review")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Self-review"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's reason is \"Your agent reviewed it the way you review others and found two things to settle before anyone else looks.\"", Values: []brine.Value{brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "blocker", Value: brine.String("draft")}, {Column: "failing", Value: brine.Number(0.0)}, {Column: "answered", Value: brine.Number(0.0)}, {Column: "fixes", Value: brine.Number(0.0)}, {Column: "notes", Value: brine.Number(0.0)}, {Column: "band", Value: brine.String("closer")}, {Column: "action", Value: brine.String("Self-review")}, {Column: "why", Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks. It's still a draft.")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "my pull request whose only blocker is \"draft\", with 0 failing checks, and a ready self-review with 2 findings of which 0 are answered, 0 to fix and 0 to note", Values: []brine.Value{brine.String("draft"), brine.Number(0.0), brine.Number(2.0), brine.Number(0.0), brine.Number(0.0), brine.Number(0.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("draft"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(0.0), Reads: []int{3}}, {Value: brine.Number(0.0), Reads: []int{4}}, {Value: brine.Number(0.0), Reads: []int{5}}}},
-				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-				{Keyword: brine.Then, Text: "the row's band is \"closer\"", Values: []brine.Value{brine.String("closer")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("closer"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's action is \"Self-review\"", Values: []brine.Value{brine.String("Self-review")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Self-review"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's reason is \"Your agent reviewed it the way you review others and found two things to settle before anyone else looks. It's still a draft.\"", Values: []brine.Value{brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks. It's still a draft.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks. It's still a draft."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "blocker", Value: brine.String("review-required")}, {Column: "failing", Value: brine.Number(0.0)}, {Column: "answered", Value: brine.Number(2.0)}, {Column: "fixes", Value: brine.Number(2.0)}, {Column: "notes", Value: brine.Number(0.0)}, {Column: "band", Value: brine.String("quick")}, {Column: "action", Value: brine.String("Wrap up")}, {Column: "why", Value: brine.String("You've settled your self-review: hand two fixes to your agent.")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "my pull request whose only blocker is \"review-required\", with 0 failing checks, and a ready self-review with 2 findings of which 2 are answered, 2 to fix and 0 to note", Values: []brine.Value{brine.String("review-required"), brine.Number(0.0), brine.Number(2.0), brine.Number(2.0), brine.Number(2.0), brine.Number(0.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("review-required"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(2.0), Reads: []int{3}}, {Value: brine.Number(2.0), Reads: []int{4}}, {Value: brine.Number(0.0), Reads: []int{5}}}},
-				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-				{Keyword: brine.Then, Text: "the row's band is \"quick\"", Values: []brine.Value{brine.String("quick")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("quick"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's action is \"Wrap up\"", Values: []brine.Value{brine.String("Wrap up")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Wrap up"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's reason is \"You've settled your self-review: hand two fixes to your agent.\"", Values: []brine.Value{brine.String("You've settled your self-review: hand two fixes to your agent.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("You've settled your self-review: hand two fixes to your agent."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "blocker", Value: brine.String("review-required")}, {Column: "failing", Value: brine.Number(0.0)}, {Column: "answered", Value: brine.Number(2.0)}, {Column: "fixes", Value: brine.Number(1.0)}, {Column: "notes", Value: brine.Number(1.0)}, {Column: "band", Value: brine.String("quick")}, {Column: "action", Value: brine.String("Wrap up")}, {Column: "why", Value: brine.String("You've settled your self-review: hand one fix to your agent and post one note for reviewers.")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "my pull request whose only blocker is \"review-required\", with 0 failing checks, and a ready self-review with 2 findings of which 2 are answered, 1 to fix and 1 to note", Values: []brine.Value{brine.String("review-required"), brine.Number(0.0), brine.Number(2.0), brine.Number(2.0), brine.Number(1.0), brine.Number(1.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("review-required"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(2.0), Reads: []int{3}}, {Value: brine.Number(1.0), Reads: []int{4}}, {Value: brine.Number(1.0), Reads: []int{5}}}},
-				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-				{Keyword: brine.Then, Text: "the row's band is \"quick\"", Values: []brine.Value{brine.String("quick")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("quick"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's action is \"Wrap up\"", Values: []brine.Value{brine.String("Wrap up")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Wrap up"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's reason is \"You've settled your self-review: hand one fix to your agent and post one note for reviewers.\"", Values: []brine.Value{brine.String("You've settled your self-review: hand one fix to your agent and post one note for reviewers.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("You've settled your self-review: hand one fix to your agent and post one note for reviewers."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "e",
-			Values: []brine.Cell{{Column: "blocker", Value: brine.String("checks-failing")}, {Column: "failing", Value: brine.Number(1.0)}, {Column: "answered", Value: brine.Number(0.0)}, {Column: "fixes", Value: brine.Number(0.0)}, {Column: "notes", Value: brine.Number(0.0)}, {Column: "band", Value: brine.String("closer")}, {Column: "action", Value: brine.String("Fix checks")}, {Column: "why", Value: brine.String("One check is failing. Your self-review has two findings open.")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "my pull request whose only blocker is \"checks-failing\", with 1 failing checks, and a ready self-review with 2 findings of which 0 are answered, 0 to fix and 0 to note", Values: []brine.Value{brine.String("checks-failing"), brine.Number(1.0), brine.Number(2.0), brine.Number(0.0), brine.Number(0.0), brine.Number(0.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("checks-failing"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(0.0), Reads: []int{3}}, {Value: brine.Number(0.0), Reads: []int{4}}, {Value: brine.Number(0.0), Reads: []int{5}}}},
-				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-				{Keyword: brine.Then, Text: "the row's band is \"closer\"", Values: []brine.Value{brine.String("closer")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("closer"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's action is \"Fix checks\"", Values: []brine.Value{brine.String("Fix checks")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Fix checks"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's reason is \"One check is failing. Your self-review has two findings open.\"", Values: []brine.Value{brine.String("One check is failing. Your self-review has two findings open.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("One check is failing. Your self-review has two findings open."), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "f",
-			Values: []brine.Cell{{Column: "blocker", Value: brine.String("none")}, {Column: "failing", Value: brine.Number(0.0)}, {Column: "answered", Value: brine.Number(0.0)}, {Column: "fixes", Value: brine.Number(0.0)}, {Column: "notes", Value: brine.Number(0.0)}, {Column: "band", Value: brine.String("closer")}, {Column: "action", Value: brine.String("Self-review")}, {Column: "why", Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks.")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "my pull request whose only blocker is \"none\", with 0 failing checks, and a ready self-review with 2 findings of which 0 are answered, 0 to fix and 0 to note", Values: []brine.Value{brine.String("none"), brine.Number(0.0), brine.Number(2.0), brine.Number(0.0), brine.Number(0.0), brine.Number(0.0)}, Pattern: "my pull request whose only blocker is {}, with {} failing checks, and a ready self-review with {} findings of which {} are answered, {} to fix and {} to note", Slots: []brine.SlotSpec{{Value: brine.String("none"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(0.0), Reads: []int{3}}, {Value: brine.Number(0.0), Reads: []int{4}}, {Value: brine.Number(0.0), Reads: []int{5}}}},
-				{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-				{Keyword: brine.Then, Text: "the row's band is \"closer\"", Values: []brine.Value{brine.String("closer")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("closer"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's action is \"Self-review\"", Values: []brine.Value{brine.String("Self-review")}, Pattern: "the row's action is {}", Slots: []brine.SlotSpec{{Value: brine.String("Self-review"), Reads: []int{0}}}},
-				{Keyword: brine.And, Text: "the row's reason is \"Your agent reviewed it the way you review others and found two things to settle before anyone else looks.\"", Values: []brine.Value{brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("Your agent reviewed it the way you review others and found two things to settle before anyone else looks."), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// MINE_040 is MINE-040: A draft being self-reviewed waits instead of offering Mark ready
-var MINE_040 = &brine.ExampleSpec{
-	ID:      "MINE-040",
-	Hash:    "1128",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R16", Text: "The inbox row of a pull request with a self-review says what the self-review needs, unless a failing check, a conflict or a reviewer's request comes first"},
-	Title:   "A draft being self-reviewed waits instead of offering Mark ready",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "my draft pull request whose only blocker is \"draft\" and a self-review with status \"reading\"", Values: []brine.Value{brine.String("draft"), brine.String("reading")}, Pattern: "my draft pull request whose only blocker is {} and a self-review with status {}", Slots: []brine.SlotSpec{{Value: brine.String("draft"), Reads: []int{0}}, {Value: brine.String("reading"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "the inbox is built", Pattern: "the inbox is built"},
-		{Keyword: brine.Then, Text: "the row's band is \"waiting\"", Values: []brine.Value{brine.String("waiting")}, Pattern: "the row's band is {}", Slots: []brine.SlotSpec{{Value: brine.String("waiting"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the row's status is \"Self-reviewing\"", Values: []brine.Value{brine.String("Self-reviewing")}, Pattern: "the row's status is {}", Slots: []brine.SlotSpec{{Value: brine.String("Self-reviewing"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the row's reason is \"Your agent is reviewing it the way you review others. Mark it ready once you've seen what it found.\"", Values: []brine.Value{brine.String("Your agent is reviewing it the way you review others. Mark it ready once you've seen what it found.")}, Pattern: "the row's reason is {}", Slots: []brine.SlotSpec{{Value: brine.String("Your agent is reviewing it the way you review others. Mark it ready once you've seen what it found."), Reads: []int{0}}}},
-	},
-}
-
-// MINE_041 is MINE-041: Answers carry over after a push
-var MINE_041 = &brine.ExampleSpec{
-	ID:      "MINE-041",
-	Hash:    "96f5",
-	Feature: "MINE",
-	Spec:    "specs/mine.feature",
-	Rule:    brine.RuleSpec{ID: "R17", Text: "When the branch is read again, answers carry over for every finding that still stands with the option chosen"},
-	Title:   "Answers carry over after a push",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a self-review with \"d1\" answered \"a\" and \"d2\" answered \"b\"", Values: []brine.Value{brine.String("d1"), brine.String("a"), brine.String("d2"), brine.String("b")}, Pattern: "a self-review with {} answered {} and {} answered {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("a"), Reads: []int{1}}, {Value: brine.String("d2"), Reads: []int{2}}, {Value: brine.String("b"), Reads: []int{3}}}},
-		{Keyword: brine.When, Text: "the next read has \"d1\" with options \"a, b, c\" and \"d2\" with options \"a, c\"", Values: []brine.Value{brine.String("d1"), brine.String("a, b, c"), brine.String("d2"), brine.String("a, c")}, Pattern: "the next read has {} with options {} and {} with options {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("a, b, c"), Reads: []int{1}}, {Value: brine.String("d2"), Reads: []int{2}}, {Value: brine.String("a, c"), Reads: []int{3}}}},
-		{Keyword: brine.Then, Text: "\"d1\" is answered \"a\"", Values: []brine.Value{brine.String("d1"), brine.String("a")}, Pattern: "{} is answered {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("a"), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "\"d2\" has 0 answers", Values: []brine.Value{brine.String("d2"), brine.Number(0.0)}, Pattern: "{} has {} answers", Slots: []brine.SlotSpec{{Value: brine.String("d2"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}}},
+		{Keyword: brine.Given, Text: "my pull request \"acme/ledger#318\" that I have handed to the agent before, and whose run is done", Values: []brine.Value{brine.String("acme/ledger#318")}, Pattern: "my pull request {} that I have handed to the agent before, and whose run is done", Slots: []brine.SlotSpec{{Value: brine.String("acme/ledger#318"), Reads: []int{0}}}},
+		{Keyword: brine.When, Text: "a reviewer comments and a check fails, and Docket looks again", Pattern: "a reviewer comments and a check fails, and Docket looks again"},
+		{Keyword: brine.Then, Text: "the number of runs started is 0", Values: []brine.Value{brine.Number(0.0)}, Pattern: "the number of runs started is {}", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
 	},
 }
 
 // MINE_EXAMPLES is every example in specs/mine.feature.
-var MINE_EXAMPLES = []*brine.ExampleSpec{MINE_001, MINE_002, MINE_003, MINE_004, MINE_005, MINE_006, MINE_007, MINE_008, MINE_009, MINE_010, MINE_011, MINE_012, MINE_013, MINE_014, MINE_015, MINE_016, MINE_017, MINE_018, MINE_019, MINE_020, MINE_021, MINE_022, MINE_023, MINE_024, MINE_025, MINE_026, MINE_027, MINE_028, MINE_029, MINE_030, MINE_031, MINE_032, MINE_033, MINE_034, MINE_035, MINE_036, MINE_037, MINE_038, MINE_039, MINE_040, MINE_041}
+var MINE_EXAMPLES = []*brine.ExampleSpec{MINE_001, MINE_002, MINE_003, MINE_004, MINE_005, MINE_006, MINE_007, MINE_008, MINE_009, MINE_010, MINE_011, MINE_012, MINE_013, MINE_014, MINE_015, MINE_016, MINE_017, MINE_018, MINE_019, MINE_020, MINE_021, MINE_022, MINE_023, MINE_024, MINE_025, MINE_026}

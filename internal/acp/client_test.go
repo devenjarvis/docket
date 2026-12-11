@@ -11,60 +11,6 @@ import (
 	"github.com/devenjarvis/docket/internal/acp/acptest"
 )
 
-func TestSmallest(t *testing.T) {
-	tests := []struct {
-		name   string
-		models []acp.ModelInfo
-		want   string
-		ok     bool
-	}{
-		{
-			name: "haiku beats mini",
-			models: []acp.ModelInfo{
-				{ID: "gpt-mini", Name: "GPT Mini"},
-				{ID: "opus", Name: "Opus"},
-				{ID: "claude-3", Name: "Claude Haiku"},
-			},
-			want: "claude-3", ok: true,
-		},
-		{
-			name: "mini found by name only",
-			models: []acp.ModelInfo{
-				{ID: "big", Name: "Big"},
-				{ID: "m-2", Name: "Model MINI"},
-			},
-			want: "m-2", ok: true,
-		},
-		{
-			name: "mini preferred over flash",
-			models: []acp.ModelInfo{
-				{ID: "fast-2", Name: "Flash"},
-				{ID: "o4-mini", Name: "o4"},
-			},
-			want: "o4-mini", ok: true,
-		},
-		{
-			name:   "nothing matches",
-			models: []acp.ModelInfo{{ID: "opus", Name: "Opus"}, {ID: "sonnet", Name: "Sonnet"}},
-			want:   "", ok: false,
-		},
-		{
-			name:   "gemini is not mini",
-			models: []acp.ModelInfo{{ID: "gemini-2.5-pro", Name: "Gemini 2.5 Pro"}, {ID: "gemini-2.5-flash", Name: "Gemini 2.5 Flash"}},
-			want:   "gemini-2.5-flash", ok: true,
-		},
-		{name: "empty list", models: nil, want: "", ok: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, ok := acp.Smallest(tt.models)
-			if got != tt.want || ok != tt.ok {
-				t.Errorf("Smallest = (%q, %v), want (%q, %v)", got, ok, tt.want, tt.ok)
-			}
-		})
-	}
-}
-
 func connect(t *testing.T, a *acptest.Agent) *acp.Client {
 	t.Helper()
 	cr, aw := io.Pipe()

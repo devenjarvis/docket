@@ -8,20 +8,17 @@ import (
 
 func TestDraftHeld(t *testing.T) {
 	pr := model.PR{Owner: "o", Repo: "r", Number: 1, Author: "ana", Draft: true, Why: []string{"review requested"}}
-	if !draftHeld(pr, false) {
+	if !draftHeld(pr) {
 		t.Error("someone else's draft should be held")
-	}
-	if draftHeld(pr, true) {
-		t.Error("the user's own draft is never held")
 	}
 	byHand := pr
 	byHand.Why = []string{"review requested", "added by hand"}
-	if draftHeld(byHand, false) {
+	if draftHeld(byHand) {
 		t.Error("a draft added by hand should not be held")
 	}
 	ready := pr
 	ready.Draft = false
-	if draftHeld(ready, false) {
+	if draftHeld(ready) {
 		t.Error("a pull request marked ready is not held")
 	}
 }

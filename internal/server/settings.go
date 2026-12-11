@@ -35,8 +35,6 @@ type RepoRow struct {
 	Repo    string `json:"repo"`
 	Off     bool   `json:"off"`
 	RunCode string `json:"runCode"` // default, on or off
-	Tend    string `json:"tend"`    // default, auto, ask or off
-	Self    string `json:"self"`    // default, auto, ask or off
 	Open    int    `json:"open"`    // in the queue or among yours now
 }
 
@@ -51,7 +49,7 @@ func (s *Server) knownRepos() []RepoRow {
 		}
 		r := rows[repo]
 		if r == nil {
-			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default"}
+			r = &RepoRow{Repo: repo, RunCode: "default"}
 			rows[repo] = r
 		}
 		return r
@@ -67,12 +65,6 @@ func (s *Server) knownRepos() []RepoRow {
 		r.Off = rc.Off
 		if rc.RunCode != nil {
 			r.RunCode = map[bool]string{true: "on", false: "off"}[*rc.RunCode]
-		}
-		if rc.Tend != "" {
-			r.Tend = rc.Tend
-		}
-		if rc.SelfReview != "" {
-			r.Self = rc.SelfReview
 		}
 	}
 	out := make([]RepoRow, 0, len(rows))
@@ -99,8 +91,6 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 		Repo    string  `json:"repo"`
 		Off     *bool   `json:"off"`
 		RunCode *string `json:"runCode"`
-		Tend    *string `json:"tend"`
-		Self    *string `json:"self"`
 	}](w, r)
 	if !ok {
 		return
@@ -129,26 +119,6 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 				return badRequest{errors.New("runCode must be default, on or off")}
 			}
 		}
-		if in.Tend != nil {
-			switch *in.Tend {
-			case "default":
-				rc.Tend = ""
-			case "auto", "ask", "off":
-				rc.Tend = *in.Tend
-			default:
-				return badRequest{errors.New("tend must be default, auto, ask or off")}
-			}
-		}
-		if in.Self != nil {
-			switch *in.Self {
-			case "default":
-				rc.SelfReview = ""
-			case "auto", "ask", "off":
-				rc.SelfReview = *in.Self
-			default:
-				return badRequest{errors.New("self must be default, auto, ask or off")}
-			}
-		}
 		if reflect.DeepEqual(rc, config.Repo{}) {
 			delete(c.Repos, repo)
 		} else {
@@ -165,7 +135,7 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 		fail(w, 500, err)
 		return
 	}
-	if in.Off != nil || in.Self != nil {
+	if in.Off != nil {
 		// Turning a repository off empties it from the queue now, and
 		// turning it on finds its pull requests now, not at the next poll.
 		s.resync()
@@ -200,7 +170,7 @@ func (s *Server) data(w http.ResponseWriter, _ *http.Request) {
 	}
 	parts := []part{
 		{"reviews", "Review checkouts and the agent's probes", 0},
-		{"tend", "Checkouts of your branches", 0},
+		{"branches", "Checkouts of your branches, while your agent works on one", 0},
 		{"repos", "Bare clones", 0},
 		{"state", "Reviews and your pull requests in progress", 0},
 		{"config.json", "Settings", 0},

@@ -371,21 +371,6 @@ Feature: Talking to GitHub, the agent's sandbox and checkouts
       Then the usage is 1 turn with a total of 18 tokens
       And the cost is 0.5 in "USD"
 
-  Rule: R18 For a quick job Docket picks the agent's smallest model: the first named haiku, then mini, flash, small or lite, matched as a whole word
-
-    @PLAT-031 @unit
-    Scenario Outline: The smallest model
-      Given an agent offering the models <models>
-      When the smallest model is picked
-      Then the pick is <pick>
-      Examples:
-        | row | models                             | pick               |
-        | a   | "opus-4; sonnet-4; haiku-4"        | "haiku-4"          |
-        | b   | "gpt-5; gemini-flash; gpt-5-mini"  | "gpt-5-mini"       |
-        | c   | "gemini-2.5-pro; gemini-2.5-flash" | "gemini-2.5-flash" |
-        | d   | "big-lite; model-small"            | "model-small"      |
-        | e   | "gemini-2.5-pro; opus-4"           | "none"             |
-
   Rule: R19 Docket knows five ACP agents, in this order, each with the command that starts its ACP server
 
     @PLAT-032 @unit

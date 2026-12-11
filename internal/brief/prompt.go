@@ -20,18 +20,12 @@ type PromptData struct {
 	repo.Workspace
 	RunCode  bool
 	Previous bool
-	// Self reads the user's own pull request for them, before reviewers do.
-	Self bool
 	// Instructions are the user's standing instructions.
 	Instructions string
 	// Voice is the user's writing voice, for the text the user posts under
-	// their own name: option comments and, on a self-review, the summary.
+	// their own name: option comments.
 	Voice string
 }
-
-// SelfPrefix starts every self-review prompt, so a scripted agent can tell
-// it from a review.
-const SelfPrefix = "You are reviewing a pull request for its own author"
 
 // Prompt is the instruction for reading one pull request.
 func Prompt(d PromptData) string {

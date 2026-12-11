@@ -13,9 +13,9 @@ import (
 	"github.com/devenjarvis/docket/internal/model"
 )
 
-// number is the pull request a fixture named "4140" or "4140-fixed" is for.
+// number is the pull request a fixture named "4127" is for.
 func number(name string) int {
-	n, _ := strconv.Atoi(strings.TrimSuffix(name, "-fixed"))
+	n, _ := strconv.Atoi(name)
 	return n
 }
 
@@ -23,7 +23,7 @@ func number(name string) int {
 // real agent's, against its own diff, and carries no field the brief no
 // longer has.
 func TestDemoBriefsHoldUp(t *testing.T) {
-	for _, n := range []string{"4127", "311", "2214", "4133", "318", "2230", "4140", "4140-fixed"} {
+	for _, n := range []string{"4127", "311", "2214"} {
 		t.Run(n, func(t *testing.T) {
 			b, err := brief.Parse([]byte(fixture(n + ".json")))
 			if err != nil {

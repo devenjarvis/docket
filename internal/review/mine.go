@@ -39,19 +39,9 @@ func (e *Engine) loadMineLocked() {
 		}
 		var m model.Mine
 		if json.Unmarshal(b, &m) == nil && m.PR.Number != 0 {
-			if t := m.Tend; t != nil {
-				// Docket stopped during the run or a step; nothing carries
-				// them on.
-				if t.Status == "running" {
-					t.Status, t.Activity, t.Error = "failed", "", "Docket stopped before this run finished."
-				}
-				for _, list := range [][]model.TendAction{t.Actions, t.Earlier} {
-					for i := range list {
-						if list[i].State == model.StateWorking {
-							list[i].State, list[i].Result = model.StateFailed, "Docket stopped while doing this; check the pull request before trying again."
-						}
-					}
-				}
+			if r := m.Run; r != nil && r.Status == model.RunRunning {
+				// Docket stopped during the run; nothing carries it on.
+				r.Status, r.Activity, r.Error = model.RunFailed, "", "Docket stopped before this run finished, so nothing was pushed."
 			}
 			e.mine[m.PR.Key()] = &m
 		}
@@ -85,30 +75,16 @@ func (e *Engine) syncMine(ctx context.Context) error {
 			e.Logf("could not load %s: %v", key, err)
 		}
 	}
-	type gone struct {
-		pr model.PR
-		b  model.TendBranch
-	}
-	var release []gone
 	e.mu.Lock()
 	for key, m := range e.mine {
-		if !open[key] && !e.tending[key] {
-			e.dropSelfLocked(key)
+		// One the agent is working on stays until its run ends.
+		if !open[key] && !e.running[key] {
 			delete(e.mine, key)
 			_ = os.Remove(e.minePath(m.PR))
-			if m.Tend != nil && m.Tend.Branch.Dir != "" {
-				release = append(release, gone{m.PR, m.Tend.Branch})
-			}
 		}
 	}
 	e.mineSeen = true
 	e.mu.Unlock()
-	if e.Branches != nil {
-		// Merged or closed: its checkout is no longer needed.
-		for _, g := range release {
-			e.Branches.ReleaseBranch(ctx, g.pr, fromBranch(g.b))
-		}
-	}
 	e.Hub.Send(Event{Type: "mine"})
 	return nil
 }
@@ -147,31 +123,18 @@ func (e *Engine) refreshMine(ctx context.Context, found model.PR, notify bool) e
 	next := &model.Mine{PR: pr, State: st, Checks: checks, Conversation: conv, Blockers: bs, Lane: model.LaneOf(bs), FetchedAt: time.Now()}
 
 	e.mu.Lock()
-	// The run and what was seen come from the latest state, not prev: a
-	// run may have changed them while the detail was being read.
-	prevSeen := ""
+	// The run comes from the latest state, not prev: it may have changed
+	// while the detail was being read. Nothing here starts one: only the
+	// user does.
 	if p := e.mine[key]; p != nil {
-		prevSeen = p.Seen
+		next.Run = p.Run
 	}
-	tendNow := e.maybeTendLocked(viewer, e.mine[key], next)
 	e.mine[key] = next
 	if err := config.WriteJSON(e.minePath(pr), next); err != nil {
 		e.Logf("could not save %s: %v", key, err)
 	}
-	e.syncSelfLocked(pr)
 	e.mu.Unlock()
 	e.Hub.Send(Event{Type: "mine", Key: key})
-	if tendNow {
-		if err := e.startTend(key, nil, nil, true); err != nil {
-			e.Logf("%s: could not start the agent: %v", key, err)
-			// Nothing covered the new items, so they stay unseen.
-			e.mu.Lock()
-			if m := e.mine[key]; m != nil {
-				m.Seen = prevSeen
-			}
-			e.mu.Unlock()
-		}
-	}
 
 	if notify {
 		lane, activity := news(viewer, prev, next)
@@ -300,12 +263,10 @@ func (e *Engine) MineOne(key string) (model.Mine, bool) {
 // later does not change the copy. The caller holds e.mu.
 func clone(m *model.Mine) model.Mine {
 	cp := *m
-	if m.Tend != nil {
-		t := *m.Tend
-		t.Actions = append([]model.TendAction(nil), m.Tend.Actions...)
-		t.Notes = append([]string(nil), m.Tend.Notes...)
-		t.Earlier = append([]model.TendAction(nil), m.Tend.Earlier...)
-		cp.Tend = &t
+	if m.Run != nil {
+		r := *m.Run
+		r.Commits = append([]model.RunCommit(nil), m.Run.Commits...)
+		cp.Run = &r
 	}
 	return cp
 }
@@ -403,7 +364,6 @@ func (e *Engine) Act(ctx context.Context, key string, a Action) error {
 	}
 	if a.Kind == "merge" {
 		e.mu.Lock()
-		e.dropSelfLocked(key)
 		delete(e.mine, key)
 		_ = os.Remove(e.minePath(pr))
 		e.mu.Unlock()
@@ -412,6 +372,17 @@ func (e *Engine) Act(ctx context.Context, key string, a Action) error {
 	}
 	// The detail is read again at once, so the page shows what the user
 	// just did. Their own action is not news.
+	found := pr
+	found.UpdatedAt = time.Time{}
+	return e.refreshMine(ctx, found, false)
+}
+
+// addMine lists one of the user's own pull requests they named by hand,
+// with the others. It is not read: Docket reads other people's.
+func (e *Engine) addMine(ctx context.Context, pr model.PR) error {
+	if e.Inbox == nil {
+		return errors.New("this is your own pull request, and this build does not list those")
+	}
 	found := pr
 	found.UpdatedAt = time.Time{}
 	return e.refreshMine(ctx, found, false)

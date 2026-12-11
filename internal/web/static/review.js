@@ -1,29 +1,20 @@
 // One pull request on one page, read top to bottom: what it is, the agent's
 // call, what the change does, its risk, what the agent checked, the calls
 // that are yours, where to look, what changed since your last read, and
-// sign-off. A self-review is the same page, with findings to settle and a
-// wrap-up instead of a verdict.
+// sign-off.
 
 import { h, get, post, toast, plural, ago, prose, openExternal } from "./dom.js";
 import { go, refresh, itemHref } from "./app.js";
-import { act } from "./conversation.js";
-import { mineHref } from "./mine.js";
 import { diffBlock } from "./code.js";
 import { riskLine } from "./risk.js";
 
 // A claim's status, and the stamp it is printed with.
 const CLAIM = { proved: ["Proved", ""], contradicted: ["Contradicted", ".contra"], unproven: ["Unproven", ".open"], unstated: ["Unstated", ".faint"] };
 
-// words are what the page calls things: a review for someone else, or a
-// self-review of the user's own pull request, where a decision is a finding
-// and sign-off is the wrap-up.
-const REVIEW_WORDS = { decision: "Decision", decisions: "decision", calls: "Your calls", signoff: "Sign-off",
+// W is what the page calls things.
+const W = { decision: "Decision", decisions: "decision", calls: "Your calls", signoff: "Sign-off",
   blocking: "Blocks the merge", ask: "Asks the author", accept: "Accepts it",
   call: { approve: "Approve", "request-changes": "Request changes", "needs-you": "Needs you" } };
-const SELF_WORDS = { decision: "Finding", decisions: "finding", calls: "Your findings", signoff: "Wrap up",
-  blocking: "Fix first", ask: "Note for reviewers", accept: "Fine as is",
-  call: { approve: "Ready for review", "request-changes": "Fix before review", "needs-you": "Needs you" } };
-export const words = (v) => (v && v.self ? SELF_WORDS : REVIEW_WORDS);
 
 const EVENT = { APPROVE: "Approve", COMMENT: "Comment", REQUEST_CHANGES: "Request changes" };
 const STAMPED = { APPROVE: "Approved", COMMENT: "Commented", REQUEST_CHANGES: "Changes requested" };
@@ -80,7 +71,7 @@ export function reviewKeys(S, e) {
   const v = S.review;
   if (!v || !v.brief) return;
   if (e.key === "n" && v.status === "posted" && v.posted) { const r = nextItem(S); if (r) go(itemHref(r)); return; }
-  if (e.key === "u") { const d = nextOpen(v, current(v)); if (d) jump(d.id); else toast(`Every ${words(v).decisions} is answered.`); return; }
+  if (e.key === "u") { const d = nextOpen(v, current(v)); if (d) jump(d.id); else toast(`Every ${W.decisions} is answered.`); return; }
   if (e.key === "s") { jump("signoff"); return; }
   if (e.key === "z" && lastAnswer && lastAnswer.key === v.key) { undoAnswer(v); return; }
   if (e.key === "Backspace" && advancedFrom) { e.preventDefault(); const back = advancedFrom; advancedFrom = null; jump(back); return; }
@@ -141,7 +132,7 @@ async function undoAnswer(v) {
   try { await post("/api/answer", { key: v.key, decision: u.id, option: u.prev.option || "", comment: u.prev.comment || "" }); }
   catch (e) { toast(e.message); return; }
   advancedFrom = null;
-  toast(`Took back your answer to ${words(v).decisions} ${decN(v, u.id)}.`);
+  toast(`Took back your answer to ${W.decisions} ${decN(v, u.id)}.`);
   await refresh(true);
   jump(u.id);
 }
@@ -149,7 +140,6 @@ async function undoAnswer(v) {
 // drafted is the first words of what an answer will send, so a one-key
 // answer still shows what goes out under the reviewer's name.
 function drafted(v, o) {
-  const W = words(v);
   const text = (o.comment || "").replace(/`/g, "").replace(/\s+/g, " ").trim();
   if (!text) return `${W[o.effect] || o.label}: nothing drafted.`;
   return `${W[o.effect] || o.label}. Drafted: “${text.length > 90 ? text.slice(0, 88).trimEnd() + "…" : text}”`;
@@ -202,7 +192,7 @@ export function renderReview(S) {
     decisionsSection(v),
     filesSection(v),
     b.since && sinceSection(v),
-    v.self ? wrapUp(S, v) : signoff(S, v),
+    signoff(S, v),
     aboutRead(v),
     keysLine(S, v))];
 }
@@ -214,7 +204,7 @@ function section(id, title, ...kids) {
 // topStrip stays at the top of the window: the way back, where you are with
 // your calls, and the ways out.
 function topStrip(S, v) {
-  const p = v.pr, b = v.brief, W = words(v);
+  const p = v.pr, b = v.brief;
   const decs = (b && b.decisions) || [];
   const answered = decs.filter((d) => isDone(v, d.id)).length;
   return h("header.pr-top",
@@ -224,21 +214,7 @@ function topStrip(S, v) {
     h("span.grow"),
     b && decs.length > 0 && h("span.small.text-2", `${answered} of ${plural(decs.length, W.decisions)} answered`),
     b && h("a.top-link", { href: "#signoff", onclick: (e) => { e.preventDefault(); jump("signoff"); } }, `${W.signoff} ↓`),
-    v.self ? h("a.top-link", { href: mineHref(v.key) }, "Your pull request")
-      : h("a.top-link", { href: "#/", onclick: (ev) => { ev.preventDefault(); post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)); } }, "Remove from the queue"));
-}
-
-// ciStatus says how the pull request's checks stand, when Docket knows: it
-// does for the user's own pull requests.
-function ciStatus(S, v) {
-  const m = (S.st.mine || []).find((x) => `${x.pr.owner}/${x.pr.repo}#${x.pr.number}` === v.key);
-  const checks = (m && m.checks) || [];
-  if (!checks.length) return null;
-  const done = checks.filter((c) => c.status === "COMPLETED");
-  const failed = done.filter((c) => !["SUCCESS", "NEUTRAL", "SKIPPED"].includes(c.conclusion)).length;
-  if (failed) return h("span.stamp.contra.sm", `CI: ${failed} failing`);
-  if (done.length < checks.length) return h("span.stamp.open.sm", "CI running");
-  return h("span.stamp.sm", "CI passing");
+    h("a.top-link", { href: "#/", onclick: (ev) => { ev.preventDefault(); post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)); } }, "Remove from the queue"));
 }
 
 function header(S, v) {
@@ -246,24 +222,21 @@ function header(S, v) {
   return h("header.doc-head",
     h("h1.doc-title", p.title),
     h("div.doc-meta",
-      h("span", v.self ? "Your pull request" : `By ${p.author}`),
+      h("span", `By ${p.author}`),
       h("span.mono", `${p.owner}/${p.repo}#${p.number}`),
       h("span.mono", h("span", `+${p.additions || 0}`), " ", h("span", `−${p.deletions || 0}`), p.files ? ` in ${plural(p.files, "file")}` : ""),
       p.draft && h("span.stamp.faint.sm", "Draft"),
-      ciStatus(S, v),
       h("a", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "Open on GitHub")));
 }
 
 // heldDraft is someone else's draft the agent leaves unread until it is
 // marked ready, unless the user added it by hand.
-const heldDraft = (v) => !!v.pr.draft && !v.self && !(v.pr.why || []).includes("added by hand");
+const heldDraft = (v) => !!v.pr.draft && !(v.pr.why || []).includes("added by hand");
 
 function bannersOf(v) {
   const p = v.pr, b = v.brief, held = heldDraft(v);
   const list = [
-    v.summary.pushed && v.status !== "reading" && v.status !== "queued" && h("div.banner.red", v.self
-      ? ["You pushed since this was read. Your answers carry over to the next read for every finding that still stands. ", h("button.btn.small", { onclick: () => post("/api/self", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again")]
-      : held ? `${p.author} pushed since this was read and it is a draft again. Your agent reads it once it's marked ready; your answers carry over for every decision that still stands.`
+    v.summary.pushed && v.status !== "reading" && v.status !== "queued" && h("div.banner.red", held ? `${p.author} pushed since this was read and it is a draft again. Your agent reads it once it's marked ready; your answers carry over for every decision that still stands.`
       : "The author pushed since this was read. A fresh read is queued; your answers carry over for every decision that still stands."),
     held && !v.summary.pushed && b && h("div.banner", `${p.author} turned it back into a draft. Your agent reads it again if it changes by the time it's marked ready.`),
     b && (v.status === "reading" || v.status === "queued") && h("div.banner", h("span.live"), "Reading again: ", h("span", { "data-activity": v.key }, v.activity || "queued"), ". What you see is the earlier read."),
@@ -283,27 +256,25 @@ function waiting(v) {
     return h("div.block",
       h("h2.sec-h", "This one could not be read"),
       h("pre.code.out.wrap", v.error),
-      h("div.row", h("button.btn.primary", { onclick: () => post(v.self ? "/api/self" : "/api/reread", { key: v.key }).then(() => refresh(true)).catch((e) => toast(e.message)) }, "Try again"),
-        !v.self && h("button.btn.quiet", { onclick: () => post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)) }, "Remove from the queue")));
+      h("div.row", h("button.btn.primary", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true)).catch((e) => toast(e.message)) }, "Try again"),
+        h("button.btn.quiet", { onclick: () => post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)) }, "Remove from the queue")));
   }
   return h("div.block",
-    h("h2.sec-h", v.self ? "Your agent is reviewing your pull request" : "Your agent is reading this"),
-    h("p.lede", v.self
-      ? "It reads it the way you read other people's: it runs the branch and the commit it forked from side by side, checks what the description claims, and comes back with what a reviewer would stop on, so you can settle it before anyone else looks."
-      : "It has the branch and the commit it forked from checked out side by side. It runs both, checks what the description claims, and comes back with what it proved, what it could not, which files you should read, and where you are needed."),
+    h("h2.sec-h", "Your agent is reading this"),
+    h("p.lede", "It has the branch and the commit it forked from checked out side by side. It runs both, checks what the description claims, and comes back with what it proved, what it could not, which files you should read, and where you are needed."),
     h("div.pencil", h("div.label", "Now"), h("div", h("span.live"), h("span", { "data-activity": v.key }, v.activity || "Queued"))),
     h("p.small.muted", "You can leave. Docket tells you when it is ready."));
 }
 
 // --- 2. the agent's call -------------------------------------------------------------
 function callSection(v) {
-  const b = v.brief, W = words(v);
+  const b = v.brief;
   const word = W.call[b.call] || b.call;
   return h("section.doc-sec.call", { id: "call", "aria-label": "The agent's call" },
-    h("div.label", v.self ? "Your agent suggests" : "The agent suggests"),
+    h("div.label", "The agent suggests"),
     h("div.call-word", word),
     h("p.call-why", prose(b.callWhy)),
-    h("p.small.muted", v.self ? "A suggestion. You settle each finding below." : "A suggestion, not a verdict. You choose what posts, at the bottom of the page."));
+    h("p.small.muted", "A suggestion, not a verdict. You choose what posts, at the bottom of the page."));
 }
 
 // --- 5. what the agent checked ---------------------------------------------------------
@@ -320,7 +291,7 @@ function claimsSection(v) {
         return h("li", h("details.claim",
           h("summary", h("span.stamp.sm" + cls, word), h("span.claim-text", prose(c.text))),
           h("div.claim-ev", h("p", prose(c.evidence)),
-            n > 0 && jumpLink(c.decision, `${words(v).decision} ${n}: ${(v.brief.decisions[n - 1].headline || v.brief.decisions[n - 1].title)}`))));
+            n > 0 && jumpLink(c.decision, `${W.decision} ${n}: ${(v.brief.decisions[n - 1].headline || v.brief.decisions[n - 1].title)}`))));
       }))]
       : h("p.muted", "The description makes no checkable claims."));
 }
@@ -331,9 +302,9 @@ function claimsSection(v) {
 const code = (v) => (fd) => diffBlock(fd, { key: v.key, owner: v.pr.owner, repo: v.pr.repo, sha: v.readSha, fullText: v.fullText, unified: true, wrap: true });
 
 function decisionsSection(v) {
-  const decs = v.brief.decisions || [], W = words(v);
+  const decs = v.brief.decisions || [];
   if (!decs.length) {
-    return section("calls", W.calls, h("p.muted", v.self ? "Your agent found nothing a reviewer would stop on." : "Nothing here needs your judgment."));
+    return section("calls", W.calls, h("p.muted", "Nothing here needs your judgment."));
   }
   const open = decs.filter((d) => !isDone(v, d.id)).length;
   return section("calls", W.calls,
@@ -347,7 +318,7 @@ function whyOf(v, d) {
   return claims.some((c) => c.status === "contradicted") ? "the description says otherwise"
     : claims.some((c) => c.status === "unproven") ? "the description claims it, nothing proved it"
     : claims.some((c) => c.status === "unstated") ? "the pull request doesn't mention it"
-    : v.self ? "a reviewer would stop on it" : "only you can answer it";
+    : "only you can answer it";
 }
 
 function evidenceOf(d) {
@@ -367,7 +338,7 @@ function evidenceOf(d) {
 }
 
 function decisionCard(v, d, n, count) {
-  const a = v.answers[d.id] || {}, W = words(v);
+  const a = v.answers[d.id] || {};
   const chosen = d.options.find((o) => o.id === a.option);
   const where = d.anchor && d.anchor.path ? `${d.anchor.path.split("/").pop()}:${d.anchor.line}` : "";
   const hot = v.hotDiffs[d.id] || [];
@@ -379,11 +350,9 @@ function decisionCard(v, d, n, count) {
     catch (e) { toast(e.message); }
   };
   askInput.addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
-  const comment = chosen && !(v.self && chosen.effect === "accept") && h("textarea.field", { rows: 4, id: "comment-" + d.id, value: a.comment || chosen.comment || "",
+  const comment = chosen && h("textarea.field", { rows: 4, id: "comment-" + d.id, value: a.comment || chosen.comment || "",
     onchange: (e) => answer(v, d, { comment: e.target.value === chosen.comment ? "" : e.target.value }) });
-  const label = v.self
-    ? (chosen && chosen.effect === "blocking" ? "The fix, as your agent will get it" : where ? `Note for reviewers on ${where}` : "Note for reviewers")
-    : chosen && chosen.effect === "accept" ? "A note to post, if you want one" : where ? `Comment on ${where}` : "Comment for the review";
+  const label = chosen && chosen.effect === "accept" ? "A note to post, if you want one" : where ? `Comment on ${where}` : "Comment for the review";
   const evidence = evidenceOf(d);
   return h("article.dec" + (a.option ? ".done" : ""), { id: "d-" + d.id, "data-decision": d.id, "aria-labelledby": "dh-" + d.id },
     h("div.dec-kick", h("span.dec-n", { "aria-hidden": "true" }, n), h("span.label", `${W.decision} ${n} of ${count} · ${whyOf(v, d)}`), newStamp(v, d.id),
@@ -402,9 +371,7 @@ function decisionCard(v, d, n, count) {
     comment && h("div.dec-comment",
       h("label.label", { for: "comment-" + d.id }, label),
       comment,
-      h("div.small.muted", v.self
-        ? (chosen.effect === "blocking" ? "Drafted by the agent. Your agent works from this when you hand it the fixes, or fix it yourself." : "Drafted by the agent. It posts under your name only when you post your notes, so make it yours.")
-        : (chosen.comment ? "Drafted by the agent. It goes out under your name, so make it yours. " : "") + "Nothing posts until you sign.")),
+      h("div.small.muted", (chosen.comment ? "Drafted by the agent. It goes out under your name, so make it yours. " : "") + "Nothing posts until you sign.")),
     h("details.dec-ask", { open: asks.length > 0 || null },
       h("summary", h("span.label", "Not sure? Ask the agent")),
       h("div.block", { class: "gap-u" },
@@ -455,7 +422,7 @@ function filesSection(v) {
 
 // --- 8. since your last read --------------------------------------------------------------
 function sinceSection(v) {
-  const s = v.brief.since, W = words(v);
+  const s = v.brief.since;
   const decs = v.brief.decisions || [];
   return section("since", "Since your last read",
     h("p", prose(s.summary)),
@@ -492,9 +459,9 @@ function commentList(v, comments, emptyText) {
     const n = c.decision ? decN(v, c.decision) : 0;
     return h("li.out",
       h("div.out-head",
-        !v.self && h("span.stamp.sm" + (c.label === "Blocking" ? ".contra" : c.label === "Question" ? ".open" : ""), c.label),
-        h("span.small.mono.muted", c.inline ? `${c.path}:${c.line}` : v.self ? "In the comment body" : "In the review body"),
-        n > 0 && jumpLink(c.decision, h("span.small", `Edit under ${words(v).decisions} ${n}`))),
+        h("span.stamp.sm" + (c.label === "Blocking" ? ".contra" : c.label === "Question" ? ".open" : ""), c.label),
+        h("span.small.mono.muted", c.inline ? `${c.path}:${c.line}` : "In the review body"),
+        n > 0 && jumpLink(c.decision, h("span.small", `Edit under ${W.decisions} ${n}`))),
       h("div.out-body", prose(c.body)),
       c.extra && h("div.attach",
         h("details", h("summary", h("span.label", `Attached: ${c.extraTitle}`)), h("pre.code.out.wrap", c.extraText)),
@@ -560,7 +527,7 @@ function signoff(S, v) {
 // reason makes a lock or warning lead to the decision behind it.
 function reason(v, r) {
   const n = r.decision ? decN(v, r.decision) : 0;
-  return n ? jumpLink(r.decision, `${r.text} → ${words(v).decision} ${n}`) : h("span", prose(r.text));
+  return n ? jumpLink(r.decision, `${r.text} → ${W.decision} ${n}`) : h("span", prose(r.text));
 }
 
 async function send(S, v, event, body, comments, ev) {
@@ -575,7 +542,7 @@ async function send(S, v, event, body, comments, ev) {
     delete dropped[v.key];
     // What is posted is past taking back with a key.
     lastAnswer = null;
-    toast(v.self ? "Your notes are on GitHub." : "Posted to GitHub.");
+    toast("Posted to GitHub.");
     await refresh(true);
     jump("signoff", false);
   } catch (e) {
@@ -605,117 +572,30 @@ function posted(S, v) {
   ];
 }
 
-// wrapUp is a self-review's sign-off: fixes go to the agent or to the
-// author, notes for reviewers post as one comment review, and nothing is
-// approved. Then the pull request's next move.
-function wrapUp(S, v) {
-  const d = S.draft, b = v.brief;
-  if (!d) return section("signoff", "Wrap up", h("p.muted", "Loading…"));
-  const key = v.key, p = v.pr;
-  const m = (S.st.mine || []).find((x) => `${x.pr.owner}/${x.pr.repo}#${x.pr.number}` === key);
-  const t = m && m.tend;
-  const tendOff = (S.st.config.tend || "auto") === "off";
-  const rows = (b.decisions || []).map((dec, i) => {
-    const a = v.answers[dec.id] || {};
-    return { dec, n: i + 1, a, o: dec.options.find((x) => x.id === a.option) };
-  });
-  const open = rows.filter((r) => !r.o).length;
-  const fixes = rows.filter((r) => r.o && r.o.effect === "blocking");
-  const handed = v.handed && v.handed.sha === v.readSha ? v.handed : null;
-  const postedNotes = v.posted && v.posted.sha === v.readSha ? v.posted : null;
-  const comments = (d.comments || []).map((c) => splitProbe(key, c));
-  const hand = (by, msg) => async (ev) => {
-    const btn = ev.currentTarget;
-    btn.disabled = true;
-    try { await post("/api/handoff", { key, by }); toast(msg); refresh(true); } catch (e) { toast(e.message); btn.disabled = false; }
-  };
-  let fixState = null;
-  if (fixes.length && handed && handed.by === "you") fixState = h("p.small", "You're fixing these yourself. When you push, Docket reads it again and says which findings the push resolved.");
-  else if (fixes.length && handed) {
-    const held = t ? (t.actions || []).filter((a) => a.state === "waiting").length : 0;
-    fixState = h("div.pencil",
-      h("div.label", "Handed to your agent " + ago(handed.at)),
-      t && t.status === "running" ? h("div", h("span.live"), h("span", { "data-tend": key }, t.activity || "Working")) :
-        held ? h("div", `${plural(held, "step")} ${held === 1 ? "waits" : "wait"} for your OK. `, h("a", { href: mineHref(key) }, "Check it")) :
-          h("div", t && t.summary ? prose(t.summary) : "It's done. ", " ", h("a", { href: mineHref(key) }, "See what it did")),
-      h("div.small.muted", { class: "mt-s" }, "Each commit goes through the same gate as any step on your pull requests. When one is pushed, Docket reads it again."));
-  } else if (fixes.length) {
-    fixState = h("div.block", { class: "gap-s" },
-      h("div.row", { class: "mid gap-u" },
-        h("button.btn.red", { disabled: tendOff || null, title: tendOff ? "The agent is off for your pull requests. Turn it on in Settings." : null,
-          onclick: hand("agent", "Your agent is on it.") }, fixes.length === 1 ? "Have the agent fix it" : "Have the agent fix them"),
-        h("button.btn.quiet", { onclick: hand("you", "Noted. Push when you're done; Docket reads it again.") }, "I'll fix them myself")),
-      h("p.small.muted", "Your agent commits on top of your branch. A small, clearly asked fix goes ahead on its own; anything bigger waits for your OK, with an Undo either way."));
-  }
-  const confirmRow = h("div.block.hidden", { class: "gap-u well" });
-  const askPost = () => {
-    const inline = comments.filter((c) => c.inline && c.body.trim()).length;
-    confirmRow.replaceChildren(
-      h("div", `Post ${plural(comments.length, "note")} as one comment on your pull request${inline ? `, ${inline} on their lines` : ""}?`),
-      h("div.row", { class: "mid gap-u" },
-        h("button.btn.red", { onclick: (ev) => send(S, v, "COMMENT", "", comments, ev) }, "Post notes"),
-        h("button.btn.quiet", { onclick: () => confirmRow.classList.add("hidden") }, "Cancel")));
-    confirmRow.classList.remove("hidden");
-    confirmRow.querySelector("button").focus();
-  };
-  const next = nextItem(S);
-  return section("signoff", "Wrap up",
-    h("p.small.muted.measure", open ? `${plural(open, "finding")} still to settle above. ` : "", "What you chose to fix goes to your agent, or stays with you. What you chose to explain posts as notes on your pull request, so reviewers read your reasoning before they have to ask. Nothing here approves anything."),
-    fixes.length > 0 && h("div.block", { class: "gap-u" },
-      h("h3.fl-h", `Fix before review · ${fixes.length}`),
-      h("ul.outgoing", fixes.map((r) => h("li.out",
-        h("div.out-head", jumpLink(r.dec.id, h("span.strong", prose(r.dec.headline || r.dec.title))),
-          r.dec.anchor && r.dec.anchor.path && h("span.small.mono.muted", `${r.dec.anchor.path}:${r.dec.anchor.line}`)),
-        h("div.out-body", prose(r.a.comment || r.o.comment || r.o.label))))),
-      fixState),
-    h("div.block", { class: "gap-u" },
-      h("h3.fl-h", `Notes for reviewers · ${comments.length}`),
-      commentList(v, comments, "No notes. A finding you choose to leave and explain becomes one."),
-      postedNotes ? h("div.small", `Posted ${ago(postedNotes.at)}. `, postedNotes.url && h("a", { href: postedNotes.url, target: "_blank", rel: "noreferrer", onclick: openExternal }, "See them on GitHub"))
-        : comments.length > 0 && h("div", h("button.btn", { "data-post-notes": "", onclick: askPost }, "Post notes…")),
-      confirmRow),
-    (d.warnings || []).length > 0 && h("ul.small.muted.warns", d.warnings.map((w) => h("li", reason(v, w)))),
-    h("div.yours",
-      h("div.label", "Then"),
-      h("div.row", { class: "mid gap-u" },
-        p.draft && h("button.btn" + (!open && (!fixes.length || handed) ? ".red" : ""), { onclick: async (ev) => {
-          ev.currentTarget.disabled = true;
-          if (await act(key, { kind: "ready" })) { toast("Marked ready for review."); refresh(true); } else ev.currentTarget.disabled = false;
-        } }, "Mark ready for review"),
-        h("a.btn", { href: mineHref(key) }, "Back to your pull request")),
-      next && h("div.block", { class: "gap-s" },
-        h("div.label", "Next up"),
-        h("div.small", h("span.mono", `${next.pr.owner}/${next.pr.repo} #${next.pr.number}`), next.mine ? " · yours" : ""),
-        h("div", { class: "strong" }, next.pr.title),
-        h("a.btn.primary", { href: itemHref(next) }, `${next.action} · ${next.minutes} min →`)),
-      h("div.small.muted", "When you push, Docket reads it again and carries your answers over for every finding that still stands.")));
-}
-
 // --- the foot of the page -----------------------------------------------------------------
 function aboutRead(v) {
   const took = v.readTookSeconds ? ` in ${Math.max(1, Math.round(v.readTookSeconds / 60))} min` : "";
   return h("footer.doc-foot",
     h("span.small.muted", `Read by ${v.agent || "the agent"}${v.model && v.model !== v.agent ? ` (${v.model})` : ""}${took}, ${ago(v.readAt)}, at `, h("span.mono", (v.readSha || "").slice(0, 7)), `. About ${Math.max(v.summary.minutes || 0, 1)} min of your time.`,
       v.isolation === "soft" ? " It used its own tools, so Docket's directory limits were not enforced." : ""),
-    h("button.btn.quiet.small", { onclick: () => post(v.self ? "/api/self" : "/api/reread", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again"));
+    h("button.btn.quiet.small", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again"));
 }
 
 function keysLine(S, v) {
-  const W = words(v);
   const open = (v.brief.decisions || []).some((d) => !isDone(v, d.id));
   return h("div.keys-line",
     (v.brief.decisions || []).length > 0 && h("span", h("span.kbd", "1"), "–", h("span.kbd", "9"), " answer the one in view"),
     lastAnswer && lastAnswer.key === v.key && h("span", h("span.kbd", "z"), " take it back"),
     open && h("span", h("span.kbd", "u"), ` next open ${W.decisions}`),
     h("span", h("span.kbd", "s"), ` ${W.signoff.toLowerCase()}`),
-    h("span", h("span.kbd", MOD), " ", h("span.kbd", "Enter"), v.self ? " post notes" : " pick the verdict"),
+    h("span", h("span.kbd", MOD), " ", h("span.kbd", "Enter"), " pick the verdict"),
     h("span", h("span.kbd", "?"), " all keys"));
 }
 
 // nextItem is the first thing in the inbox to do after this review: the
 // inbox's own order, so it may be one of the user's pull requests.
 export function nextItem(S) {
-  return ((S.st && S.st.inbox) || []).find((it) => it.key !== S.route.key && ["quick", "closer", "skim"].includes(it.band)) || null;
+  return ((S.st && S.st.inbox) || []).find((it) => it.key !== S.route.key && it.band === "needs-you") || null;
 }
 
 // loadDraft reads what sign-off would post for a review.

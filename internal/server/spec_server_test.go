@@ -46,8 +46,7 @@ func newAPI(t *testing.T) *apiWorld {
 	eng.Inbox = g
 	cfg := func() config.Config { c, _ := config.Read(); return c }
 	eng.RepoOff = func(r string) bool { return cfg().RepoOff(r) }
-	eng.TendMode = func(r string) string { return cfg().TendIn(r) }
-	eng.SelfMode = func(r string) string { return cfg().SelfIn(r) }
+	ownWorkFromSettings(eng, cfg)
 	eng.RunCode = func(r string) bool { return cfg().RunsIn(r) }
 	must(eng.Sync(context.Background()))
 	srv := newServer(t, eng, home)
@@ -138,6 +137,16 @@ func (w *apiWorld) mustOK(what string) {
 	if w.code != http.StatusOK {
 		panic(what + ": " + strconv.Itoa(w.code) + " " + w.body)
 	}
+}
+
+// reads is how many reads of key the agent has had or has waiting: 1 when
+// the engine holds a review of it (queued, being read or read), else 0. No
+// agent runs in this world, so a read Docket starts stays queued.
+func (w *apiWorld) reads(key string) int {
+	if _, ok := w.eng.Get(key); ok {
+		return 1
+	}
+	return 0
 }
 
 // add posts a pasted reference.
@@ -276,7 +285,7 @@ func TestAPI_006(t *testing.T) {
 
 // API-007: Defaults in the state
 func TestAPI_007(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_007, "bd97", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_007, "2547", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		var cfg map[string]any
 		return brine.NewSteps().
@@ -292,7 +301,7 @@ func TestAPI_007(t *testing.T) {
 func TestAPI_008(t *testing.T) {
 	var w *apiWorld
 	var st map[string]any
-	brine.Scenario(t, specs.API_008, "c105", brine.NewSteps().
+	brine.Scenario(t, specs.API_008, "5f5f", brine.NewSteps().
 		Given("the server with no saved settings", func(s *brine.Step) { w = newAPI(t) }).
 		When("the state is fetched", func(s *brine.Step) { st = w.get("/api/state") }).
 		Then("its {its} are {are}", func(s *brine.Step) { s.Equal(text(st[s.Str("its")]), s.Str("are")) }))
@@ -332,36 +341,6 @@ func TestAPI_011(t *testing.T) {
 		Given("the server", func(s *brine.Step) { w = newAPI(t) }).
 		When("{text} {n} is posted to {text2}", func(s *brine.Step) {
 			w.post(s.Str("text2"), map[string]any{s.Str("text"): s.Int("n")})
-			w.mustOK("save")
-		}).
-		And("the state is fetched", func(s *brine.Step) { cfg = w.config() }).
-		Then("the config field {field} is {text}", func(s *brine.Step) {
-			s.Equal(text(cfg[s.Str("field")]), s.Str("text"))
-		}))
-}
-
-// API-012: Tend and self-review modes
-func TestAPI_012(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_012, "5a3f", func(row *brine.RowSpec) *brine.Steps {
-		var w *apiWorld
-		return brine.NewSteps().
-			Given("the server", func(s *brine.Step) { w = newAPI(t) }).
-			When("{field} {value} is posted to {text}", func(s *brine.Step) {
-				w.post(s.Str("text"), map[string]any{s.Str("field"): s.Str("value")})
-			}).
-			Then("the status is {status}", func(s *brine.Step) { s.Equal(w.code, s.Int("status")) }).
-			And("the error is {error}", func(s *brine.Step) { s.Equal(w.errText(), s.Str("error")) })
-	})
-}
-
-// API-013: A saved tend mode is what the state shows
-func TestAPI_013(t *testing.T) {
-	var w *apiWorld
-	var cfg map[string]any
-	brine.Scenario(t, specs.API_013, "d8a4", brine.NewSteps().
-		Given("the server", func(s *brine.Step) { w = newAPI(t) }).
-		When("{text} {text2} is posted to {text3}", func(s *brine.Step) {
-			w.post(s.Str("text3"), map[string]any{s.Str("text"): s.Str("text2")})
 			w.mustOK("save")
 		}).
 		And("the state is fetched", func(s *brine.Step) { cfg = w.config() }).
@@ -442,7 +421,7 @@ func TestAPI_020(t *testing.T) {
 
 // API-021: Invalid overrides
 func TestAPI_021(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_021, "0e42", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_021, "c524", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		return brine.NewSteps().
 			Given("the server", func(s *brine.Step) { w = newAPI(t) }).
@@ -457,22 +436,15 @@ func TestAPI_021(t *testing.T) {
 // API-022: Overrides show in the repository list
 func TestAPI_022(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_022, "f057", brine.NewSteps().
+	brine.Scenario(t, specs.API_022, "e2a3", brine.NewSteps().
 		Given("the server", func(s *brine.Step) { w = newAPI(t) }).
-		When("{text} {text2}, {text3} {text4} and {text5} {text6} are posted to {text7} for repository {repository}", func(s *brine.Step) {
-			w.post(s.Str("text7"), map[string]any{
-				"repo":         s.Str("repository"),
-				s.Str("text"):  s.Str("text2"),
-				s.Str("text3"): s.Str("text4"),
-				s.Str("text5"): s.Str("text6"),
-			})
+		When("{text} {text2} is posted to {text3} for repository {repository}", func(s *brine.Step) {
+			w.post(s.Str("text3"), map[string]any{"repo": s.Str("repository"), s.Str("text"): s.Str("text2")})
 		}).
 		Then("the status is {n}", func(s *brine.Step) { s.Equal(w.code, s.Int("n")) }).
 		And("the repository list row {row} has {has} {text}", func(s *brine.Step) {
 			w.rowHas(s, w.repos(), s.Str("row"), s.Str("has"), s.Str("text"))
 		}).
-		And("it has {has} {text}", func(s *brine.Step) { w.itHas(s, s.Str("has"), s.Str("text")) }).
-		And("it has {has} {text}", func(s *brine.Step) { w.itHas(s, s.Str("has"), s.Str("text")) }).
 		And("the row {row} has {has} {text}", func(s *brine.Step) {
 			w.rowHas(s, w.repos(), s.Str("row"), s.Str("has"), s.Str("text"))
 		}))
@@ -481,25 +453,24 @@ func TestAPI_022(t *testing.T) {
 // API-023: A setting left out is kept
 func TestAPI_023(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_023, "79b5", brine.NewSteps().
+	brine.Scenario(t, specs.API_023, "7bd6", brine.NewSteps().
 		Given("the server with {text} {text2} posted to {text3} for repository {repository}", func(s *brine.Step) {
 			w = newAPI(t)
 			w.post(s.Str("text3"), map[string]any{"repo": s.Str("repository"), s.Str("text"): s.Str("text2")})
 			w.mustOK("set")
 		}).
-		When("{text} {text2} is posted to {text3} for repository {repository}", func(s *brine.Step) {
-			w.post(s.Str("text3"), map[string]any{"repo": s.Str("repository"), s.Str("text"): s.Str("text2")})
+		When("{text} false is posted to {text2} for repository {repository}", func(s *brine.Step) {
+			w.post(s.Str("text2"), map[string]any{"repo": s.Str("repository"), s.Str("text"): false})
 		}).
 		Then("the repository list row {row} has {has} {text}", func(s *brine.Step) {
 			w.rowHas(s, w.repos(), s.Str("row"), s.Str("has"), s.Str("text"))
-		}).
-		And("it has {has} {text}", func(s *brine.Step) { w.itHas(s, s.Str("has"), s.Str("text")) }))
+		}))
 }
 
 // API-024: Back to the defaults leaves nothing behind
 func TestAPI_024(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_024, "5447", brine.NewSteps().
+	brine.Scenario(t, specs.API_024, "896d", brine.NewSteps().
 		Given("the server with {text} {text2} posted to {text3} for repository {repository}", func(s *brine.Step) {
 			w = newAPI(t)
 			w.post(s.Str("text3"), map[string]any{"repo": s.Str("repository"), s.Str("text"): s.Str("text2")})
@@ -599,10 +570,10 @@ func TestAPI_028(t *testing.T) {
 	})
 }
 
-// API-029: Pasting one of the user's own pull requests starts its self-review
+// API-029: Pasting one of the user's own pull requests lists it with their own, unread
 func TestAPI_029(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_029, "7e4d", brine.NewSteps().
+	brine.Scenario(t, specs.API_029, "ab56", brine.NewSteps().
 		Given("the server, signed in as {text}, who wrote {wrote}", func(s *brine.Step) {
 			w = newAPI(t)
 			if v := w.eng.Viewer(); v != s.Str("text") {
@@ -625,56 +596,35 @@ func TestAPI_029(t *testing.T) {
 		And("the {text} field is {text2}", func(s *brine.Step) {
 			s.Equal(text(w.obj[s.Str("text")]), s.Str("text2"))
 		}).
-		And("the inbox row {row} has status {status}", func(s *brine.Step) {
-			w.rowHas(s, w.inbox(), s.Str("row"), "status", s.Str("status"))
+		And("the agent has read {key} {n} times", func(s *brine.Step) {
+			s.Equal(w.reads(s.Str("key")), s.Int("n"))
 		}))
-}
-
-// API-030: Pasting one of the user's own where self-review is off
-func TestAPI_030(t *testing.T) {
-	var w *apiWorld
-	brine.Scenario(t, specs.API_030, "fb71", brine.NewSteps().
-		Given("the server with {text} {text2} posted to {text3} for repository {repository}", func(s *brine.Step) {
-			w = newAPI(t)
-			w.post(s.Str("text3"), map[string]any{"repo": s.Str("repository"), s.Str("text"): s.Str("text2")})
-			w.mustOK("set")
-		}).
-		When("the reference {reference} is posted to {text}", func(s *brine.Step) {
-			w.add(s.Str("text"), s.Str("reference"))
-		}).
-		Then("the status is {n}", func(s *brine.Step) { s.Equal(w.code, s.Int("n")) }).
-		And("the error is {text}", func(s *brine.Step) { s.Equal(w.errText(), s.Str("text")) }))
 }
 
 // API-031: Snoozing a row
 func TestAPI_031(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_031, "dcbf", func(row *brine.RowSpec) *brine.Steps {
-		var w *apiWorld
-		return brine.NewSteps().
-			Given("the server, whose inbox row {row} has band {band}", func(s *brine.Step) {
-				w = newAPI(t)
-				r, ok := w.inbox()[s.Str("row")]
-				if !ok || text(r["band"]) != s.Str("band") {
-					panic("the inbox row is " + text(r))
-				}
-			}).
-			When("{text} is snoozed with kind {kind}", func(s *brine.Step) {
-				w.snooze(s.Str("text"), s.Str("kind"))
-			}).
-			Then("the status is {n}", func(s *brine.Step) { s.Equal(w.code, s.Int("n")) }).
-			And("the inbox row {row} has band {band}", func(s *brine.Step) {
-				w.rowHas(s, w.inbox(), s.Str("row"), "band", s.Str("band"))
-			}).
-			And("it has status {status}", func(s *brine.Step) { w.itHas(s, "status", s.Str("status")) }).
-			And("it has snoozed {kind}", func(s *brine.Step) { w.itHas(s, "snoozed", s.Str("kind")) }).
-			And("it has why {why}", func(s *brine.Step) { w.itHas(s, "why", s.Str("why")) })
-	})
+	var w *apiWorld
+	brine.Scenario(t, specs.API_031, "2024", brine.NewSteps().
+		Given("the server, whose inbox row {row} has band {band}", func(s *brine.Step) {
+			w = newAPI(t)
+			w.rowHas(s, w.inbox(), s.Str("row"), "band", s.Str("band"))
+		}).
+		When("{text} is snoozed with kind {kind}", func(s *brine.Step) {
+			w.snooze(s.Str("text"), s.Str("kind"))
+		}).
+		Then("the status is {n}", func(s *brine.Step) { s.Equal(w.code, s.Int("n")) }).
+		And("the inbox row {row} has band {band}", func(s *brine.Step) {
+			w.rowHas(s, w.inbox(), s.Str("row"), "band", s.Str("band"))
+		}).
+		And("it has status {status}", func(s *brine.Step) { w.itHas(s, "status", s.Str("status")) }).
+		And("it has snoozed {kind}", func(s *brine.Step) { w.itHas(s, "snoozed", s.Str("kind")) }).
+		And("it has why {why}", func(s *brine.Step) { w.itHas(s, "why", s.Str("why")) }))
 }
 
 // API-032: Waking a snoozed row
 func TestAPI_032(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_032, "04c9", brine.NewSteps().
+	brine.Scenario(t, specs.API_032, "c247", brine.NewSteps().
 		Given("the server, whose inbox row {row} is snoozed with kind {kind}", func(s *brine.Step) {
 			w = newAPI(t)
 			w.snooze(s.Str("row"), s.Str("kind"))
@@ -692,7 +642,7 @@ func TestAPI_032(t *testing.T) {
 
 // API-033: Snoozes that are refused
 func TestAPI_033(t *testing.T) {
-	brine.ScenarioRows(t, specs.API_033, "10fe", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.API_033, "be82", func(row *brine.RowSpec) *brine.Steps {
 		var w *apiWorld
 		return brine.NewSteps().
 			Given("the server", func(s *brine.Step) { w = newAPI(t) }).
@@ -707,7 +657,7 @@ func TestAPI_033(t *testing.T) {
 // API-034: Waking a pull request that is not snoozed
 func TestAPI_034(t *testing.T) {
 	var w *apiWorld
-	brine.Scenario(t, specs.API_034, "9e80", brine.NewSteps().
+	brine.Scenario(t, specs.API_034, "8bb1", brine.NewSteps().
 		Given("the server", func(s *brine.Step) { w = newAPI(t) }).
 		When("{text} is snoozed with kind {kind}", func(s *brine.Step) {
 			w.snooze(s.Str("text"), s.Str("kind"))

@@ -11,43 +11,27 @@ import (
 	"github.com/devenjarvis/docket/internal/model"
 )
 
-// Snooze kinds.
-const (
-	SnoozeChange   = "change"   // until the pull request has new commits or activity
-	SnoozeTomorrow = "tomorrow" // until 8 in the morning, the next day
-)
+// SnoozeChange is the one kind of snooze: until the pull request has new
+// commits or activity.
+const SnoozeChange = "change"
 
 // Snooze is one pull request the user put aside.
 type Snooze struct {
 	Kind string `json:"kind"`
-	// Until is when a "tomorrow" snooze ends.
-	Until time.Time `json:"until,omitempty"`
-	// Head and Updated are the pull request as it was, for a "change"
-	// snooze: it ends when either moves.
+	// Head and Updated are the pull request as it was: the snooze ends when
+	// either moves.
 	Head    string    `json:"head,omitempty"`
 	Updated time.Time `json:"updated,omitempty"`
 	At      time.Time `json:"at"`
 }
 
-// Awake says whether the snooze is over for pr at now.
+// Awake says whether the snooze is over for pr at now. A snooze of a kind
+// Docket no longer has (an earlier "tomorrow") is over.
 func (s Snooze) Awake(pr model.PR, now time.Time) bool {
-	switch s.Kind {
-	case SnoozeTomorrow:
-		return !now.Before(s.Until)
-	case SnoozeChange:
-		return (s.Head != "" && pr.HeadSHA != s.Head) || pr.UpdatedAt.After(s.Updated)
+	if s.Kind != SnoozeChange {
+		return true
 	}
-	return true
-}
-
-// tomorrowMorning is the next 8 in the morning after now, in now's zone: the
-// same day when now is before 8, else the day after.
-func tomorrowMorning(now time.Time) time.Time {
-	y, m, d := now.Date()
-	if t := time.Date(y, m, d, 8, 0, 0, 0, now.Location()); now.Before(t) {
-		return t
-	}
-	return time.Date(y, m, d+1, 8, 0, 0, 0, now.Location())
+	return (s.Head != "" && pr.HeadSHA != s.Head) || pr.UpdatedAt.After(s.Updated)
 }
 
 func (e *Engine) snoozePath() string { return filepath.Join(e.Home, "snoozed.json") }
@@ -77,8 +61,8 @@ func (e *Engine) saveSnoozesLocked() {
 	}
 }
 
-// SnoozeKey puts a pull request aside until it changes or until tomorrow
-// morning. An empty kind wakes it now.
+// SnoozeKey puts a pull request aside until it changes. An empty kind wakes
+// it now.
 func (e *Engine) SnoozeKey(key, kind string, now time.Time) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -88,6 +72,9 @@ func (e *Engine) SnoozeKey(key, kind string, now time.Time) error {
 		e.saveSnoozesLocked()
 		e.Hub.Send(Event{Type: "queue"})
 		return nil
+	}
+	if kind != SnoozeChange {
+		return errors.New("snooze until it changes")
 	}
 	var pr model.PR
 	if r := e.reviews[key]; r != nil {
@@ -100,16 +87,7 @@ func (e *Engine) SnoozeKey(key, kind string, now time.Time) error {
 		}
 		pr = m.PR
 	}
-	s := Snooze{Kind: kind, At: now}
-	switch kind {
-	case SnoozeChange:
-		s.Head, s.Updated = pr.HeadSHA, pr.UpdatedAt
-	case SnoozeTomorrow:
-		s.Until = tomorrowMorning(now)
-	default:
-		return errors.New("snooze until it changes or until tomorrow")
-	}
-	e.snoozes[key] = s
+	e.snoozes[key] = Snooze{Kind: kind, Head: pr.HeadSHA, Updated: pr.UpdatedAt, At: now}
 	e.saveSnoozesLocked()
 	e.Hub.Send(Event{Type: "queue"})
 	return nil
@@ -143,5 +121,5 @@ func (e *Engine) Unified(now time.Time) []Item {
 		e.saveSnoozesLocked()
 	}
 	e.mu.Unlock()
-	return BuildInbox(st.Viewer, st.Reviews, mine, e.selfSummaries(), snoozes, now)
+	return BuildInbox(st.Viewer, st.Reviews, mine, snoozes, now)
 }

@@ -109,31 +109,14 @@ func TestActRoutes(t *testing.T) {
 	}
 }
 
-func TestTendRoutes(t *testing.T) {
+func TestHandRoute(t *testing.T) {
 	ts := serve(t)
-	if code, body := postJSON(t, ts, "/api/decide", map[string]any{"key": demo.BlockedKey, "action": "a1", "choice": "explode"}); code != 400 {
-		t.Errorf("unknown choice: %d %s", code, body)
+	if code, body := postJSON(t, ts, "/api/hand", map[string]any{"key": demo.BlockedKey, "note": "Fix it."}); code != 400 || !strings.Contains(body, "cannot work on pull requests") {
+		t.Errorf("hand without checkouts: %d %s", code, body)
 	}
-	if code, body := postJSON(t, ts, "/api/settings", map[string]any{"tend": "sometimes"}); code != 400 {
-		t.Errorf("a bad tend mode was saved: %d %s", code, body)
-	}
-	if code, body := postJSON(t, ts, "/api/settings", map[string]any{"tend": "ask"}); code != 200 {
-		t.Fatalf("settings: %d %s", code, body)
-	}
-	var st struct {
-		Config struct {
-			Tend string `json:"tend"`
-		} `json:"config"`
-	}
-	getJSON(t, ts, "/api/state", &st)
-	if st.Config.Tend != "ask" {
-		t.Errorf("tend mode = %q, want ask", st.Config.Tend)
-	}
-}
-
-func TestUndoOfAnUnknownStepFails(t *testing.T) {
-	ts := serve(t)
-	if code, body := postJSON(t, ts, "/api/undo", map[string]any{"key": demo.BlockedKey, "action": "a9"}); code != 400 {
-		t.Errorf("undo of an unknown step: %d %s", code, body)
+	for _, gone := range []string{"/api/tend", "/api/decide", "/api/undo", "/api/self", "/api/handoff"} {
+		if code, _ := postJSON(t, ts, gone, map[string]any{"key": demo.BlockedKey}); code != 404 && code != 405 {
+			t.Errorf("POST %s = %d, want it gone", gone, code)
+		}
 	}
 }

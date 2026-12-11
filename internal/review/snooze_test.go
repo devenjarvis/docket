@@ -33,10 +33,10 @@ func TestSnoozeKeepsAndWakes(t *testing.T) {
 		t.Fatal("no review to snooze")
 	}
 	now := time.Now()
-	if err := eng.SnoozeKey(key, review.SnoozeTomorrow, now); err != nil {
+	if err := eng.SnoozeKey(key, review.SnoozeChange, now); err != nil {
 		t.Fatal(err)
 	}
-	if it, _ := findItem(eng.Unified(now), key); it.Snoozed != review.SnoozeTomorrow || it.Band != review.BandWaiting {
+	if it, _ := findItem(eng.Unified(now), key); it.Snoozed != review.SnoozeChange || it.Band != review.BandWaiting {
 		t.Fatalf("after snoozing: %+v", it)
 	}
 	if _, err := os.Stat(filepath.Join(home, "snoozed.json")); err != nil {
@@ -57,18 +57,12 @@ func TestSnoozeKeepsAndWakes(t *testing.T) {
 		t.Fatalf("after waking: %+v", it)
 	}
 
-	// A tomorrow snooze ends on its own, and is dropped.
-	if err := eng.SnoozeKey(key, review.SnoozeTomorrow, now); err != nil {
-		t.Fatal(err)
-	}
-	if it, _ := findItem(eng.Unified(now.Add(48*time.Hour)), key); it.Snoozed != "" {
-		t.Fatalf("two days later: %+v", it)
-	}
-
 	if err := eng.SnoozeKey("o/nope#1", review.SnoozeChange, now); err == nil {
 		t.Error("snoozed a pull request that is not in the inbox")
 	}
-	if err := eng.SnoozeKey(key, "forever", now); err == nil {
-		t.Error("took an unknown snooze kind")
+	for _, kind := range []string{"forever", "tomorrow"} {
+		if err := eng.SnoozeKey(key, kind, now); err == nil || err.Error() != "snooze until it changes" {
+			t.Errorf("snooze %q: %v", kind, err)
+		}
 	}
 }

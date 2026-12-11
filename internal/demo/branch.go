@@ -16,30 +16,24 @@ import (
 
 var _ repo.Brancher = Checkout{}
 
-// The scripted agent's commits on acme/ledger#318 and acme/web-app#2230.
+// The scripted agent's commits when the user hands it acme/ledger#318 or
+// acme/web-app#2230.
 const (
-	commitRename = "demo-fix-rename-currencymeta"
-	commitNilMap = "demo-fix-nil-map-on-refresh"
-	commitMerge  = "demo-merge-main-into-lib-dates"
-	// commitRefundFix answers both findings of the self-review of #4140.
-	commitRefundFix = "demo-fix-refund-idempotency-and-log"
+	commitFix   = "demo-fix-rename-and-nil-map"
+	commitMerge = "demo-merge-main-into-lib-dates"
 )
 
+// headFile is where the scripted agent says which commit it made, in a
+// demo checkout's out directory: the demo has no git to ask.
+const headFile = "demo-head"
+
+var subjects = map[string]string{
+	commitFix:   "Rename curMeta to currencyMeta and make the map before Refresh fills it",
+	commitMerge: "Merge main into deven/lib-dates",
+}
+
 var patches = map[string]string{
-	commitRefundFix: `diff --git a/src/refunds/client.ts b/src/refunds/client.ts
---- a/src/refunds/client.ts
-+++ b/src/refunds/client.ts
-@@ -9,9 +9,8 @@ export class RefundClient {
-   async refund(req: RefundRequest): Promise<RefundResult> {
-     for (let attempt = 1; ; attempt++) {
--      console.log("refund attempt", attempt, req);
-       try {
--        return await this.gateway.post("/refunds", req);
-+        return await this.gateway.post("/refunds", req, { idempotencyKey: ` + "`refund-${req.id}`" + ` });
-       } catch (err) {
-         if (!(err instanceof GatewayTimeout) || attempt >= REFUND_MAX_ATTEMPTS) {
-`,
-	commitRename: `diff --git a/src/currency/cache.go b/src/currency/cache.go
+	commitFix: `diff --git a/src/currency/cache.go b/src/currency/cache.go
 --- a/src/currency/cache.go
 +++ b/src/currency/cache.go
 @@ -12,8 +12,8 @@ import (
@@ -47,14 +41,7 @@ var patches = map[string]string{
 -var curMeta map[string]Meta
 +// currencyMeta holds the metadata loaded at startup.
 +var currencyMeta map[string]Meta
-@@ -20,4 +20,4 @@ func Refresh(db *sql.DB) error {
--		curMeta[m.Code] = m
-+		currencyMeta[m.Code] = m
-`,
-	commitNilMap: `diff --git a/src/currency/cache.go b/src/currency/cache.go
---- a/src/currency/cache.go
-+++ b/src/currency/cache.go
-@@ -17,6 +17,9 @@ func Refresh(db *sql.DB) error {
+@@ -17,9 +17,12 @@ func Refresh(db *sql.DB) error {
  	rows, err := db.Query(metaQuery)
  	if err != nil {
  		return err
@@ -63,6 +50,8 @@ var patches = map[string]string{
 +		currencyMeta = make(map[string]Meta)
 +	}
  	for rows.Next() {
+-		curMeta[m.Code] = m
++		currencyMeta[m.Code] = m
 `,
 	commitMerge: `diff --git a/src/components/DatePicker.tsx b/src/components/DatePicker.tsx
 --- a/src/components/DatePicker.tsx
@@ -70,15 +59,18 @@ var patches = map[string]string{
 @@ -1,6 +1,6 @@
 -import { startOfDay, toUTC } from "./dateUtils";
 +import { startOfDay, toUTC } from "../lib/dates";
- 
+
  export function DatePicker(props: Props) {
 -  const day = startOfDay(toUTC(props.value, props.zone));
 +  const day = startOfDay(toUTC(props.value, props.zone ?? "UTC"));
 `,
 }
 
+// PrepareBranch makes the checkout's directories. A demo checkout has no
+// files and no git.
 func (c Checkout) PrepareBranch(_ context.Context, pr model.PR, st model.MergeState) (repo.Branch, error) {
 	b := repo.BranchLayout(c.Home, pr)
+	_ = os.RemoveAll(b.Dir)
 	for _, d := range []string{b.Work, b.Scratch, b.Out} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			return b, err
@@ -89,14 +81,38 @@ func (c Checkout) PrepareBranch(_ context.Context, pr model.PR, st model.MergeSt
 	return b, nil
 }
 
-// OnTop accepts the scripted agent's commits and Docket's reverts, which is
-// all a demo branch ever holds.
+// Head is the commit the scripted agent said it made, or the start.
+func (Checkout) Head(_ context.Context, b repo.Branch) (string, error) {
+	if sha, err := os.ReadFile(filepath.Join(b.Out, headFile)); err == nil {
+		if s := strings.TrimSpace(string(sha)); s != "" {
+			return s, nil
+		}
+	}
+	return b.Start, nil
+}
+
+// OnTop accepts the scripted agent's commits, which is all a demo branch
+// ever holds.
 func (Checkout) OnTop(_ context.Context, b repo.Branch, sha string) bool {
 	return sha == b.Start || strings.HasPrefix(sha, "demo-")
 }
 
+func (Checkout) Log(_ context.Context, _ repo.Branch, from, to string) ([]model.RunCommit, error) {
+	if to == from {
+		return nil, nil
+	}
+	return []model.RunCommit{{SHA: to, Subject: subjects[to]}}, nil
+}
+
+// Uncommitted is false: the scripted agent only ever "commits".
+func (Checkout) Uncommitted(context.Context, repo.Branch) (bool, error) { return false, nil }
+
+func (Checkout) CommitAll(context.Context, repo.Branch, string) (string, error) {
+	return "", errors.New("the demo cannot commit")
+}
+
 func (Checkout) Patch(_ context.Context, _ repo.Branch, _, to string) (string, error) {
-	if p, ok := patches[strings.TrimPrefix(to, "demo-revert-")]; ok {
+	if p, ok := patches[to]; ok {
 		return p, nil
 	}
 	return "", fmt.Errorf("the demo has no commit %s", to)
@@ -104,7 +120,7 @@ func (Checkout) Patch(_ context.Context, _ repo.Branch, _, to string) (string, e
 
 // Push moves the demo pull request's head, and the checks start again. They
 // pass once the nil map is fixed and fail until then.
-func (c Checkout) Push(_ context.Context, _ repo.Branch, pr model.PR, _, to string) error {
+func (c Checkout) Push(_ context.Context, _ repo.Branch, pr model.PR, from, to string) error {
 	in := GitHub{Home: c.Home}.state()
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -112,14 +128,12 @@ func (c Checkout) Push(_ context.Context, _ repo.Branch, pr model.PR, _, to stri
 	if o == nil {
 		return errors.New("only your own pull requests can be pushed to in the demo")
 	}
-	if pr.HeadSHA != "" && o.pr.HeadSHA != pr.HeadSHA && !strings.HasPrefix(o.pr.HeadSHA, "demo-") {
+	if o.pr.HeadSHA != from {
 		return fmt.Errorf("%w: the demo branch is at %s", repo.ErrMoved, o.pr.HeadSHA)
 	}
 	switch to {
-	case commitNilMap:
+	case commitFix:
 		o.fixed = true
-	case "demo-revert-" + commitNilMap:
-		o.fixed = false
 	case commitMerge:
 		o.st.Mergeable, o.st.MergeStateStatus = "MERGEABLE", "BLOCKED"
 	}
@@ -132,14 +146,6 @@ func (c Checkout) Push(_ context.Context, _ repo.Branch, pr model.PR, _, to stri
 	return config.WriteJSON(filepath.Join(c.Home, "posted", fmt.Sprintf("push-%s-%d-%d.json", pr.Repo, pr.Number, time.Now().UnixNano())), map[string]string{"to": to})
 }
 
-func (Checkout) Resolve(_ context.Context, _ repo.Branch, ref string) (string, error) {
-	return ref, nil
-}
-
-func (Checkout) Revert(_ context.Context, _ repo.Branch, _, sha string) (string, error) {
-	return "demo-revert-" + sha, nil
-}
-
 func (Checkout) ReleaseBranch(_ context.Context, _ model.PR, b repo.Branch) {
-	_ = os.RemoveAll(b.Scratch)
+	_ = os.RemoveAll(b.Dir)
 }

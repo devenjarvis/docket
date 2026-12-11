@@ -1207,69 +1207,6 @@ var PLAT_030 = &brine.ExampleSpec{
 	},
 }
 
-// PLAT_031 is PLAT-031: The smallest model
-var PLAT_031 = &brine.ExampleSpec{
-	ID:      "PLAT-031",
-	Hash:    "8165",
-	Feature: "PLAT",
-	Spec:    "specs/platform.feature",
-	Rule:    brine.RuleSpec{ID: "R18", Text: "For a quick job Docket picks the agent's smallest model: the first named haiku, then mini, flash, small or lite, matched as a whole word"},
-	Title:   "The smallest model",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "an agent offering the models <models>", Pattern: "an agent offering the models {}", Slots: []brine.SlotSpec{{Value: brine.String("<models>")}}},
-		{Keyword: brine.When, Text: "the smallest model is picked", Pattern: "the smallest model is picked"},
-		{Keyword: brine.Then, Text: "the pick is <pick>", Pattern: "the pick is {}", Slots: []brine.SlotSpec{{Value: brine.String("<pick>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "models", Value: brine.String("opus-4; sonnet-4; haiku-4")}, {Column: "pick", Value: brine.String("haiku-4")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "an agent offering the models \"opus-4; sonnet-4; haiku-4\"", Values: []brine.Value{brine.String("opus-4; sonnet-4; haiku-4")}, Pattern: "an agent offering the models {}", Slots: []brine.SlotSpec{{Value: brine.String("opus-4; sonnet-4; haiku-4"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "the smallest model is picked", Pattern: "the smallest model is picked"},
-				{Keyword: brine.Then, Text: "the pick is \"haiku-4\"", Values: []brine.Value{brine.String("haiku-4")}, Pattern: "the pick is {}", Slots: []brine.SlotSpec{{Value: brine.String("haiku-4"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "models", Value: brine.String("gpt-5; gemini-flash; gpt-5-mini")}, {Column: "pick", Value: brine.String("gpt-5-mini")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "an agent offering the models \"gpt-5; gemini-flash; gpt-5-mini\"", Values: []brine.Value{brine.String("gpt-5; gemini-flash; gpt-5-mini")}, Pattern: "an agent offering the models {}", Slots: []brine.SlotSpec{{Value: brine.String("gpt-5; gemini-flash; gpt-5-mini"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "the smallest model is picked", Pattern: "the smallest model is picked"},
-				{Keyword: brine.Then, Text: "the pick is \"gpt-5-mini\"", Values: []brine.Value{brine.String("gpt-5-mini")}, Pattern: "the pick is {}", Slots: []brine.SlotSpec{{Value: brine.String("gpt-5-mini"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "models", Value: brine.String("gemini-2.5-pro; gemini-2.5-flash")}, {Column: "pick", Value: brine.String("gemini-2.5-flash")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "an agent offering the models \"gemini-2.5-pro; gemini-2.5-flash\"", Values: []brine.Value{brine.String("gemini-2.5-pro; gemini-2.5-flash")}, Pattern: "an agent offering the models {}", Slots: []brine.SlotSpec{{Value: brine.String("gemini-2.5-pro; gemini-2.5-flash"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "the smallest model is picked", Pattern: "the smallest model is picked"},
-				{Keyword: brine.Then, Text: "the pick is \"gemini-2.5-flash\"", Values: []brine.Value{brine.String("gemini-2.5-flash")}, Pattern: "the pick is {}", Slots: []brine.SlotSpec{{Value: brine.String("gemini-2.5-flash"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "models", Value: brine.String("big-lite; model-small")}, {Column: "pick", Value: brine.String("model-small")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "an agent offering the models \"big-lite; model-small\"", Values: []brine.Value{brine.String("big-lite; model-small")}, Pattern: "an agent offering the models {}", Slots: []brine.SlotSpec{{Value: brine.String("big-lite; model-small"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "the smallest model is picked", Pattern: "the smallest model is picked"},
-				{Keyword: brine.Then, Text: "the pick is \"model-small\"", Values: []brine.Value{brine.String("model-small")}, Pattern: "the pick is {}", Slots: []brine.SlotSpec{{Value: brine.String("model-small"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "e",
-			Values: []brine.Cell{{Column: "models", Value: brine.String("gemini-2.5-pro; opus-4")}, {Column: "pick", Value: brine.String("none")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "an agent offering the models \"gemini-2.5-pro; opus-4\"", Values: []brine.Value{brine.String("gemini-2.5-pro; opus-4")}, Pattern: "an agent offering the models {}", Slots: []brine.SlotSpec{{Value: brine.String("gemini-2.5-pro; opus-4"), Reads: []int{0}}}},
-				{Keyword: brine.When, Text: "the smallest model is picked", Pattern: "the smallest model is picked"},
-				{Keyword: brine.Then, Text: "the pick is \"none\"", Values: []brine.Value{brine.String("none")}, Pattern: "the pick is {}", Slots: []brine.SlotSpec{{Value: brine.String("none"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
 // PLAT_032 is PLAT-032: The known agents
 var PLAT_032 = &brine.ExampleSpec{
 	ID:      "PLAT-032",
@@ -1589,4 +1526,4 @@ var PLAT_041 = &brine.ExampleSpec{
 }
 
 // PLAT_EXAMPLES is every example in specs/platform.feature.
-var PLAT_EXAMPLES = []*brine.ExampleSpec{PLAT_001, PLAT_002, PLAT_003, PLAT_004, PLAT_005, PLAT_006, PLAT_007, PLAT_008, PLAT_009, PLAT_010, PLAT_011, PLAT_012, PLAT_013, PLAT_014, PLAT_015, PLAT_016, PLAT_017, PLAT_018, PLAT_019, PLAT_020, PLAT_021, PLAT_022, PLAT_023, PLAT_024, PLAT_025, PLAT_026, PLAT_027, PLAT_028, PLAT_029, PLAT_030, PLAT_031, PLAT_032, PLAT_033, PLAT_034, PLAT_035, PLAT_036, PLAT_037, PLAT_038, PLAT_039, PLAT_040, PLAT_041}
+var PLAT_EXAMPLES = []*brine.ExampleSpec{PLAT_001, PLAT_002, PLAT_003, PLAT_004, PLAT_005, PLAT_006, PLAT_007, PLAT_008, PLAT_009, PLAT_010, PLAT_011, PLAT_012, PLAT_013, PLAT_014, PLAT_015, PLAT_016, PLAT_017, PLAT_018, PLAT_019, PLAT_020, PLAT_021, PLAT_022, PLAT_023, PLAT_024, PLAT_025, PLAT_026, PLAT_027, PLAT_028, PLAT_029, PLAT_030, PLAT_032, PLAT_033, PLAT_034, PLAT_035, PLAT_036, PLAT_037, PLAT_038, PLAT_039, PLAT_040, PLAT_041}

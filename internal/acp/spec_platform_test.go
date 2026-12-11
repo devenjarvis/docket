@@ -816,30 +816,3 @@ func TestPLAT_030(t *testing.T) {
 			s.Equal(usage[0].Currency, s.Str("text"))
 		}))
 }
-
-// PLAT-031: The smallest model
-func TestPLAT_031(t *testing.T) {
-	brine.ScenarioRows(t, specs.PLAT_031, "8165", func(row *brine.RowSpec) *brine.Steps {
-		var ms []acp.ModelInfo
-		var pick string
-		var ok bool
-		return brine.NewSteps().
-			Given("an agent offering the models {models}", func(s *brine.Step) {
-				for _, m := range strings.Split(s.Str("models"), ";") {
-					m = strings.TrimSpace(m)
-					ms = append(ms, acp.ModelInfo{ID: m, Name: m})
-				}
-			}).
-			When("the smallest model is picked", func(s *brine.Step) {
-				pick, ok = acp.Smallest(ms)
-			}).
-			Then("the pick is {pick}", func(s *brine.Step) {
-				if s.Str("pick") == "none" {
-					s.Assert(!ok, "no model is picked")
-					return
-				}
-				s.Assert(ok, "a model is picked")
-				s.Equal(pick, s.Str("pick"))
-			})
-	})
-}

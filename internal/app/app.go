@@ -90,14 +90,6 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 	if br, ok := prep.(repo.Brancher); ok {
 		eng.Branches = br
 	}
-	eng.TendMode = func(repo string) string {
-		c, _ := config.Read()
-		return c.TendIn(repo)
-	}
-	eng.SelfMode = func(repo string) string {
-		c, _ := config.Read()
-		return c.SelfIn(repo)
-	}
 	eng.RepoOff = func(repo string) bool {
 		c, _ := config.Read()
 		return c.RepoOff(repo)

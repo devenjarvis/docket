@@ -114,12 +114,13 @@ func thenRisk(b *inbox) func(s *brine.Step) {
 
 // RISK-018: Nothing to decide, but high risk
 func TestRISK_018(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_018, "838e", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_018, "4380", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
-			Given("a review by {author} in lane {lane} with no questions, an estimate of {minutes} minutes and risk {risk}, why {riskwhy}", func(s *brine.Step) {
+			Given("a review by {author} in lane {lane} with no questions, an estimate of {minutes} minutes, the call {call}, the call why {callwhy} and risk {risk}, why {riskwhy}", func(s *brine.Step) {
 				r := b.review("o/r#1", s.Str("author"), s.Str("lane"))
 				r.Minutes = s.Int("minutes")
+				withCall(r, s.Str("call"), s.Str("callwhy"))
 				setRisk(t, r, s.Str("risk"), s.Str("riskwhy"))
 			}).
 			When("the inbox is built", built(b)).
@@ -133,10 +134,11 @@ func TestRISK_018(t *testing.T) {
 // RISK-019: Contradicted claims still lead
 func TestRISK_019(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.RISK_019, "071a", brine.NewSteps().
-		Given("a review by {author} in lane {lane} with no questions, an estimate of {minutes} minutes and risk {risk}, why {riskwhy}", func(s *brine.Step) {
+	brine.Scenario(t, specs.RISK_019, "9f64", brine.NewSteps().
+		Given("a review by {author} in lane {lane} with no questions, an estimate of {minutes} minutes, the call why {callwhy} and risk {risk}, why {riskwhy}", func(s *brine.Step) {
 			r := b.review("o/r#1", s.Str("author"), s.Str("lane"))
 			r.Minutes = s.Int("minutes")
+			withCall(r, "", s.Str("callwhy"))
 			setRisk(t, r, s.Str("risk"), s.Str("riskwhy"))
 		}).
 		And("{contradicted} contradicted claims", func(s *brine.Step) { b.reviews[0].Contra = s.Int("contradicted") }).
@@ -144,14 +146,15 @@ func TestRISK_019(t *testing.T) {
 		Then("its why line is {why}", thenWhy(b)))
 }
 
-// RISK-020: High risk on a review that already has a place
+// RISK-020: High risk on a review with questions
 func TestRISK_020(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_020, "625f", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_020, "c375", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
-			Given("a review by {author} in lane {lane} with {questions} questions, {answered} of them answered, and risk {risk}, why {riskwhy}", func(s *brine.Step) {
+			Given("a review by {author} in lane {lane} with {questions} questions, {answered} of them answered, the call why {callwhy} and risk {risk}, why {riskwhy}", func(s *brine.Step) {
 				r := b.review("o/r#1", s.Str("author"), s.Str("lane"))
 				r.Decisions, r.Answered = s.Int("questions"), s.Int("answered")
+				withCall(r, "", s.Str("callwhy"))
 				setRisk(t, r, s.Str("risk"), s.Str("riskwhy"))
 			}).
 			When("the inbox is built", built(b)).
@@ -162,12 +165,13 @@ func TestRISK_020(t *testing.T) {
 
 // RISK-021: Medium, low or not scored stays put
 func TestRISK_021(t *testing.T) {
-	brine.ScenarioRows(t, specs.RISK_021, "45b7", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.RISK_021, "776e", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
-			Given("a review by {author} in lane {lane} with no questions, an estimate of {minutes} minutes and risk {risk}", func(s *brine.Step) {
+			Given("a review by {author} in lane {lane} with no questions, an estimate of {minutes} minutes, the call {call}, the call why {callwhy} and risk {risk}", func(s *brine.Step) {
 				r := b.review("o/r#1", s.Str("author"), s.Str("lane"))
 				r.Minutes = s.Int("minutes")
+				withCall(r, s.Str("call"), s.Str("callwhy"))
 				setRisk(t, r, s.Str("risk"), "Some reason.")
 			}).
 			When("the inbox is built", built(b)).

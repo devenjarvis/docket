@@ -86,11 +86,7 @@ func New(eng *review.Engine, home string) *Server {
 	s.mux.HandleFunc("GET /api/conversation", s.conversation)
 	s.mux.HandleFunc("GET /api/log", s.failedLog)
 	s.mux.HandleFunc("POST /api/act", s.act)
-	s.mux.HandleFunc("POST /api/tend", s.tend)
-	s.mux.HandleFunc("POST /api/decide", s.decide)
-	s.mux.HandleFunc("POST /api/undo", s.undo)
-	s.mux.HandleFunc("POST /api/self", s.self)
-	s.mux.HandleFunc("POST /api/handoff", s.handoff)
+	s.mux.HandleFunc("POST /api/hand", s.hand)
 	s.settingsRoutes()
 	return s
 }
@@ -163,7 +159,7 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 		"agents": agents.Detect(exec.LookPath, ""),
 		"config": map[string]any{
 			"agent": c.Agent, "agentCommand": c.AgentCommand, "pollSeconds": c.Poll(),
-			"theme": c.Theme, "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
+			"theme": c.Theme, "runCode": c.Runs(),
 			"agentPath": nonNil(c.AgentPath), "concurrency": c.Workers(), "notifyOff": nonNil(c.NotifyOff),
 			"instructions": c.Instructions,
 			"voice":        voice, "voiceMax": config.MaxVoice,
@@ -272,8 +268,8 @@ func (s *Server) remove(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-// snooze puts a pull request aside: until it changes, until tomorrow, or,
-// with no kind, not any more.
+// snooze puts a pull request aside until it changes or, with no kind, not
+// any more.
 func (s *Server) snooze(w http.ResponseWriter, r *http.Request) {
 	in, ok := read[struct {
 		Key  string `json:"key"`
@@ -359,8 +355,6 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		PollSeconds  *int      `json:"pollSeconds"`
 		Theme        *string   `json:"theme"`
 		RunCode      *bool     `json:"runCode"`
-		Tend         *string   `json:"tend"`
-		SelfReview   *string   `json:"selfReview"`
 		Instructions *string   `json:"instructions"`
 		Voice        *string   `json:"voice"`
 		AgentPath    *[]string `json:"agentPath"`
@@ -408,22 +402,6 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		if in.RunCode != nil {
 			c.RunCode = in.RunCode
 		}
-		if in.Tend != nil {
-			switch *in.Tend {
-			case "auto", "ask", "off":
-				c.Tend = *in.Tend
-			default:
-				return badRequest{fmt.Errorf("tend must be auto, ask or off")}
-			}
-		}
-		if in.SelfReview != nil {
-			switch *in.SelfReview {
-			case "auto", "ask", "off":
-				c.SelfReview = *in.SelfReview
-			default:
-				return badRequest{fmt.Errorf("selfReview must be auto, ask or off")}
-			}
-		}
 		if in.Instructions != nil {
 			v := strings.TrimSpace(*in.Instructions)
 			if n := utf8.RuneCountInString(v); n > config.MaxInstructions {
@@ -452,9 +430,6 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 			fail(w, 500, err)
 			return
 		}
-	}
-	if in.SelfReview != nil {
-		s.resync()
 	}
 	writeJSON(w, map[string]bool{"ok": true})
 }
@@ -562,80 +537,17 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-func (s *Server) tend(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[keyed](w, r)
-	if !ok {
-		return
-	}
-	if err := s.Eng.Tend(in.Key); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	writeJSON(w, map[string]bool{"ok": true})
-}
-
-func (s *Server) decide(w http.ResponseWriter, r *http.Request) {
+// hand hands one of the user's own pull requests to their agent, with a
+// note. The run shows on the pull request.
+func (s *Server) hand(w http.ResponseWriter, r *http.Request) {
 	in, ok := read[struct {
-		Key    string `json:"key"`
-		Action string `json:"action"`
-		Choice string `json:"choice"`
-		Body   string `json:"body"`
-		Note   string `json:"note"`
+		Key  string `json:"key"`
+		Note string `json:"note"`
 	}](w, r)
 	if !ok {
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-	defer cancel()
-	if err := s.Eng.Decide(ctx, in.Key, in.Action, in.Choice, in.Body, in.Note); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	writeJSON(w, map[string]bool{"ok": true})
-}
-
-func (s *Server) undo(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		Key    string `json:"key"`
-		Action string `json:"action"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
-	defer cancel()
-	if err := s.Eng.Undo(ctx, in.Key, in.Action); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	writeJSON(w, map[string]bool{"ok": true})
-}
-
-// self starts a self-review of one of the user's own pull requests, or reads
-// it again.
-func (s *Server) self(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[keyed](w, r)
-	if !ok {
-		return
-	}
-	if err := s.Eng.SelfReview(in.Key); err != nil {
-		fail(w, 400, err)
-		return
-	}
-	writeJSON(w, map[string]bool{"ok": true})
-}
-
-// handoff settles the findings of a self-review the author chose to fix:
-// "agent" starts a run that makes them, "you" notes they will do it.
-func (s *Server) handoff(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		Key string `json:"key"`
-		By  string `json:"by"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	if err := s.Eng.HandOff(in.Key, in.By); err != nil {
+	if err := s.Eng.HandToAgent(in.Key, in.Note); err != nil {
 		fail(w, 400, err)
 		return
 	}
