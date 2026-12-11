@@ -66,13 +66,13 @@ addEventListener("DOMContentLoaded", mark);
     <div class="doc-meta"><span>By maya-r</span><span class="mono">acme/payments-api#4127</span><span class="mono">+142 −38 in 9 files</span><a href="#">Open on GitHub</a></div></header>
   <section class="doc-sec call"><div class="label">The agent suggests</div><div class="call-word">Needs you</div><p class="call-why">Two calls only you can make: whether duplicate deliveries are acceptable, and whether the retry cap is right.</p><p class="small muted">A suggestion, not a verdict. You choose what posts, at the bottom of the page.</p></section>
   <section class="doc-sec"><h2 class="sec-h">What it does</h2><p class="doc-summary">Webhook deliveries that fail are now retried up to five times with exponential backoff, inside the worker that picked the event up.</p></section>
-  <section class="doc-sec"><h2 class="sec-h">Risk</h2><div class="risk-line"><b class="risk-lv h">High</b><span class="stamp contra">High risk</span><p>Every outgoing webhook goes through this path, and a duplicate delivery cannot be taken back.</p></div></section>
+  <section class="doc-sec risk-row"><span class="stamp sm contra">High risk</span><span>Every outgoing webhook goes through this path, and a duplicate delivery cannot be taken back.</span></section>
   <section class="doc-sec"><h2 class="sec-h">What the agent checked</h2><ul class="claims">
     <li><details class="claim"><summary><span class="stamp sm">Proved</span><span class="claim-text">Retries stop after five attempts.</span></summary><div class="claim-ev"><p>Ran the delivery test with a failing endpoint on head: five requests, then marked failed.</p></div></details></li>
     <li><details class="claim" open><summary><span class="stamp sm contra">Contradicted</span><span class="claim-text">Retries are safe for every endpoint.</span></summary><div class="claim-ev"><p>A timeout after the endpoint accepted the event is retried with no idempotency key.</p><a href="#">Decision 1: Same event, five times</a></div></details></li></ul></section>
   <section class="doc-sec"><h2 class="sec-h">Your calls</h2>
     <article class="dec"><div class="dec-kick"><span class="dec-n" aria-hidden="true">1</span><span class="label">Decision 1 of 2 · the description says otherwise</span></div>
-      <h3 class="dec-hl">Same event, five times</h3><p class="dec-title">A delivery that times out is sent again with nothing to tell the endpoint it is a repeat.</p>
+      <h3 class="dec-hl" title="Same event, five times">A delivery that times out is sent again with nothing to tell the endpoint it is a repeat.</h3>
       <div class="dec-q">Are duplicate deliveries acceptable here?</div>
       <div class="opts" role="group" aria-label="Are duplicate deliveries acceptable here?">
         <button class="opt" aria-pressed="true"><span class="opt-k" aria-hidden="true">1</span><span class="opt-b"><b>Not acceptable</b><small>Retries must carry an idempotency key before this merges.</small></span><span class="stamp sm red">Blocks the merge</span></button>

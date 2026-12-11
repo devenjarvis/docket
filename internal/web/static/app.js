@@ -100,8 +100,12 @@ function render() {
   else if (S.route.name === "minepr" && S.mine) view = renderMine(S);
   else view = [masthead(), queue(S.route.tab)];
   const mark = focusMark();
+  // Panels that scroll on their own keep their place across a redraw.
+  const kept = [...app.querySelectorAll("[data-keep-scroll]")].map((el) => [el.dataset.keepScroll, el.scrollTop]);
+  app.classList.toggle("rv-page", S.route.name === "review" && !!S.review);
   app.replaceChildren(...[view].flat());
   for (const el of app.querySelectorAll(FIELDS)) drawn.set(el, el.value);
+  for (const [id, top] of kept) { const el = app.querySelector(`[data-keep-scroll="${id}"]`); if (el) el.scrollTop = top; }
   // A table row that opens something on click is reachable by Tab and opens on Enter.
   for (const tr of app.querySelectorAll("tr.go:not([tabindex])")) { tr.tabIndex = 0; tr.setAttribute("role", "link"); }
   if (mark && document.activeElement === document.body) {
@@ -450,7 +454,7 @@ const KEYS = [
 ];
 
 // showKeys opens the list of keys over the page; ? or Esc closes it.
-function showKeys() {
+export function showKeys() {
   const close = () => box.remove();
   const box = h("div.keys-help", { id: "keys-help", role: "dialog", "aria-modal": "true", "aria-label": "Keyboard shortcuts", onclick: (e) => { if (e.target === box) close(); } },
     h("div.keys-card",

@@ -1,12 +1,13 @@
-// One pull request on one page, read top to bottom: what it is, the agent's
-// call, what the change does, its risk, what the agent checked, the calls
-// that are yours, where to look, what changed since your last read, and
-// sign-off.
+// One pull request on one screen. The left column is the brief: what it is,
+// the agent's call, what the change does, its risk, what the agent checked,
+// the files and what changed since your last read. The right column is only
+// what needs you: your calls, then the diff of every file to read. Sign-off
+// is a bar pinned to the foot of the window.
 
 import { h, get, post, toast, plural, ago, prose, openExternal } from "./dom.js";
-import { go, refresh, itemHref } from "./app.js";
-import { diffBlock } from "./code.js";
-import { riskLine } from "./risk.js";
+import { go, refresh, itemHref, showKeys } from "./app.js";
+import { diffBlock, loadFile } from "./code.js";
+import { riskMeter, levelOf } from "./risk.js";
 
 // A claim's status, and the stamp it is printed with.
 const CLAIM = { proved: ["Proved", ""], contradicted: ["Contradicted", ".contra"], unproven: ["Unproven", ".open"], unstated: ["Unstated", ".faint"] };
@@ -182,19 +183,20 @@ export function renderReview(S) {
   const banners = bannersOf(v);
   if (!b) return [top, h("article.doc", header(S, v), banners, waiting(v))];
   scrollToRoute(S);
-  return [top, h("article.doc",
-    header(S, v),
-    banners,
-    callSection(v),
-    section("summary", "What it does", h("p.doc-summary", prose(b.summary))),
-    section("risk", "Risk", riskLine(b.risk)),
-    claimsSection(v),
-    decisionsSection(v),
-    filesSection(v),
-    b.since && sinceSection(v),
-    signoff(S, v),
-    aboutRead(v),
-    keysLine(S, v))];
+  return [top, banners || [],
+    h("div.rv",
+      h("aside.rv-brief", { "data-keep-scroll": "brief", "aria-label": "The brief" },
+        header(S, v),
+        b.since && sinceSection(v),
+        callSection(v),
+        section("what", "What it does", h("p.doc-summary", prose(b.summary))),
+        riskSection(b.risk),
+        claimsSection(v),
+        filesSection(v)),
+      h("main.rv-work",
+        decisionsSection(v),
+        readSection(v))),
+    signoff(S, v)];
 }
 
 function section(id, title, ...kids) {
@@ -213,20 +215,33 @@ function topStrip(S, v) {
     h("span.ref", `${p.owner}/${p.repo} #${p.number}`),
     h("span.grow"),
     b && decs.length > 0 && h("span.small.text-2", `${answered} of ${plural(decs.length, W.decisions)} answered`),
-    b && h("a.top-link", { href: "#signoff", onclick: (e) => { e.preventDefault(); jump("signoff"); } }, `${W.signoff} ↓`),
-    h("a.top-link", { href: "#/", onclick: (ev) => { ev.preventDefault(); post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message)); } }, "Remove from the queue"));
+    moreMenu(v),
+    h("a.top-link", { href: "#", title: "Every key", onclick: (e) => { e.preventDefault(); showKeys(); } }, "? Keys"));
+}
+
+// moreMenu holds what you rarely need: how the brief was read, a fresh read,
+// and taking the pull request off your queue.
+function moreMenu(v) {
+  const remove = () => post("/api/remove", { key: v.key }).then(() => go("#/")).catch((e) => toast(e.message));
+  return h("details.more",
+    h("summary.top-link", "More"),
+    h("div.more-menu",
+      v.brief && aboutRead(v),
+      v.brief && h("button.btn.quiet.small", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again"),
+      h("button.btn.quiet.small", { onclick: remove }, "Remove from the queue")));
 }
 
 function header(S, v) {
   const p = v.pr;
+  const mins = v.brief && v.summary && v.summary.minutes;
   return h("header.doc-head",
     h("h1.doc-title", p.title),
     h("div.doc-meta",
-      h("span", `By ${p.author}`),
-      h("span.mono", `${p.owner}/${p.repo}#${p.number}`),
+      h("span", p.author),
       h("span.mono", h("span", `+${p.additions || 0}`), " ", h("span", `−${p.deletions || 0}`), p.files ? ` in ${plural(p.files, "file")}` : ""),
+      mins > 0 && h("span.mono", { title: "About how long this takes you" }, `~${mins} min`),
       p.draft && h("span.stamp.faint.sm", "Draft"),
-      h("a", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "Open on GitHub")));
+      h("a", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "GitHub ↗")));
 }
 
 // heldDraft is someone else's draft the agent leaves unread until it is
@@ -240,7 +255,8 @@ function bannersOf(v) {
       : "The author pushed since this was read. A fresh read is queued; your answers carry over for every decision that still stands."),
     held && !v.summary.pushed && b && h("div.banner", `${p.author} turned it back into a draft. Your agent reads it again if it changes by the time it's marked ready.`),
     b && (v.status === "reading" || v.status === "queued") && h("div.banner", h("span.live"), "Reading again: ", h("span", { "data-activity": v.key }, v.activity || "queued"), ". What you see is the earlier read."),
-    v.status === "posted" && v.posted && h("div.banner", `You posted this review ${ago(v.posted.at)} (${(EVENT[v.posted.event] || v.posted.event).toLowerCase()}). `, h("a", { href: v.posted.url, target: "_blank", rel: "noreferrer", onclick: openExternal }, "See it on GitHub")),
+    // A posted review says so in the sign-off bar; only a brief that is gone needs the banner.
+    v.status === "posted" && v.posted && !b && h("div.banner", `You posted this review ${ago(v.posted.at)} (${(EVENT[v.posted.event] || v.posted.event).toLowerCase()}). `, h("a", { href: v.posted.url, target: "_blank", rel: "noreferrer", onclick: openExternal }, "See it on GitHub")),
   ].filter(Boolean);
   return list.length ? h("div.doc-banners", list) : null;
 }
@@ -273,27 +289,37 @@ function callSection(v) {
   return h("section.doc-sec.call", { id: "call", "aria-label": "The agent's call" },
     h("div.label", "The agent suggests"),
     h("div.call-word", word),
-    h("p.call-why", prose(b.callWhy)),
-    h("p.small.muted", "A suggestion, not a verdict. You choose what posts, at the bottom of the page."));
+    h("p.call-why", prose(b.callWhy)));
+}
+
+// --- 4. the risk: its level and why, on one line --------------------------------------
+function riskSection(risk) {
+  const level = levelOf(risk);
+  return h("section.doc-sec.risk-row", { id: "risk", "aria-label": "Risk" },
+    level ? [riskMeter(level), h("span", prose(risk.why))]
+      : [h("span.stamp.sm.faint", "Not scored"), h("span.muted", "The agent gave no risk for this change.")]);
 }
 
 // --- 5. what the agent checked ---------------------------------------------------------
+// Claims that held fold away under one line; the rest stay in view.
 function claimsSection(v) {
   const claims = v.brief.claims || [];
-  const count = (st) => claims.filter((c) => c.status === st).length;
-  const tally = Object.entries(CLAIM).map(([st, [word]]) => [count(st), word.toLowerCase()]).filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(", ");
-  return section("checked", "What the agent checked",
-    claims.length ? [
-      h("p.small.muted", `${plural(claims.length, "claim")}: ${tally}. Open one for its evidence.`),
-      h("ul.claims", claims.map((c) => {
-        const [word, cls] = CLAIM[c.status] || [c.status, ""];
-        const n = c.decision ? decN(v, c.decision) : 0;
-        return h("li", h("details.claim",
-          h("summary", h("span.stamp.sm" + cls, word), h("span.claim-text", prose(c.text))),
-          h("div.claim-ev", h("p", prose(c.evidence)),
-            n > 0 && jumpLink(c.decision, `${W.decision} ${n}: ${(v.brief.decisions[n - 1].headline || v.brief.decisions[n - 1].title)}`))));
-      }))]
-      : h("p.muted", "The description makes no checkable claims."));
+  if (!claims.length) return section("checked", "What the agent checked", h("p.muted", "The description makes no checkable claims."));
+  const held = claims.filter((c) => c.status === "proved");
+  const rest = claims.filter((c) => c.status !== "proved");
+  const claimLi = (c) => {
+    const [word, cls] = CLAIM[c.status] || [c.status, ""];
+    const n = c.decision ? decN(v, c.decision) : 0;
+    return h("li", h("details.claim",
+      h("summary", h("span.stamp.sm" + cls, word), h("span.claim-text", prose(c.text))),
+      h("div.claim-ev", h("p", prose(c.evidence)),
+        n > 0 && jumpLink(c.decision, `${W.decision} ${n}: ${(v.brief.decisions[n - 1].headline || v.brief.decisions[n - 1].title)}`))));
+  };
+  return section("checked", `What the agent checked · ${held.length} of ${claims.length} held`,
+    rest.length > 0 && h("ul.claims", rest.map(claimLi)),
+    held.length > 0 && h("details.claims-held",
+      h("summary", h("span.label", `${plural(held.length, "claim")} proved`)),
+      h("ul.claims", held.map(claimLi))));
 }
 
 // --- 6. your calls ---------------------------------------------------------------------
@@ -304,11 +330,12 @@ const code = (v) => (fd) => diffBlock(fd, { key: v.key, owner: v.pr.owner, repo:
 function decisionsSection(v) {
   const decs = v.brief.decisions || [];
   if (!decs.length) {
-    return section("calls", W.calls, h("p.muted", "Nothing here needs your judgment."));
+    return h("section.rv-sec", { id: "calls", "aria-labelledby": "calls-h" },
+      h("h2.sec-h", { id: "calls-h" }, W.calls), h("p.calls-none", "Nothing here needs your judgment."));
   }
   const open = decs.filter((d) => !isDone(v, d.id)).length;
-  return section("calls", W.calls,
-    h("p.small.muted", open ? `${plural(open, W.decisions)} open. Press a number to answer the one in view.` : `Every ${W.decisions} is answered.`),
+  return h("section.rv-sec", { id: "calls", "aria-labelledby": "calls-h" },
+    h("h2.sec-h", { id: "calls-h" }, `${W.calls} · ${open ? `${open} open` : "all answered"}`),
     decs.map((d, i) => decisionCard(v, d, i + 1, decs.length)));
 }
 
@@ -357,8 +384,7 @@ function decisionCard(v, d, n, count) {
   return h("article.dec" + (a.option ? ".done" : ""), { id: "d-" + d.id, "data-decision": d.id, "aria-labelledby": "dh-" + d.id },
     h("div.dec-kick", h("span.dec-n", { "aria-hidden": "true" }, n), h("span.label", `${W.decision} ${n} of ${count} · ${whyOf(v, d)}`), newStamp(v, d.id),
       a.option && h("span.stamp.solid.sm", "Answered")),
-    h("h3.dec-hl", { id: "dh-" + d.id }, prose(d.headline || d.title)),
-    d.headline && h("p.dec-title", prose(d.title)),
+    h("h3.dec-hl", { id: "dh-" + d.id, title: d.headline || null }, prose(d.title || d.headline)),
     d.detail && h("p.dec-detail", prose(d.detail)),
     hot.length > 0 && h("div.block", { class: "gap-u" }, hot.map((fd) => code(v)(fd))),
     evidence.length > 0 && h("div.evs", h("div.label", "What the agent found"), evidence),
@@ -396,28 +422,63 @@ function diffLink(v, path) {
   return a;
 }
 
+// fileRows pairs the brief's files with their counts in the diff.
+function fileRows(v, look) {
+  const all = v.files || [];
+  return (v.brief.files || []).filter((f) => f.look === look).map((f) => {
+    const st = all.find((x) => x.path === f.path || x.oldPath === f.path);
+    return { f, st, path: st ? st.path : f.path };
+  });
+}
+
+const counts = (st) => st && h("span.mono.small.muted", st.binary ? "binary" : `+${st.additions} −${st.deletions}`);
+
+// filesSection is the brief's short list: each file to read leads to its diff
+// on the right; a vouched one opens on GitHub.
 function filesSection(v) {
-  const listed = v.brief.files || [], all = v.files || [];
-  const statOf = (p) => all.find((f) => f.path === p || f.oldPath === p);
-  const row = (f) => {
-    const st = statOf(f.path);
-    const path = st ? st.path : f.path;
-    return h("li.fl",
-      h("div.fl-top", diffLink(v, path),
-        st && h("span.mono.small.muted", st.binary ? "binary" : `+${st.additions} −${st.deletions}`),
-        st && st.status !== "modified" && h("span.stamp.faint.sm", st.status),
-        st && st.oldPath && h("span.small.muted", "was ", h("span.mono", st.oldPath))),
-      h("p.fl-why", prose(f.why)));
-  };
-  const read = listed.filter((f) => f.look === "read"), vouched = listed.filter((f) => f.look === "vouched");
-  return section("files", "Where to look",
-    h("div.fl-group",
-      h("h3.fl-h", `Read this · ${read.length}`),
-      read.length ? h("ul.fls", read.map(row)) : h("p.small.muted", "Nothing: the agent vouched for every file.")),
-    h("div.fl-group",
+  const read = fileRows(v, "read"), vouched = fileRows(v, "vouched");
+  const row = (r, link, why) => h("li.fl",
+    h("div.fl-top", link, counts(r.st), r.st && r.st.status !== "modified" && h("span.stamp.faint.sm", r.st.status)),
+    why && h("p.fl-why", prose(r.f.why)));
+  return section("files", "Files",
+    read.length > 0 && h("div.fl-group",
+      h("h3.fl-h", `Read · ${read.length}`),
+      h("ul.fls", read.map((r) => row(r, h("a.mono.fl-path", { href: "#rd-" + r.path, onclick: (e) => {
+        e.preventDefault();
+        const el = document.getElementById("rd-" + r.path);
+        if (el) el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      } }, r.path))))),
+    vouched.length > 0 && h("div.fl-group",
       h("h3.fl-h", `Agent vouched for it · ${vouched.length}`),
-      h("p.small.muted", "The agent checked these and says how. Skip them, or open one to see for yourself."),
-      vouched.length ? h("ul.fls.vouched", vouched.map(row)) : h("p.small.muted", "None.")));
+      h("ul.fls.vouched", vouched.map((r) => row(r, diffLink(v, r.path), true)))));
+}
+
+// shown keeps each file's diff once it has loaded, so a redraw draws it at
+// once instead of waiting on the server again.
+const shown = new Map();
+
+// readSection is the diff of every file the agent says to read, right on the
+// page, so a review can be signed without leaving it.
+function readSection(v) {
+  const read = fileRows(v, "read");
+  if (!read.length) return null;
+  const ctx = { key: v.key, owner: v.pr.owner, repo: v.pr.repo, sha: v.readSha, fullText: v.fullText, unified: true, wrap: true };
+  return h("section.rv-sec", { id: "read", "aria-labelledby": "read-h" },
+    h("h2.sec-h", { id: "read-h" }, `Read this · ${read.length}`),
+    read.map((r) => {
+      const k = v.key + "@" + v.readSha + "\n" + r.path;
+      const box = h("div.rd", { id: "rd-" + r.path, "data-key": v.key + "\n" + r.path });
+      const fill = (fd) => box.replaceChildren(fd.hunks && fd.hunks.length ? diffBlock(fd, ctx)
+        : h("div.small.muted", h("span.mono", r.path), fd.missing ? ` · ${fd.missing}` : " · no lines to show"));
+      const why = h("p.rd-why", prose(r.f.why));
+      if (shown.has(k)) fill(shown.get(k));
+      else {
+        box.append(h("div.small.muted", h("span.mono", r.path), " · opening…"));
+        loadFile(v.key, r.path).then((fd) => { shown.set(k, fd); fill(fd); },
+          (e) => box.replaceChildren(h("div.small.muted", h("span.mono", r.path), ` · could not be opened: ${e.message}`), h("div", diffLink(v, r.path))));
+      }
+      return [why, box];
+    }));
 }
 
 // --- 8. since your last read --------------------------------------------------------------
@@ -483,45 +544,47 @@ function choose(key, event) {
   if (p) { p.disabled = false; p.textContent = `Post · ${EVENT[event]}`; }
 }
 
+// signoff is the bar pinned to the foot of the window: the verdict, a note,
+// what will post (folded), and Post.
 function signoff(S, v) {
   const d = S.draft;
-  if (!d) return section("signoff", "Sign-off", h("p.muted", "Loading…"));
-  if (v.status === "posted" && v.posted && S.repost !== v.key) return section("signoff", "Sign-off", h("div.yours", posted(S, v)));
+  const bar = (...kids) => h("footer.rv-bar", { id: "signoff", "aria-label": W.signoff }, ...kids);
+  if (!d) return bar(h("span.muted", "Loading…"));
+  if (v.status === "posted" && v.posted && S.repost !== v.key) return bar(posted(S, v));
   const comments = (d.comments || []).map((c) => splitProbe(v.key, c));
   const locked = (d.locks || []).length > 0, suggested = d.event;
   let event = chosenEvent[v.key];
   if (!event || (event === "APPROVE" && locked)) event = suggested === "APPROVE" && locked ? "" : suggested;
   chosenEvent[v.key] = event;
-  const box = h("textarea.field", { rows: 4, id: "summary", "data-kept": "", value: summaryText[v.key] || d.body || "", "aria-label": "Review summary",
-    placeholder: "Anything you want to say in your own words. Comments that cannot sit on a line are added on their own.",
+  const box = h("textarea.field.rv-note", { rows: 1, id: "review-note", "data-kept": "", value: summaryText[v.key] || d.body || "", "aria-label": "Review summary",
+    placeholder: "Add a note in your own words (optional)",
     oninput: (e) => { summaryText[v.key] = e.target.value; } });
-  const btn = (ev, label, disabled) => h("button.verdict", {
+  const btn = (ev, label, disabled, sub) => h("button.verdict", {
     disabled: disabled || null, "aria-pressed": String(event === ev), "data-event": ev, "data-suggested": suggested === ev && !disabled ? "" : null,
     onclick: () => choose(v.key, ev),
-  }, h("b", label), suggested === ev && !disabled && h("small", "suggested"));
+  }, h("b", label), suggested === ev && !disabled ? h("small", "suggested") : sub && h("small", sub));
   const postBtn = h("button.btn.red", { "data-post": "", disabled: !event || null, onclick: (e) => send(S, v, chosenEvent[v.key], summaryText[v.key] || "", comments, e) },
     event ? `Post · ${EVENT[event]}` : "Post");
   const sha = v.readSha ? v.readSha.slice(0, 7) : "the commit that was read";
   const inline = comments.filter((c) => c.inline && c.body.trim()).length;
-  return section("signoff", "Sign-off",
+  const warns = d.warnings || [];
+  return bar(
     h("div.verdicts", { role: "group", "aria-label": "Verdict" },
       btn("REQUEST_CHANGES", "Request changes"),
       btn("COMMENT", "Comment"),
-      btn("APPROVE", locked ? "Approve · locked" : "Approve", locked)),
-    locked && h("div.locks", h("div.small", "Approve unlocks when none of these remain:"),
-      h("ul.small", d.locks.map((l) => h("li", reason(v, l))))),
-    (d.warnings || []).length > 0 && h("ul.small.muted.warns", d.warnings.map((w) => h("li", reason(v, w)))),
-    h("div.block", { class: "gap-u" },
-      h("h3.fl-h", `What will post · ${plural(comments.length, "comment")}`),
-      commentList(v, comments, (v.brief.decisions || []).length ? "No comments yet. Each call you answer drafts one here." : "No comments. Nothing in this change needed one.")),
-    h("div.block", { class: "gap-u" },
-      h("label.fl-h", { for: "summary" }, "Summary"),
-      box),
-    h("div.row", { class: "mid gap-m" },
-      postBtn,
-      h("span.small.muted", `Posts to GitHub on ${sha}${inline ? `, with ${plural(inline, "inline comment")}` : ""}. `,
-        h("span.kbd", MOD), " ", h("span.kbd", "Enter"), " picks the suggested verdict; ", h("span.kbd", "Enter"), " again posts it.")),
-    h("div.small.muted", "When the author pushes, Docket reads it again and brings you only what changed."));
+      btn("APPROVE", "Approve", locked, locked && "locked")),
+    locked && h("div.bar-locks.small", reason(v, d.locks[0])),
+    box,
+    h("details.bar-out",
+      h("summary", h("span.small", `${plural(comments.length, "comment")}${warns.length ? ` · ${plural(warns.length, "warning")}` : ""}`)),
+      h("div.bar-pop",
+        locked && h("div.locks", h("div.small", "Approve unlocks when none of these remain:"),
+          h("ul.small", d.locks.map((l) => h("li", reason(v, l))))),
+        warns.length > 0 && h("ul.small.muted.warns", warns.map((w) => h("li", reason(v, w)))),
+        h("h3.fl-h", `What will post · ${plural(comments.length, "comment")}`),
+        commentList(v, comments, (v.brief.decisions || []).length ? "No comments yet. Each call you answer drafts one here." : "No comments. Nothing in this change needed one."),
+        h("p.small.muted", `Posts to GitHub on ${sha}${inline ? `, with ${plural(inline, "inline comment")}` : ""}.`))),
+    postBtn);
 }
 
 // reason makes a lock or warning lead to the decision behind it.
@@ -557,39 +620,25 @@ function posted(S, v) {
   const next = nextItem(S);
   const sha = v.posted.sha ? v.posted.sha.slice(0, 7) : "";
   return [
-    h("div.label", "Posted"),
-    h("div", h("b", STAMPED[v.posted.event] || "Posted"), ` ${ago(v.posted.at)}${sha ? ` on ${sha}` : ""}. `,
+    h("div.bar-done",
+      h("b", STAMPED[v.posted.event] || "Posted"), ` ${ago(v.posted.at)}${sha ? ` on ${sha}` : ""}. `,
       v.posted.url && h("a", { href: v.posted.url, target: "_blank", rel: "noreferrer", onclick: openExternal }, "See it on GitHub")),
-    next
-      ? h("div.block", { class: "gap-s" },
-        h("div.label", "Next up"),
-        h("div.small", h("span.mono", `${next.pr.owner}/${next.pr.repo} #${next.pr.number}`), next.mine ? " · yours" : ""),
-        h("div", { class: "strong" }, next.pr.title),
-        h("div.small.text-2", next.why),
-        h("div.row", { class: "mid gap-m" }, h("a.btn.primary", { href: itemHref(next) }, `${next.action} · ${next.minutes} min →`), h("span.small.muted", h("span.kbd", "n"), " opens it")))
-      : h("div.block", { class: "gap-s" }, h("div", { class: "strong" }, "Nothing else to do"), h("a.btn", { href: "#/" }, "Back to your inbox")),
     h("button.btn.quiet.small", { onclick: () => { S.repost = v.key; refresh(true); } }, "Post another review"),
+    h("span.grow"),
+    next
+      ? h("div.bar-next",
+        h("div.small.text-2", "Next up · ", h("span.mono", `${next.pr.owner}/${next.pr.repo} #${next.pr.number}`), next.mine ? " · yours" : ""),
+        h("div.bar-next-t", next.pr.title))
+      : h("span.small.muted", "Nothing else to do"),
+    next ? h("a.btn.red", { href: itemHref(next), title: "n opens it" }, `${next.action} · ${next.minutes} min →`) : h("a.btn", { href: "#/" }, "Back to your inbox"),
   ];
 }
 
-// --- the foot of the page -----------------------------------------------------------------
+// --- what is behind More --------------------------------------------------------------------
 function aboutRead(v) {
   const took = v.readTookSeconds ? ` in ${Math.max(1, Math.round(v.readTookSeconds / 60))} min` : "";
-  return h("footer.doc-foot",
-    h("span.small.muted", `Read by ${v.agent || "the agent"}${v.model && v.model !== v.agent ? ` (${v.model})` : ""}${took}, ${ago(v.readAt)}, at `, h("span.mono", (v.readSha || "").slice(0, 7)), `. About ${Math.max(v.summary.minutes || 0, 1)} min of your time.`,
-      v.isolation === "soft" ? " It used its own tools, so Docket's directory limits were not enforced." : ""),
-    h("button.btn.quiet.small", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again"));
-}
-
-function keysLine(S, v) {
-  const open = (v.brief.decisions || []).some((d) => !isDone(v, d.id));
-  return h("div.keys-line",
-    (v.brief.decisions || []).length > 0 && h("span", h("span.kbd", "1"), "–", h("span.kbd", "9"), " answer the one in view"),
-    lastAnswer && lastAnswer.key === v.key && h("span", h("span.kbd", "z"), " take it back"),
-    open && h("span", h("span.kbd", "u"), ` next open ${W.decisions}`),
-    h("span", h("span.kbd", "s"), ` ${W.signoff.toLowerCase()}`),
-    h("span", h("span.kbd", MOD), " ", h("span.kbd", "Enter"), " pick the verdict"),
-    h("span", h("span.kbd", "?"), " all keys"));
+  return h("p.small.muted", `Read by ${v.agent || "the agent"}${v.model && v.model !== v.agent ? ` (${v.model})` : ""}${took}, ${ago(v.readAt)}, at `, h("span.mono", (v.readSha || "").slice(0, 7)), `. About ${Math.max(v.summary.minutes || 0, 1)} min of your time.`,
+    v.isolation === "soft" ? " It used its own tools, so Docket's directory limits were not enforced." : "");
 }
 
 // nextItem is the first thing in the inbox to do after this review: the
