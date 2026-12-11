@@ -667,7 +667,6 @@ table.reg.repos tr.is-off td.mono { text-decoration: line-through; color: var(--
 .dec-kick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u); }
 .dec-n { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; background: var(--ink); color: var(--on-ink); font: 600 13px/1 var(--mono); }
 .dec-hl { font: 700 21px/1.3 var(--body); color: var(--text); }
-.dec-title { font-weight: 600; color: var(--text); }
 .dec-detail { color: var(--text-2); }
 .evs { display: flex; flex-direction: column; gap: 2px; }
 .ev > summary, .ev.flat { display: flex; flex-wrap: wrap; align-items: center; gap: var(--u); }
@@ -718,13 +717,96 @@ table.reg.repos tr.is-off td.mono { text-decoration: line-through; color: var(--
 .out-body { white-space: pre-wrap; font-size: 14px; }
 .attach { display: flex; flex-direction: column; gap: 4px; padding-top: var(--u); border-top: 1px dashed var(--hair); }
 
-.doc-foot { padding-top: calc(var(--u) * 2); border-top: 1px solid var(--hair); font-size: 13px; color: var(--text-3); }
 /* every key, on a card over the page */
 .keys-help { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: calc(var(--u) * 2); background: color-mix(in srgb, var(--film) 80%, transparent); }
 .keys-card { width: min(560px, 100%); max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column; gap: calc(var(--u) * 2); padding: calc(var(--u) * 3); background: var(--sheet); border: var(--heavy) solid var(--ink); }
 .keys-card dl { display: grid; grid-template-columns: auto 1fr; gap: var(--u) calc(var(--u) * 2); margin: var(--u) 0 0; }
 .keys-card dd { margin: 0; }
-.keys-line { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--u) calc(var(--u) * 2); font-size: 12.5px; color: var(--text-2); }
+
+/* --- the review on one screen ----------------------------------------------------------
+   The brief on the left keeps to the window and scrolls on its own; the right
+   column is only what needs you; sign-off is a bar pinned to the foot. */
+.page.rv-page { max-width: 1440px; padding-top: 0; padding-bottom: 0; }
+.rv-page .pr-top { margin-bottom: var(--u); }
+.rv-page .doc-banners { margin-bottom: calc(var(--u) * 1.5); }
+.rv { --rv-top: 64px; --rv-bar: 76px; display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); align-items: start; background: var(--sheet); border: var(--line) solid var(--ink); }
+.rv-brief {
+  position: sticky; top: var(--rv-top); max-height: calc(100vh - var(--rv-top) - var(--rv-bar)); overflow-y: auto;
+  display: flex; flex-direction: column; gap: calc(var(--u) * 2); padding: calc(var(--u) * 2.5) calc(var(--u) * 3);
+  border-right: var(--line) solid var(--ink); font-size: 14px;
+}
+.rv-brief p { margin: 0; }
+.rv-brief .doc-head { gap: var(--u); }
+.rv-brief .doc-title { font-size: 21px; line-height: 1.25; }
+.rv-brief .doc-meta { font: 400 12px/1.3 var(--mono); gap: 4px calc(var(--u) * 1.5); }
+.rv-brief .doc-sec { gap: var(--u); padding-top: calc(var(--u) * 1.5); }
+.rv-brief .doc-sec.call { padding: calc(var(--u) * 1.25) calc(var(--u) * 1.75); border-width: 0 0 0 5px; }
+.rv-brief .call-word { font-size: 26px; }
+.rv-brief .call-why { font-size: 14px; }
+.rv-brief .doc-summary { font-size: 14px; line-height: 1.5; }
+.rv-brief .sec-h { font-size: 10.5px; color: var(--text-2); }
+.rv-brief .claim > summary { display: block; min-height: 0; padding: 3px 0; font-size: 13.5px; }
+.rv-brief .claim > summary::before { vertical-align: middle; margin-right: var(--u); }
+.rv-brief .claim > summary > .stamp { margin-right: 6px; }
+.rv-brief .claim-ev { padding-left: 0; }
+.rv-brief .claims > li { border-bottom: 0; }
+.claims-held > summary { min-height: 28px; }
+.rv-brief .fl-group { gap: 2px; }
+.rv-brief .fl-group + .fl-group { margin-top: var(--u); }
+.rv-brief .fl-h { font-size: 12.5px; }
+.rv-brief .fl { padding: 4px 0; border-bottom: 0; }
+.rv-brief .fl-path { font-size: 12px; font-weight: 400; }
+.rv-brief .fl-why { margin-top: 0; font-size: 12.5px; }
+.risk-row { flex-direction: row !important; align-items: baseline; gap: calc(var(--u) * 1.25) !important; }
+.risk-row > .stamp { flex: none; }
+.rv-work { min-width: 0; align-self: stretch; margin-left: calc(var(--line) * -1); border-left: var(--line) solid var(--ink); display: flex; flex-direction: column; gap: calc(var(--u) * 3); padding: calc(var(--u) * 2.5) calc(var(--u) * 3.5) calc(var(--u) * 4); }
+.rv-sec { display: flex; flex-direction: column; gap: calc(var(--u) * 1.25); scroll-margin-top: var(--rv-top); }
+.calls-none { margin: 0; padding: calc(var(--u) * 1.5) calc(var(--u) * 2); border: var(--line) dashed var(--hair); color: var(--text-2); }
+.rv .dec { gap: var(--u); padding: calc(var(--u) * 2) calc(var(--u) * 2.25); scroll-margin-top: var(--rv-top); }
+.rv .dec-hl { font-size: 18px; }
+.rv .dec-detail { font-size: 14px; }
+.rv .dec-q { font-size: 15px; padding-top: calc(var(--u) * 0.75); }
+.rv .opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.rv .opt { grid-template-columns: 28px minmax(0, 1fr); align-items: start; gap: 4px var(--u); }
+.rv .opt > .stamp { grid-column: 2; justify-self: start; }
+.rd-why { margin: 0; font-size: 13.5px; color: var(--text-2); }
+.rd { scroll-margin-top: var(--rv-top); }
+.rd + .rd-why { margin-top: calc(var(--u) * 1.5); }
+
+/* More, in the top strip */
+.more { position: relative; }
+.more > summary { min-height: 0; display: inline; text-decoration: underline; text-underline-offset: 3px; }
+.more > summary::before, .more[open] > summary::before { content: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more-menu { position: absolute; right: 0; top: calc(100% + var(--u)); z-index: 6; width: 320px; display: flex; flex-direction: column; align-items: flex-start; gap: var(--u); padding: calc(var(--u) * 1.5); background: var(--sheet); border: var(--line) solid var(--ink); }
+
+/* sign-off: the bar */
+.rv-bar {
+  position: sticky; bottom: 0; z-index: 4; display: flex; align-items: center; gap: calc(var(--u) * 1.25); flex-wrap: wrap;
+  margin-top: -2px; padding: var(--u) calc(var(--u) * 1.5); background: var(--sheet); border: var(--line) solid var(--ink);
+}
+.rv-bar .verdicts { flex-wrap: nowrap; }
+.rv-bar .verdict { min-height: 40px; padding: 4px calc(var(--u) * 1.5); font-size: 13.5px; justify-content: center; }
+.rv-bar .verdict small { font-size: 9.5px; }
+.rv-bar .grow { flex: 1; }
+.bar-locks { max-width: 220px; }
+textarea.rv-note { flex: 1 1 220px; min-width: 180px; min-height: 40px; height: 40px; resize: none; transition: height 0.12s; }
+textarea.rv-note:focus { height: 120px; }
+.bar-out { position: relative; }
+.bar-out > summary::before, .bar-out[open] > summary::before { content: none; }
+.bar-out > summary { min-height: 40px; text-decoration: underline; text-underline-offset: 3px; display: flex; align-items: center; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.bar-pop { position: absolute; right: 0; bottom: calc(100% + var(--u) * 1.5); width: min(560px, 80vw); max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; gap: var(--u); padding: calc(var(--u) * 2); background: var(--sheet); border: var(--line) solid var(--ink); }
+.bar-done { font-size: 14px; }
+.bar-next { min-width: 0; text-align: right; }
+.bar-next-t { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 420px; }
+@media (prefers-reduced-motion: reduce) { .rv-note { transition: none; } }
+
+/* narrower than a laptop: one column again, the bar still pinned */
+@media (max-width: 960px) {
+  .rv { grid-template-columns: minmax(0, 1fr); }
+  .rv-brief { position: static; max-height: none; border-right: 0; border-bottom: var(--line) solid var(--ink); }
+  .rv-work { padding: calc(var(--u) * 2.5) calc(var(--u) * 2); }
+}
 
 @media (max-width: 720px) {
   .doc { padding: calc(var(--u) * 3) calc(var(--u) * 2); border-left: 0; border-right: 0; }
@@ -866,8 +948,3 @@ table.reg.lanes th:nth-child(4) { width: 120px; }
 }
 
 /* --- the risk: one level and what it rests on ------------------------------------ */
-.risk-line { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: var(--u) calc(var(--u) * 2); }
-.risk-lv { font: 900 32px/0.95 var(--lettering); color: var(--ink); text-transform: uppercase; }
-.risk-lv.h { color: var(--spot-ink); }
-.risk-line p { margin: 0; }
-@media (max-width: 720px) { .risk-line { grid-template-columns: auto minmax(0, 1fr); } .risk-line p { grid-column: 1 / -1; } }

@@ -213,7 +213,9 @@ function codeSpans(tokens, ranges) {
 // --- the whole file: every hunk, and the text between them --------------------------------
 
 const fileCache = new Map();
-function loadFile(key, path) {
+// loadFile is one changed file of a review: its hunks and, when Docket has
+// it, its text at the head that was read. Loads are shared.
+export function loadFile(key, path) {
   const k = key + "\n" + path;
   if (!fileCache.has(k)) fileCache.set(k, get(`/api/file?key=${encodeURIComponent(key)}&path=${encodeURIComponent(path)}`).catch((e) => { fileCache.delete(k); throw e; }));
   return fileCache.get(k);
