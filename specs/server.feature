@@ -105,15 +105,13 @@ Feature: Docket's local HTTP server and settings
         | a   | "pollSeconds"  | "120"  |
         | b   | "concurrency"  | "2"    |
         | c   | "runCode"      | "true" |
-        | e   | "tend"         | "auto" |
-        | f   | "selfReview"   | "auto" |
         | h   | "instructions" | ""     |
 
     @API-008 @api
     Example: The choices the Settings page offers
       Given the server with no saved settings
       When the state is fetched
-      Then its "notifyKinds" are "read, lane, activity, tend"
+      Then its "notifyKinds" are "read, lane, activity"
 
   Rule: R6 Docket checks GitHub at most every 30 seconds
     Always: a shorter interval is refused with status 400 and the error "check GitHub at most every 30 seconds"
@@ -150,29 +148,6 @@ Feature: Docket's local HTTP server and settings
       When "concurrency" 3 is posted to "/api/settings"
       And the state is fetched
       Then the config field "concurrency" is "3"
-
-  Rule: R8 The agent on the user's pull requests (tend) and self-review are each set to auto, ask or off
-
-    @API-012 @api
-    Scenario Outline: Tend and self-review modes
-      Given the server
-      When <field> <value> is posted to "/api/settings"
-      Then the status is <status>
-      And the error is <error>
-      Examples:
-        | row | field        | value       | status | error                                 |
-        | a   | "tend"       | "ask"       | 200    | ""                                    |
-        | b   | "tend"       | "off"       | 200    | ""                                    |
-        | c   | "tend"       | "sometimes" | 400    | "tend must be auto, ask or off"       |
-        | d   | "selfReview" | "ask"       | 200    | ""                                    |
-        | e   | "selfReview" | "sometimes" | 400    | "selfReview must be auto, ask or off" |
-
-    @API-013 @api
-    Example: A saved tend mode is what the state shows
-      Given the server
-      When "tend" "ask" is posted to "/api/settings"
-      And the state is fetched
-      Then the config field "tend" is "ask"
 
   Rule: R10 Standing instructions are saved without surrounding space, and are kept to 4000 characters
     Always: longer instructions are refused with status 400 and the error "keep standing instructions under 4000 characters; these are " followed by their length
@@ -227,7 +202,7 @@ Feature: Docket's local HTTP server and settings
         | d   | "not a repo"                      | 400    |
         | e   | "acme/ledger/extra"               | 400    |
 
-  Rule: R13 Each repository can override run-code, tend and self-review, and "default" clears an override
+  Rule: R13 Each repository can override run-code, and "default" clears an override
     Always: the repository list shows "default" for a setting the repository does not override
     Always: a setting left out of a change is kept
 
@@ -238,32 +213,27 @@ Feature: Docket's local HTTP server and settings
       Then the status is 400
       And the error is <error>
       Examples:
-        | row | field     | value       | error                                    |
-        | a   | "runCode" | "maybe"     | "runCode must be default, on or off"     |
-        | b   | "tend"    | "sometimes" | "tend must be default, auto, ask or off" |
-        | c   | "self"    | "maybe"     | "self must be default, auto, ask or off" |
+        | row | field     | value   | error                                |
+        | a   | "runCode" | "maybe" | "runCode must be default, on or off" |
 
     @API-022 @api
     Example: Overrides show in the repository list
       Given the server
-      When "runCode" "off", "tend" "ask" and "self" "off" are posted to "/api/repo" for repository "acme/ledger"
+      When "runCode" "off" is posted to "/api/repo" for repository "acme/ledger"
       Then the status is 200
       And the repository list row "acme/ledger" has "runCode" "off"
-      And it has "tend" "ask"
-      And it has "self" "off"
       And the row "acme/web-app" has "runCode" "default"
 
     @API-023 @api
     Example: A setting left out is kept
-      Given the server with "tend" "ask" posted to "/api/repo" for repository "acme/ledger"
-      When "self" "off" is posted to "/api/repo" for repository "acme/ledger"
-      Then the repository list row "acme/ledger" has "tend" "ask"
-      And it has "self" "off"
+      Given the server with "runCode" "off" posted to "/api/repo" for repository "acme/ledger"
+      When "off" false is posted to "/api/repo" for repository "acme/ledger"
+      Then the repository list row "acme/ledger" has "runCode" "off"
 
     @API-024 @api
     Example: Back to the defaults leaves nothing behind
-      Given the server with "tend" "ask" posted to "/api/repo" for repository "acme/unknown"
-      When "tend" "default" is posted to "/api/repo" for repository "acme/unknown"
+      Given the server with "runCode" "off" posted to "/api/repo" for repository "acme/unknown"
+      When "runCode" "default" is posted to "/api/repo" for repository "acme/unknown"
       Then the status is 200
       And the repository list has no row "acme/unknown"
 
@@ -313,44 +283,33 @@ Feature: Docket's local HTTP server and settings
         | c   | "acme/ledger"   |
 
     @API-029 @api
-    Example: Pasting one of the user's own pull requests starts its self-review
+    Example: Pasting one of the user's own pull requests lists it with their own, unread
       Given the server, signed in as "devenjarvis", who wrote "acme/payments-api#4140"
       When the reference "acme/payments-api#4140" is posted to "/api/add"
       Then the status is 200
       And the "key" field is "acme/payments-api#4140"
-      And the inbox row "acme/payments-api#4140" has status "Self-reviewing"
+      And the agent has read "acme/payments-api#4140" 0 times
 
-    @API-030 @api
-    Example: Pasting one of the user's own where self-review is off
-      Given the server with "self" "off" posted to "/api/repo" for repository "acme/payments-api"
-      When the reference "acme/payments-api#4140" is posted to "/api/add"
-      Then the status is 400
-      And the error is "self-review is off for this repository: change it in Settings, under Policy"
-
-  Rule: R16 Snoozing puts a row under Waiting on others until the pull request changes or until tomorrow morning, and waking brings it back
+  Rule: R16 Snoozing puts a row under Waiting on others until the pull request changes, and waking brings it back
     Always: a snoozed row has band "waiting", status "Snoozed" and its snooze kind in "snoozed"
     Not: a snooze of a pull request that is not in the inbox is kept
 
     @API-031 @api
-    Scenario Outline: Snoozing a row
-      Given the server, whose inbox row "acme/ledger#318" has band "closer"
-      When "acme/ledger#318" is snoozed with kind <kind>
+    Example: Snoozing a row
+      Given the server, whose inbox row "acme/ledger#318" has band "needs-you"
+      When "acme/ledger#318" is snoozed with kind "change"
       Then the status is 200
       And the inbox row "acme/ledger#318" has band "waiting"
       And it has status "Snoozed"
-      And it has snoozed <kind>
-      And it has why <why>
-      Examples:
-        | row | kind       | why                                             |
-        | a   | "change"   | "Snoozed until it has new commits or comments." |
-        | b   | "tomorrow" | "Snoozed until tomorrow morning."               |
+      And it has snoozed "change"
+      And it has why "Snoozed until it has new commits or comments."
 
     @API-032 @api
     Example: Waking a snoozed row
       Given the server, whose inbox row "acme/ledger#318" is snoozed with kind "change"
       When "acme/ledger#318" is snoozed with kind ""
       Then the status is 200
-      And the inbox row "acme/ledger#318" has band "closer"
+      And the inbox row "acme/ledger#318" has band "needs-you"
       And it has snoozed ""
 
     @API-033 @api
@@ -360,9 +319,10 @@ Feature: Docket's local HTTP server and settings
       Then the status is 400
       And the error is <error>
       Examples:
-        | row | key               | kind      | error                                       |
-        | a   | "acme/ledger#318" | "forever" | "snooze until it changes or until tomorrow" |
-        | b   | "acme/nope#1"     | "change"  | "no such pull request in the inbox"         |
+        | row | key               | kind       | error                               |
+        | a   | "acme/ledger#318" | "forever"  | "snooze until it changes"           |
+        | b   | "acme/nope#1"     | "change"   | "no such pull request in the inbox" |
+        | c   | "acme/ledger#318" | "tomorrow" | "snooze until it changes"           |
 
     @API-034 @api
     Example: Waking a pull request that is not snoozed
