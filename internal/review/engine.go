@@ -22,7 +22,6 @@ import (
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
-	"github.com/devenjarvis/docket/internal/rules"
 )
 
 // Engine owns every review.
@@ -44,16 +43,12 @@ type Engine struct {
 	// self-reviews the user's own pull requests there on every new head,
 	// when the user asks, or never.
 	SelfMode func(repo string) string
-	Rules    *rules.Store
 	Hub      *Hub
 	// Agent returns the command that starts the user's ACP agent and its
 	// display name; an empty command means none is set up.
 	Agent func() (command, name string)
 	// RunCode reports whether the agent may execute a repository's code.
 	RunCode func(repo string) bool
-	// Floors, when set, returns a repository's floor rules (see
-	// config.Config.FloorRules). Unset means none.
-	Floors func(repo string) []model.FloorRule
 	// Instructions, when set, returns the user's standing instructions for
 	// every reading session.
 	Instructions func() string
@@ -94,9 +89,9 @@ type Engine struct {
 }
 
 // New loads saved reviews from home.
-func New(home string, ghc gh.Client, prep repo.Preparer, rs *rules.Store) *Engine {
+func New(home string, ghc gh.Client, prep repo.Preparer) *Engine {
 	e := &Engine{
-		Home: home, GH: ghc, Prep: prep, Rules: rs, Hub: NewHub(),
+		Home: home, GH: ghc, Prep: prep, Hub: NewHub(),
 		reviews: map[string]*model.Review{}, diffs: map[string][]diff.File{},
 		queue: make(chan string, 256), queued: map[string]bool{}, sweeping: map[string]bool{},
 		cancels: map[string]context.CancelFunc{}, tending: map[string]bool{},
@@ -159,12 +154,6 @@ func (e *Engine) notify(kind, title, body, key string) {
 func fix(r *model.Review) {
 	if r.Answers == nil {
 		r.Answers = map[string]model.Answer{}
-	}
-	if r.Seconds == nil {
-		r.Seconds = map[string]int{}
-	}
-	if r.Audited == nil {
-		r.Audited = map[string]bool{}
 	}
 }
 
@@ -541,15 +530,15 @@ type Summary struct {
 	Activity  string   `json:"activity,omitempty"`
 	Decisions int      `json:"decisions"`
 	Answered  int      `json:"answered"`
-	// NeedLines is the changed lines in judgment sections; TotalLines is
-	// every changed line.
-	NeedLines  int    `json:"needLines"`
-	TotalLines int    `json:"totalLines"`
-	Minutes    int    `json:"minutes"`
-	Contra     int    `json:"contradicted"`
-	HasContext bool   `json:"hasContext"`
-	Pushed     bool   `json:"pushed"`
-	Lane       string `json:"lane"`
+	// Read counts the files the brief marks for a person to read, and
+	// TotalLines every changed line.
+	Read       int `json:"read"`
+	TotalLines int `json:"totalLines"`
+	// Minutes is the brief's estimate of the reviewer's time.
+	Minutes int    `json:"minutes"`
+	Contra  int    `json:"contradicted"`
+	Pushed  bool   `json:"pushed"`
+	Lane    string `json:"lane"`
 	// Reread is true when the brief is a read after the author pushed, with
 	// the reviewer's earlier answers carried over.
 	Reread bool `json:"reread"`
@@ -608,25 +597,17 @@ func summarize(r *model.Review) Summary {
 				}
 			}
 		}
-		total := 0
-		for _, sec := range b.Sections {
-			total += sec.Lines
-			if sec.Kind == model.Judgment {
-				s.NeedLines += sec.Lines
-				s.Minutes += sec.Minutes
-			} else if sec.Kind == model.Skim {
-				s.Minutes += sec.Minutes
+		s.Minutes = b.Minutes
+		for _, f := range b.Files {
+			if f.Look == model.LookRead {
+				s.Read++
 			}
-		}
-		if total > 0 {
-			s.TotalLines = total
 		}
 		for _, c := range b.Claims {
 			if c.Status == model.Contradicted {
 				s.Contra++
 			}
 		}
-		s.HasContext = b.Context != nil
 		s.Reread = b.Since != nil
 	}
 	switch {
@@ -638,7 +619,7 @@ func summarize(r *model.Review) Summary {
 		s.Lane = "reading"
 	case s.Decisions > 0:
 		s.Lane = "judgment"
-	case s.NeedLines > 0:
+	case s.Read > 0:
 		s.Lane = "skim"
 	default:
 		s.Lane = "clear"
@@ -738,21 +719,17 @@ func fileDiff(f diff.File, hunks []diff.Hunk) FileDiff {
 		Additions: f.Additions, Deletions: f.Deletions, Hunks: hunks}
 }
 
-// View is one review with its diffs cut to what each section and decision
-// points at.
+// View is one review with the diff of the lines each decision points at,
+// and every changed file's counts.
 type View struct {
 	model.Review
-	Key      string                `json:"key"`
-	Summary  Summary               `json:"summary"`
-	Sections map[string][]FileDiff `json:"sectionDiffs"`
-	Hot      map[string][]FileDiff `json:"hotDiffs"`
-	// Loose is every changed line no part of the brief prints, even as
-	// context, with a few lines around it. The validator makes sure every
-	// file is in a part, not every line, so without this a line could
-	// appear nowhere.
-	Loose  []FileDiff            `json:"looseDiffs"`
-	Rules  map[string]model.Rule `json:"rules"`
-	OutDir string                `json:"outDir"`
+	Key     string                `json:"key"`
+	Summary Summary               `json:"summary"`
+	Hot     map[string][]FileDiff `json:"hotDiffs"`
+	// Files is every file in the diff, without its hunks: its path, status
+	// and counts.
+	Files  []FileDiff `json:"files"`
+	OutDir string     `json:"outDir"`
 	// FullText says whether File can show the lines around a change.
 	FullText bool `json:"fullText"`
 }
@@ -793,8 +770,6 @@ func (e *Engine) get(key string) (*model.Review, bool) {
 	// the live review's maps and slices keep changing: copy those too.
 	cp := *r
 	cp.Answers = maps.Clone(r.Answers)
-	cp.Seconds = maps.Clone(r.Seconds)
-	cp.Audited = maps.Clone(r.Audited)
 	cp.Notes = slices.Clone(r.Notes)
 	cp.Asks = slices.Clone(r.Asks)
 	return &cp, true
@@ -806,7 +781,7 @@ func (e *Engine) Get(key string) (*View, bool) {
 	if !ok {
 		return nil, false
 	}
-	v := &View{Review: *r, Key: key, Summary: summarize(r), Sections: map[string][]FileDiff{}, Hot: map[string][]FileDiff{}, Rules: map[string]model.Rule{}}
+	v := &View{Review: *r, Key: key, Summary: summarize(r), Hot: map[string][]FileDiff{}, Files: []FileDiff{}}
 	pr := r.PR
 	if r.ReadSHA != "" {
 		pr.HeadSHA = r.ReadSHA
@@ -814,42 +789,15 @@ func (e *Engine) Get(key string) (*View, bool) {
 	v.OutDir = repo.Layout(e.Home, pr).Out
 	_, v.FullText = e.Prep.(repo.Shower)
 	files := e.files(r)
+	for _, f := range files {
+		v.Files = append(v.Files, fileDiff(f, nil))
+	}
 	if b := r.Brief; b != nil {
-		for _, s := range b.Sections {
-			for _, fr := range s.Files {
-				if f, ok := diff.Find(files, fr.Path); ok {
-					v.Sections[s.ID] = append(v.Sections[s.ID], fileDiff(f, diff.Slice(f, fr.Ranges, 3)))
-				}
-			}
-		}
-		for _, f := range files {
-			var shown [][]diff.Hunk
-			for _, s := range b.Sections {
-				for _, fd := range v.Sections[s.ID] {
-					if fd.Path == f.Path {
-						shown = append(shown, fd.Hunks)
-					}
-				}
-			}
-			if hs := diff.Uncovered(f, shown, 3); hs != nil && !f.Binary {
-				v.Loose = append(v.Loose, fileDiff(f, hs))
-			}
-		}
 		for _, d := range b.Decisions {
 			for _, fr := range d.Hot {
 				if f, ok := diff.Find(files, fr.Path); ok {
 					v.Hot[d.ID] = append(v.Hot[d.ID], fileDiff(f, diff.Mark(diff.Slice(f, fr.Ranges, 4), fr.Ranges)))
 				}
-			}
-			if d.Rule != "" {
-				if rule, ok := e.Rules.Get(d.Rule); ok {
-					v.Rules[d.Rule] = rule
-				}
-			}
-		}
-		for _, h := range b.RuleHits {
-			if rule, ok := e.Rules.Get(h.Rule); ok {
-				v.Rules[h.Rule] = rule
 			}
 		}
 	}
@@ -874,16 +822,7 @@ func (e *Engine) SetAnswer(key, decision string, a model.Answer) error {
 		e.mu.Unlock()
 		return errors.New("no such decision")
 	}
-	prev := r.Answers[decision]
 	a.At = time.Now()
-	// The reviewer acting on a rule's finding is itself a verdict on the
-	// rule, until they say otherwise.
-	if a.Feedback == "" {
-		a.Feedback = prev.Feedback
-	}
-	if a.Feedback == "" && d.Rule != "" && d.Rule != "repo" && a.Option != "" {
-		a.Feedback = "useful"
-	}
 	if a.Option == "" {
 		delete(r.Answers, decision)
 	} else {
@@ -892,71 +831,9 @@ func (e *Engine) SetAnswer(key, decision string, a model.Answer) error {
 	if r.Status == "posted" {
 		r.Status = "ready"
 	}
-	rule := d.Rule
-	repoName := r.PR.Owner + "/" + r.PR.Repo
 	e.save(r)
 	e.mu.Unlock()
-
-	if rule != "" && rule != "repo" {
-		e.Rules.Record(rule, prev.Feedback, a.Feedback)
-		if a.Feedback != prev.Feedback {
-			e.applyFeedback(rule, repoName, a.Feedback)
-		}
-	}
 	return nil
-}
-
-// applyFeedback changes the rule itself when the reviewer says it should not
-// have stopped them: "not here" exempts this repository, "stop" retires it.
-func (e *Engine) applyFeedback(id, repoName, fb string) {
-	rule, ok := e.Rules.Get(id)
-	if !ok {
-		return
-	}
-	switch fb {
-	case "not-here":
-		if rule.Scope == "everywhere" && !contains(rule.Except, repoName) {
-			rule.Except = append(rule.Except, repoName)
-			_, _ = e.Rules.Save(rule, "you said it does not hold in "+repoName)
-		}
-	case "stop":
-		if rule.Status != "retired" {
-			rule.Status = "retired"
-			_, _ = e.Rules.Save(rule, "retired: you said to stop raising it")
-		}
-	}
-}
-
-// AddTime adds active seconds against a section or decision.
-func (e *Engine) AddTime(key, id string, seconds int) {
-	if seconds <= 0 || seconds > 600 {
-		return
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	r := e.reviews[key]
-	if r == nil {
-		return
-	}
-	r.Seconds[id] += seconds
-	// Time is saved without waking the UI: it shows on the next fetch.
-	_ = config.WriteJSON(e.statePath(r.PR), r)
-}
-
-// Audit marks a mechanical or skim section as spot-checked by the reviewer.
-func (e *Engine) Audit(key, section string, done bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	r := e.reviews[key]
-	if r == nil {
-		return
-	}
-	if done {
-		r.Audited[section] = true
-	} else {
-		delete(r.Audited, section)
-	}
-	e.save(r)
 }
 
 // SetNotes replaces the reviewer's free comments.

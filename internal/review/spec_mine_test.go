@@ -18,14 +18,11 @@ import (
 
 	"github.com/devenjarvis/brine/packages/brine"
 	"github.com/devenjarvis/docket/internal/acp/acptest"
-	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/demo"
-	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/specs"
 )
 
@@ -320,12 +317,7 @@ func (w *mineWorld) start(branches bool) {
 	w.home = home
 	t.Setenv("DOCKET_HOME", home)
 	t.Setenv("DOCKET_DEMO_STEP_MS", "1")
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	demo.Seed(home, rs)
-	eng := review.New(home, w.gh, demo.Checkout{Home: home}, rs)
+	eng := newSeededEngine(t, home, w.gh, demo.Checkout{Home: home})
 	self, _ := os.Executable()
 	eng.Agent = func() (string, string) {
 		w.mu.Lock()
@@ -1325,10 +1317,8 @@ func TestMINE_030(t *testing.T) {
 }
 
 // mineSelfReady starts a world with a ready self-review of key, in auto mode,
-// read by the demo agent: acme/payments-api#4140 reads with two findings and
-// no risk. (The demo's #4127 is rated high risk with a way to lower it, so it
-// would also get a risk finding; mineSelfStaged gives a set of findings
-// exactly.)
+// read by the demo agent: acme/payments-api#4140 reads with two findings.
+// (mineSelfStaged gives a set of findings exactly.)
 func mineSelfReady(t *testing.T, key string, branches bool) *mineWorld {
 	t.Helper()
 	w := newMineWorld(t, "devenjarvis")
@@ -1342,8 +1332,8 @@ func mineSelfReady(t *testing.T, key string, branches bool) *mineWorld {
 
 // mineSelfStaged starts a world with a ready self-review of key whose brief
 // has exactly the findings ids, each offering Fix first, Note for reviewers
-// and Fine as is, and no risk. It is read through the staged agent of the
-// risk examples; the world it returns has no poller of its own to drive.
+// and Fine as is, and no risk. It is read through the staged agent of
+// MINE-041; the world it returns has no poller of its own to drive.
 func mineSelfStaged(t *testing.T, key string, ids ...string) *mineWorld {
 	t.Helper()
 	rw := newMineRiskWorld(t, false)
@@ -1385,7 +1375,7 @@ func TestMINE_031(t *testing.T) {
 	const key = "acme/payments-api#4127"
 	var w *mineWorld
 	var d *review.Draft
-	brine.Scenario(t, specs.MINE_031, "3727", brine.NewSteps().
+	brine.Scenario(t, specs.MINE_031, "6540", brine.NewSteps().
 		Given("a ready self-review with findings {findings}, {text} and {text2}", func(s *brine.Step) {
 			w = mineSelfStaged(t, key, s.Str("findings"), s.Str("text"), s.Str("text2"))
 			mineFindings(t, w, key, []string{s.Str("findings"), s.Str("text"), s.Str("text2")})
@@ -1412,9 +1402,6 @@ func TestMINE_031(t *testing.T) {
 		}).
 		And("the draft has {locks} locks", func(s *brine.Step) {
 			s.Equal(len(d.Locks), s.Int("locks"))
-		}).
-		And("the draft includes the receipt {receipt}", func(s *brine.Step) {
-			s.Equal(mineYes(d.IncludeReceipt || d.ReceiptMarkdown != ""), s.Str("receipt"))
 		}).
 		And("the queue row counts {fix} fix and {note} note", func(s *brine.Step) {
 			v, _ := w.eng.Get(key)
@@ -1481,7 +1468,7 @@ func TestMINE_033(t *testing.T) {
 // MINE-034: Verdicts on a self-review
 func TestMINE_034(t *testing.T) {
 	const key = "acme/payments-api#4140"
-	brine.ScenarioRows(t, specs.MINE_034, "1a08", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.MINE_034, "0105", func(row *brine.RowSpec) *brine.Steps {
 		var w *mineWorld
 		var err error
 		return brine.NewSteps().
@@ -1512,17 +1499,17 @@ func TestMINE_035(t *testing.T) {
 	var w *mineWorld
 	var posted gh.ReviewInput
 	var text string
-	brine.Scenario(t, specs.MINE_035, "558f", brine.NewSteps().
+	brine.Scenario(t, specs.MINE_035, "c651", brine.NewSteps().
 		Given("a ready self-review with {text} answered Note for reviewers with {text2}", func(s *brine.Step) {
 			w = mineSelfReady(t, key, false)
 			w.answer(key, s.Str("text"), model.Ask, s.Str("text2"))
 		}).
-		When("I post it with event {event} and the receipt asked for", func(s *brine.Step) {
+		When("I post it with event {event}", func(s *brine.Step) {
 			d, err := w.eng.Compose(key, true)
 			if err != nil {
 				t.Fatalf("compose: %v", err)
 			}
-			if _, err := w.eng.Post(context.Background(), key, review.PostInput{Event: s.Str("event"), Body: d.Body, Comments: d.Comments, Receipt: true}); err != nil {
+			if _, err := w.eng.Post(context.Background(), key, review.PostInput{Event: s.Str("event"), Body: d.Body, Comments: d.Comments}); err != nil {
 				t.Fatalf("post: %v", err)
 			}
 			w.gh.mu.Lock()
@@ -1542,9 +1529,6 @@ func TestMINE_035(t *testing.T) {
 		}).
 		And("its text contains {contains}", func(s *brine.Step) {
 			s.Contains(text, s.Str("contains"))
-		}).
-		And("its text contains {contains} {times} times", func(s *brine.Step) {
-			s.Equal(strings.Count(text, s.Str("contains")), s.Int("times"))
 		}).
 		And("its text contains {contains} {times} times", func(s *brine.Step) {
 			s.Equal(strings.Count(text, s.Str("contains")), s.Int("times"))
@@ -1789,8 +1773,10 @@ func mineAgentReply(prompt string) string {
 	return "done"
 }
 
+// mineStage is the brief.json the agent writes for one head (built by
+// signDoc) and the diff the checkout gives.
 type mineStage struct {
-	brief *model.Brief
+	raw   []byte
 	patch string
 }
 
@@ -1816,8 +1802,7 @@ func (p *mineStagePrep) Prepare(_ context.Context, pr model.PR) (repo.Workspace,
 			return repo.Workspace{}, "", err
 		}
 	}
-	raw, _ := json.Marshal(st.brief)
-	if err := os.WriteFile(filepath.Join(filepath.Dir(ws.Out), mineStaged), raw, 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(filepath.Dir(ws.Out), mineStaged), st.raw, 0o644); err != nil {
 		return repo.Workspace{}, "", err
 	}
 	return ws, st.patch, nil
@@ -1836,7 +1821,7 @@ var mineEffects = map[string]string{"a": model.Blocking, "b": model.Ask, "c": mo
 // mineFinding is a finding offering the options named.
 func mineFinding(t *testing.T, id string, line int, options []string) model.Decision {
 	t.Helper()
-	d := model.Decision{ID: id, Section: "s1", Title: "Finding " + id + " holds.", Headline: "Finding " + id,
+	d := model.Decision{ID: id, Title: "Finding " + id + " holds.", Headline: "Finding " + id,
 		Detail: "The code does something worth a look.", Question: "What do you do about it?",
 		Anchor:   model.Anchor{Path: "src/a.go", Line: line},
 		Hot:      []model.FileRange{{Path: "src/a.go", Ranges: [][2]int{{line, line}}}},
@@ -1855,15 +1840,14 @@ func mineFinding(t *testing.T, id string, line int, options []string) model.Deci
 	return d
 }
 
+// mineBrief is the brief over minePatch; signDoc writes it as brief.json,
+// with src/a.go to read and, for the sections-era brief, in one judgment
+// section.
 func mineBrief(decs ...model.Decision) *model.Brief {
 	return &model.Brief{
 		Summary:   "The change.",
 		Claims:    []model.Claim{{ID: "c1", Text: "It does what it says.", Status: model.Proved, Evidence: "Ran the tests."}},
-		Sections:  []model.Section{{ID: "s1", Title: "The change", Kind: model.Judgment, Why: "It changes behaviour.", Minutes: 1, Files: []model.FileRange{{Path: "src/a.go"}}}},
 		Decisions: decs,
-		RuleHits:  []model.RuleHit{},
-		Uncovered: []string{},
-		Work:      []model.WorkItem{{Did: "Ran the tests", Result: "pass"}},
 	}
 }
 
@@ -1871,12 +1855,12 @@ func mineBrief(decs ...model.Decision) *model.Brief {
 // that Docket would accept it.
 func (p *mineStagePrep) stageRead(t *testing.T, key, head string, b *model.Brief) {
 	t.Helper()
-	cp := *b
-	if probs := brief.Validate(&cp, diff.Parse(minePatch), map[string]bool{}); len(probs) > 0 {
+	raw := signDoc(t, b, minePatch, nil)
+	if probs := checkStaged(t, raw, minePatch); len(probs) > 0 {
 		t.Fatalf("setup: the staged brief for %s@%s would be refused: %q", key, head, probs)
 	}
 	p.mu.Lock()
-	p.stages[key+"@"+head] = mineStage{brief: b, patch: minePatch}
+	p.stages[key+"@"+head] = mineStage{raw: raw, patch: minePatch}
 	p.mu.Unlock()
 }
 
@@ -1885,13 +1869,9 @@ func TestMINE_041(t *testing.T) {
 	const key = "acme/api#41"
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
 	fake := newMineGH("me")
 	prep := &mineStagePrep{home: home, stages: map[string]mineStage{}}
-	eng := review.New(home, fake, prep, rs)
+	eng := newEngine(t, home, fake, prep)
 	self, _ := os.Executable()
 	eng.Agent = func() (string, string) { return fmt.Sprintf("MINE_TEST_AGENT=1 %q", self), "test agent" }
 	eng.Inbox = fake
@@ -1957,8 +1937,8 @@ func TestMINE_041(t *testing.T) {
 		}))
 }
 
-// --- MINE R18: risk findings. The staged agent of MINE-041, logging every
-// prompt it gets so a test can count them. ---
+// --- The staged agent of MINE-041 in an engine that self-reviews every new
+// head, logging every prompt it gets. ---
 
 func init() {
 	if os.Getenv("MINE_RISK_AGENT") != "1" {
@@ -1993,13 +1973,14 @@ func newMineRiskWorld(t *testing.T, branches bool) *mineRiskWorld {
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
 	t.Setenv("DOCKET_DEMO_STEP_MS", "1")
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
 	w := &mineRiskWorld{t: t, gh: newMineGH("me"), prep: &mineStagePrep{home: home, stages: map[string]mineStage{}},
 		log: filepath.Join(t.TempDir(), "prompts.jsonl")}
-	eng := review.New(home, w.gh, w.prep, rs)
+	var eng *review.Engine
+	if branches {
+		eng = newSeededEngine(t, home, w.gh, w.prep)
+	} else {
+		eng = newEngine(t, home, w.gh, w.prep)
+	}
 	self, _ := os.Executable()
 	eng.Agent = func() (string, string) {
 		return fmt.Sprintf("MINE_RISK_AGENT=1 MINE_RISK_LOG=%q %q", w.log, self), "test agent"
@@ -2008,7 +1989,6 @@ func newMineRiskWorld(t *testing.T, branches bool) *mineRiskWorld {
 	eng.SelfMode = func(string) string { return review.SelfAuto }
 	eng.RunCode = func(string) bool { return false }
 	if branches {
-		demo.Seed(home, rs)
 		eng.Branches = demo.Checkout{Home: home}
 		eng.TendMode = func(string) string { return review.TendAsk }
 	} else {
@@ -2021,24 +2001,10 @@ func newMineRiskWorld(t *testing.T, branches bool) *mineRiskWorld {
 	return w
 }
 
-// riskProblems are the problems Docket would find with b's risk.
-func mineRiskProblems(t *testing.T, b *model.Brief) []string {
-	t.Helper()
-	raw, _ := json.Marshal(b)
-	var cp model.Brief
-	if err := json.Unmarshal(raw, &cp); err != nil {
-		t.Fatal(err)
-	}
-	return brief.CheckRisk(&cp, diff.Parse(minePatch), nil)
-}
-
 // stage sets the brief the agent writes for key at head, checking first that
-// both the brief and its risk would be accepted.
+// Docket would accept it.
 func (w *mineRiskWorld) stage(key, head string, b *model.Brief) {
 	w.t.Helper()
-	if probs := mineRiskProblems(w.t, b); len(probs) > 0 {
-		w.t.Fatalf("setup: the staged risk for %s@%s would be refused: %q", key, head, probs)
-	}
 	w.prep.stageRead(w.t, key, head, b)
 }
 
@@ -2063,350 +2029,4 @@ func (w *mineRiskWorld) read(key, head string) *review.View {
 		return ok && got.Status == "ready" && got.ReadSHA == head
 	})
 	return v
-}
-
-// prompts counts the prompts the agent got.
-func (w *mineRiskWorld) prompts() int {
-	b, err := os.ReadFile(w.log)
-	if err != nil {
-		return 0
-	}
-	return strings.Count(string(b), "\n")
-}
-
-// answer answers finding d of key with its option of the given effect. The
-// finding is a risk finding Docket adds, so the step that answers it asserts
-// it is there.
-func (w *mineRiskWorld) answer(s *brine.Step, key, d, effect string) {
-	w.t.Helper()
-	v, _ := w.eng.Get(key)
-	dec, ok := mineDecision(v, d)
-	s.Assert(ok, key+" has finding "+d+" to answer")
-	if !ok {
-		return
-	}
-	for _, o := range dec.Options {
-		if o.Effect == effect {
-			if err := w.eng.SetAnswer(key, d, model.Answer{Option: o.ID}); err != nil {
-				w.t.Fatalf("answer %s: %v", d, err)
-			}
-			return
-		}
-	}
-	s.Assert(false, d+" offers a "+effect+" option")
-}
-
-// mineRisk is the full risk with reversibility at level and the given ways;
-// nil for "not scored".
-func mineRisk(level string, ways ...model.Way) *model.Risk {
-	if level == model.NotScored {
-		return nil
-	}
-	r := riskFull()
-	r.Reversibility.Level = level
-	r.Ways = ways
-	return r
-}
-
-// mineWay is a way to lower the risk that brings axis to level.
-func mineWay(change, axis, level string) model.Way {
-	return model.Way{Change: change, Axis: axis, Level: level}
-}
-
-// mineDecision finds decision id in v's brief.
-func mineDecision(v *review.View, id string) (model.Decision, bool) {
-	if v == nil || v.Brief == nil {
-		return model.Decision{}, false
-	}
-	for _, d := range v.Brief.Decisions {
-		if d.ID == id {
-			return d, true
-		}
-	}
-	return model.Decision{}, false
-}
-
-// mineAnswerNames names each option effect the way the spec does.
-var mineAnswerNames = map[string]string{model.Blocking: "Fix first", model.Ask: "Note for reviewers", model.Accept: "Fine as is"}
-
-// mineComment is the comment of d's option named name ("Fix first", ...),
-// or a marker when d offers none.
-func mineComment(d model.Decision, name string) string {
-	for _, o := range d.Options {
-		if mineAnswerNames[o.Effect] == name {
-			return o.Comment
-		}
-	}
-	return "<no " + name + " option>"
-}
-
-// MINE-042: Which reads get risk findings
-func TestMINE_042(t *testing.T) {
-	brine.ScenarioRows(t, specs.MINE_042, "612f", func(row *brine.RowSpec) *brine.Steps {
-		const key = "acme/api#42"
-		var w *mineRiskWorld
-		var v *review.View
-		return brine.NewSteps().
-			Given("a {whose} pull request whose brief has {finding} finding, overall risk {risk} and {ways} ways to lower it, each bringing reversibility to {text}", func(s *brine.Step) {
-				w = newMineRiskWorld(t, false)
-				switch whose := s.Str("whose"); whose {
-				case "my own":
-					w.gh.addOwn(key)
-				case "someone's":
-					w.gh.addAssigned(key, "ben")
-				default:
-					t.Fatalf("no setup for %q", whose)
-				}
-				w.setHead(key, "h1")
-				var ways []model.Way
-				for i := 0; i < s.Int("ways"); i++ {
-					ways = append(ways, mineWay(fmt.Sprintf("Change %d.", i+1), model.Reversibility, s.Str("text")))
-				}
-				var decs []model.Decision
-				for i := 0; i < s.Int("finding"); i++ {
-					decs = append(decs, mineFinding(t, fmt.Sprintf("d%d", i+1), 5+i, []string{"a", "b", "c"}))
-				}
-				b := mineBrief(decs...)
-				b.Risk = mineRisk(s.Str("risk"), ways...)
-				w.stage(key, "h1", b)
-			}).
-			When("the pull request is read", func(s *brine.Step) {
-				v = w.read(key, "h1")
-			}).
-			Then("the review has {total} findings", func(s *brine.Step) {
-				s.Equal(len(v.Brief.Decisions), s.Int("total"))
-			}).
-			And("the agent is prompted {times} times", func(s *brine.Step) {
-				s.Equal(w.prompts(), s.Int("times"))
-			})
-	})
-}
-
-// MINE-043: What a risk finding says and offers
-func TestMINE_043(t *testing.T) {
-	const key = "acme/api#43"
-	w := newMineRiskWorld(t, false)
-	b := mineBrief()
-	var v *review.View
-	var d model.Decision
-	brine.Scenario(t, specs.MINE_043, "1a16", brine.NewSteps().
-		Given("my pull request whose brief rates reversibility {reversibility}, word {word}, why {why}", func(s *brine.Step) {
-			w.gh.addOwn(key)
-			w.setHead(key, "h1")
-			b.Risk = mineRisk(s.Str("reversibility"))
-			b.Risk.Reversibility.Word = s.Str("word")
-			b.Risk.Reversibility.Why = s.Str("why")
-		}).
-		And("one way to lower it: {text}, bringing reversibility to {text2}", func(s *brine.Step) {
-			b.Risk.Ways = []model.Way{mineWay(s.Str("text"), model.Reversibility, s.Str("text2"))}
-			w.stage(key, "h1", b)
-		}).
-		When("the pull request is read", func(s *brine.Step) {
-			v = w.read(key, "h1")
-		}).
-		Then("finding {finding} has headline {headline}", func(s *brine.Step) {
-			var ok bool
-			d, ok = mineDecision(v, s.Str("finding"))
-			s.Assert(ok, "the self-review has finding "+s.Str("finding"))
-			s.Equal(d.Headline, s.Str("headline"))
-		}).
-		And("its title is {text}", func(s *brine.Step) {
-			s.Equal(d.Title, s.Str("text"))
-		}).
-		And("its question is {text}", func(s *brine.Step) {
-			s.Equal(d.Question, s.Str("text"))
-		}).
-		And("its options are {are}", func(s *brine.Step) {
-			var names []string
-			for _, o := range d.Options {
-				name, ok := mineAnswerNames[o.Effect]
-				if !ok {
-					name = "effect " + o.Effect
-				}
-				names = append(names, name)
-			}
-			s.Equal(strings.Join(names, ", "), strings.Join(mineList(s.Str("are")), ", "))
-		}).
-		And("its Fix first comment is {text}", func(s *brine.Step) {
-			s.Equal(mineComment(d, "Fix first"), s.Str("text"))
-		}).
-		And("its Note for reviewers comment is {text}", func(s *brine.Step) {
-			s.Equal(mineComment(d, "Note for reviewers"), s.Str("text"))
-		}).
-		And("its Fine as is comment is {text}", func(s *brine.Step) {
-			s.Equal(mineComment(d, "Fine as is"), s.Str("text"))
-		}))
-}
-
-// MINE-044: Ids follow the axis and the place among its ways
-func TestMINE_044(t *testing.T) {
-	const key = "acme/api#44"
-	w := newMineRiskWorld(t, false)
-	// The brief has no findings of its own, so every finding is a risk finding.
-	b := mineBrief()
-	var v *review.View
-	brine.Scenario(t, specs.MINE_044, "671a", brine.NewSteps().
-		Given("my pull request whose brief rates reversibility {reversibility} and reach {reach}", func(s *brine.Step) {
-			w.gh.addOwn(key)
-			w.setHead(key, "h1")
-			b.Risk = mineRisk(s.Str("reversibility"))
-			b.Risk.Reach.Level = s.Str("reach")
-		}).
-		And("ways to lower it bringing, in order, reversibility to {text}, reach to {text2} and reversibility to {text3}", func(s *brine.Step) {
-			b.Risk.Ways = []model.Way{
-				mineWay("Keep the old column.", model.Reversibility, s.Str("text")),
-				mineWay("Ship it behind a flag.", model.Reach, s.Str("text2")),
-				mineWay("Back up the table first.", model.Reversibility, s.Str("text3")),
-			}
-			w.stage(key, "h1", b)
-		}).
-		When("the pull request is read", func(s *brine.Step) {
-			v = w.read(key, "h1")
-		}).
-		Then("the risk findings are {are}", func(s *brine.Step) {
-			var ids []string
-			for _, d := range v.Brief.Decisions {
-				ids = append(ids, d.ID)
-			}
-			s.Equal(strings.Join(ids, ", "), strings.Join(mineList(s.Str("are")), ", "))
-		}))
-}
-
-// MINE-045: Handing a risk fix to the agent
-func TestMINE_045(t *testing.T) {
-	const key = "acme/payments-api#4140"
-	w := newMineRiskWorld(t, true)
-	var run *model.Tend
-	brine.Scenario(t, specs.MINE_045, "941b", brine.NewSteps().
-		Given("my pull request read with one way to lower its risk: {risk}, bringing reversibility to {text}", func(s *brine.Step) {
-			w.gh.addOwn(key)
-			w.setHead(key, "h1")
-			b := mineBrief()
-			b.Risk = mineRisk(model.RiskHigh, mineWay(s.Str("risk"), model.Reversibility, s.Str("text")))
-			w.stage(key, "h1", b)
-			w.read(key, "h1")
-		}).
-		And("{text} answered Fix first", func(s *brine.Step) {
-			w.answer(s, key, s.Str("text"), model.Blocking)
-		}).
-		When("I hand the fixes to {text}", func(s *brine.Step) {
-			if err := w.eng.HandOff(key, s.Str("text")); err != nil {
-				t.Fatalf("hand off: %v", err)
-			}
-			waitFor(t, "a run on "+key, func() bool {
-				m, ok := w.eng.MineOne(key)
-				return ok && m.Tend != nil
-			})
-			m, _ := w.eng.MineOne(key)
-			run = m.Tend
-		}).
-		Then("the run's trigger is {text}", func(s *brine.Step) {
-			s.Equal(run.Trigger, s.Str("text"))
-		}).
-		And("the run's tasks are {are}", func(s *brine.Step) {
-			var ids []string
-			for _, task := range run.Tasks {
-				ids = append(ids, task.ID)
-			}
-			s.Equal(strings.Join(ids, ", "), strings.Join(mineList(s.Str("are")), ", "))
-		}).
-		And("the task's ask is {text}", func(s *brine.Step) {
-			ask := ""
-			if len(run.Tasks) == 1 {
-				ask = run.Tasks[0].Ask
-			}
-			s.Equal(ask, s.Str("text"))
-		}))
-}
-
-// MINE-046: After the fix is pushed
-func TestMINE_046(t *testing.T) {
-	brine.ScenarioRows(t, specs.MINE_046, "3037", func(row *brine.RowSpec) *brine.Steps {
-		const key = "acme/api#46"
-		var w *mineRiskWorld
-		var v *review.View
-		return brine.NewSteps().
-			Given("my pull request read with reversibility {reversibility} and one way to lower it, and {text} answered Fix first", func(s *brine.Step) {
-				w = newMineRiskWorld(t, false)
-				w.gh.addOwn(key)
-				w.setHead(key, "h1")
-				b := mineBrief()
-				b.Risk = mineRisk(s.Str("reversibility"), mineWay("Keep last_status for now.", model.Reversibility, model.RiskLow))
-				w.stage(key, "h1", b)
-				w.read(key, "h1")
-				w.answer(s, key, s.Str("text"), model.Blocking)
-			}).
-			When("the next read rates reversibility {level} with {ways} ways to lower it", func(s *brine.Step) {
-				var ways []model.Way
-				for i := 0; i < s.Int("ways"); i++ {
-					ways = append(ways, mineWay("Keep last_status for now.", model.Reversibility, model.RiskLow))
-				}
-				b := mineBrief()
-				b.Risk = mineRisk(s.Str("level"), ways...)
-				w.stage(key, "h2", b)
-				w.setHead(key, "h2")
-				v = w.read(key, "h2")
-			}).
-			Then("{text} is a finding {present}", func(s *brine.Step) {
-				_, ok := mineDecision(v, s.Str("text"))
-				s.Equal(mineYes(ok), s.Str("present"))
-			}).
-			And("{text} has {answers} answers", func(s *brine.Step) {
-				n := 0
-				if _, ok := v.Answers[s.Str("text")]; ok {
-					n = 1
-				}
-				s.Equal(n, s.Int("answers"))
-			})
-	})
-}
-
-// MINE-047: Risk findings put the row under a closer look
-func TestMINE_047(t *testing.T) {
-	const key = "acme/api#47"
-	w := newMineRiskWorld(t, false)
-	var it review.Item
-	brine.Scenario(t, specs.MINE_047, "b30b", brine.NewSteps().
-		Given("my pull request whose only blocker is {text}, and a ready self-review whose brief has no findings and overall risk {risk} with {way} way to lower it", func(s *brine.Step) {
-			w.gh.addOwn(key)
-			w.gh.edit(key, func(p *model.PR, st *model.MergeState, _ *[]model.Check, _ *model.Conversation) {
-				p.HeadSHA = "h1"
-				if s.Str("text") != model.BlockReviewRequired {
-					t.Fatalf("no setup for blocker %q", s.Str("text"))
-				}
-				st.ReviewDecision = "REVIEW_REQUIRED"
-				st.MergeStateStatus = "BLOCKED"
-			})
-			var ways []model.Way
-			for i := 0; i < s.Int("way"); i++ {
-				ways = append(ways, mineWay("Keep last_status for now.", model.Reversibility, model.RiskLow))
-			}
-			b := mineBrief()
-			b.Risk = mineRisk(s.Str("risk"), ways...)
-			w.stage(key, "h1", b)
-			w.read(key, "h1")
-			m, ok := w.eng.MineOne(key)
-			if got := strings.Join(mineKinds(m), ","); !ok || got != s.Str("text") {
-				t.Fatalf("setup has blockers %q, want only %q", got, s.Str("text"))
-			}
-		}).
-		When("the inbox is built", func(s *brine.Step) {
-			for _, i := range w.eng.Unified(time.Now()) {
-				if i.Key == key {
-					it = i
-				}
-			}
-			if it.Key == "" {
-				t.Fatalf("%s has no row", key)
-			}
-		}).
-		Then("the row's band is {text}", func(s *brine.Step) {
-			s.Equal(it.Band, s.Str("text"))
-		}).
-		And("the row's action is {text}", func(s *brine.Step) {
-			s.Equal(it.Action, s.Str("text"))
-		}).
-		And("the row's reason is {text}", func(s *brine.Step) {
-			s.Equal(it.Why, s.Str("text"))
-		}))
 }

@@ -253,13 +253,10 @@ const STEP = 20;
 // diffBlock draws part of one file's diff. ctx, when given, is the review it
 // belongs to: { key, owner, repo, sha, fullText }. With it the block can open
 // the lines around a change and link a line to GitHub. Optional: unified
-// keeps it out of side by side; covered is the set of changed rows (rowKey)
-// some part of the brief prints, so the rest carry the agent's dotted bar.
+// keeps it out of side by side, and wrap wraps long lines.
 export function diffBlock(fd, ctx) {
   const el = h("div.diff.code");
   const L = langOf(fd.path);
-  const covered = ctx && ctx.covered;
-  const loose = (r) => !!covered && r.k !== " " && !covered.has(rowKey(r));
   const st = { open: true, whole: null, shown: null, missing: "", loading: false };
   const canExpand = !!(ctx && ctx.fullText && ctx.key) && !fd.binary && (fd.status === "modified" || fd.status === "renamed");
 
@@ -385,7 +382,7 @@ export function diffBlock(fd, ctx) {
     }
     markWords(rows);
   };
-  const cls = (r) => (r.k === "+" ? ".add" : r.k === "-" ? ".del" : "") + (r.hot ? ".hot" : loose(r) ? ".loose" : "") + (r.w ? ".paired" : "");
+  const cls = (r) => (r.k === "+" ? ".add" : r.k === "-" ? ".del" : "") + (r.hot ? ".hot" : "") + (r.w ? ".paired" : "");
   const sign = (r) => (r.k === "-" ? "−" : r.k === "+" ? "+" : "");
 
   const unifiedRows = (rows) => rows.map((r) =>
@@ -404,8 +401,7 @@ export function diffBlock(fd, ctx) {
       const dels = rows.slice(i, d), adds = rows.slice(d, a);
       for (let k = 0; k < Math.max(dels.length, adds.length); k++) {
         const hot = (dels[k] && dels[k].hot) || (adds[k] && adds[k].hot);
-        const lo = (dels[k] && loose(dels[k])) || (adds[k] && loose(adds[k]));
-        out.push(h("div.ln2" + (hot ? ".hot" : lo ? ".loose" : ""), h("span.mk"), cell(dels[k], "old"), cell(adds[k], "new")));
+        out.push(h("div.ln2" + (hot ? ".hot" : ""), h("span.mk"), cell(dels[k], "old"), cell(adds[k], "new")));
       }
       i = Math.max(a, d, i + 1);
     }

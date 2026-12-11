@@ -81,8 +81,8 @@ func TestASelfReviewFindsFixesAndRereads(t *testing.T) {
 		t.Fatalf("a settled self-review with fixes should be wrapped up: %+v", it)
 	}
 	// Nothing posts for a fix, and a verdict is refused.
-	d, err := eng.Compose(demo.DraftKey, true)
-	if err != nil || d.Event != "COMMENT" || len(d.Comments) != 0 || len(d.Locks) != 0 || d.ReceiptMarkdown != "" {
+	d, err := eng.Compose(demo.DraftKey)
+	if err != nil || d.Event != "COMMENT" || len(d.Comments) != 0 || len(d.Locks) != 0 {
 		t.Fatalf("draft = %+v, %v", d, err)
 	}
 	if _, err := eng.Post(ctx, demo.DraftKey, review.PostInput{Event: "APPROVE"}); err == nil {
@@ -124,7 +124,7 @@ func TestASelfReviewFindsFixesAndRereads(t *testing.T) {
 }
 
 // A note for reviewers posts as a comment on the author's own pull request,
-// in their voice, with no label and no receipt.
+// in their voice, with no label.
 func TestASelfReviewNotePostsAsAComment(t *testing.T) {
 	eng, home := startSelf(t, "auto")
 	ctx := context.Background()
@@ -134,14 +134,14 @@ func TestASelfReviewNotePostsAsAComment(t *testing.T) {
 	waitReady(t, eng, demo.DraftKey)
 	_ = eng.SetAnswer(demo.DraftKey, "d1", model.Answer{Option: "b"})
 	_ = eng.SetAnswer(demo.DraftKey, "d2", model.Answer{Option: "c"})
-	d, err := eng.Compose(demo.DraftKey, true)
+	d, err := eng.Compose(demo.DraftKey)
 	if err != nil || len(d.Comments) != 1 || d.Comments[0].Decision != "d1" || !d.Comments[0].Inline {
 		t.Fatalf("draft = %+v, %v", d, err)
 	}
 	if it := row(t, eng, demo.DraftKey); it.Action != "Wrap up" || !strings.Contains(it.Why, "post one note") {
 		t.Fatalf("an unposted note should be wrapped up: %+v", it)
 	}
-	if _, err := eng.Post(ctx, demo.DraftKey, review.PostInput{Event: "COMMENT", Comments: d.Comments, Receipt: true}); err != nil {
+	if _, err := eng.Post(ctx, demo.DraftKey, review.PostInput{Event: "COMMENT", Comments: d.Comments}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(filepath.Join(home, "posted", "payments-api-4140.json"))

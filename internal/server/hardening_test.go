@@ -8,21 +8,22 @@ import (
 	"testing"
 )
 
-// A rule's id names its file, so an id that names a path is refused.
-func TestRuleIDCannotNameAPath(t *testing.T) {
+// The rulebook, the time tracking and the spot-checks are gone, and so are
+// their endpoints.
+func TestRemovedEndpointsAreGone(t *testing.T) {
 	ts := serve(t)
-	home := os.Getenv("DOCKET_HOME")
-	for _, id := range []string{"../../escaped", "a/b", "..", ".hidden"} {
-		code, body := postJSON(t, ts, "/api/rule", map[string]any{"id": id, "text": "x"})
-		if code != 400 {
-			t.Errorf("id %q: status %d, want 400 (%s)", id, code, body)
+	for _, path := range []string{"/api/rule", "/api/time", "/api/audit"} {
+		if code, _ := postJSON(t, ts, path, map[string]any{}); code != http.StatusNotFound && code != http.StatusMethodNotAllowed {
+			t.Errorf("POST %s: status %d, want it gone", path, code)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(home), "escaped.md")); err == nil {
-		t.Fatal("a rule was written outside the Docket home")
+	res, err := http.Get(ts.URL + "/api/rules")
+	if err != nil {
+		t.Fatal(err)
 	}
-	if code, body := postJSON(t, ts, "/api/rule", map[string]any{"text": "A new rule."}); code != 200 {
-		t.Fatalf("a rule with no id: status %d (%s)", code, body)
+	res.Body.Close()
+	if res.StatusCode != http.StatusNotFound {
+		t.Errorf("GET /api/rules: status %d, want 404", res.StatusCode)
 	}
 }
 

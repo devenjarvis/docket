@@ -21,14 +21,12 @@ import (
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/internal/web"
 )
 
 type Server struct {
-	Eng   *review.Engine
-	Rules *rules.Store
-	Home  string
+	Eng  *review.Engine
+	Home string
 	// Demo is set when the sample pull requests and scripted agent are in
 	// use; the UI says so.
 	Demo bool
@@ -48,8 +46,8 @@ type Server struct {
 	mux *http.ServeMux
 }
 
-func New(eng *review.Engine, rs *rules.Store, home string) *Server {
-	s := &Server{Eng: eng, Rules: rs, Home: home, mux: http.NewServeMux()}
+func New(eng *review.Engine, home string) *Server {
+	s := &Server{Eng: eng, Home: home, mux: http.NewServeMux()}
 	static, _ := fs.Sub(web.FS(), ".")
 	fileServer := http.FileServer(http.FS(static))
 	s.mux.Handle("/static/", http.StripPrefix("/static/", fileServer))
@@ -71,7 +69,6 @@ func New(eng *review.Engine, rs *rules.Store, home string) *Server {
 	s.mux.HandleFunc("GET /api/review", s.review)
 	s.mux.HandleFunc("GET /api/draft", s.draft)
 	s.mux.HandleFunc("GET /api/events", s.events)
-	s.mux.HandleFunc("GET /api/rules", s.rules)
 	s.mux.HandleFunc("GET /api/file", s.file)
 	s.mux.HandleFunc("POST /api/sync", s.sync)
 	s.mux.HandleFunc("POST /api/add", s.add)
@@ -79,12 +76,9 @@ func New(eng *review.Engine, rs *rules.Store, home string) *Server {
 	s.mux.HandleFunc("POST /api/remove", s.remove)
 	s.mux.HandleFunc("POST /api/snooze", s.snooze)
 	s.mux.HandleFunc("POST /api/answer", s.answer)
-	s.mux.HandleFunc("POST /api/time", s.time)
-	s.mux.HandleFunc("POST /api/audit", s.audit)
 	s.mux.HandleFunc("POST /api/notes", s.notes)
 	s.mux.HandleFunc("POST /api/ask", s.ask)
 	s.mux.HandleFunc("POST /api/post", s.post)
-	s.mux.HandleFunc("POST /api/rule", s.saveRule)
 	s.mux.HandleFunc("POST /api/settings", s.settings)
 	s.mux.HandleFunc("POST /api/open", s.open)
 	s.mux.HandleFunc("GET /api/mine", s.mine)
@@ -160,13 +154,6 @@ func read[T any](w http.ResponseWriter, r *http.Request) (T, bool) {
 func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 	c, _ := config.Read()
 	cmd, name := s.AgentCommand()
-	all, _ := s.Rules.List()
-	active := 0
-	for _, r := range all {
-		if r.Status != "retired" {
-			active++
-		}
-	}
 	queue, mine := s.Eng.List(), s.Eng.Mine()
 	voice, _ := config.ReadVoice()
 	writeJSON(w, map[string]any{
@@ -176,15 +163,14 @@ func (s *Server) state(w http.ResponseWriter, _ *http.Request) {
 		"agents": agents.Detect(exec.LookPath, ""),
 		"config": map[string]any{
 			"agent": c.Agent, "agentCommand": c.AgentCommand, "pollSeconds": c.Poll(),
-			"theme": c.Theme, "receipt": c.Receipt(), "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
+			"theme": c.Theme, "runCode": c.Runs(), "tend": c.TendMode(), "selfReview": c.SelfMode(),
 			"agentPath": nonNil(c.AgentPath), "concurrency": c.Workers(), "notifyOff": nonNil(c.NotifyOff),
 			"instructions": c.Instructions,
-			"voice":        voice, "voiceMax": config.MaxVoice, "floors": nonNil(c.Floors),
+			"voice":        voice, "voiceMax": config.MaxVoice,
 		},
 		"notifyKinds": config.NotifyKinds,
 		// Poll and concurrency are read once, when Docket starts.
 		"started": map[string]int{"pollSeconds": s.StartedPoll, "concurrency": s.StartedWorkers},
-		"rules":   active,
 		"mine":    mine,
 		"demo":    s.Demo,
 		"home":    s.Home,
@@ -201,8 +187,7 @@ func (s *Server) review(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) draft(w http.ResponseWriter, r *http.Request) {
-	c, _ := config.Read()
-	d, err := s.Eng.Compose(r.URL.Query().Get("key"), c.Receipt())
+	d, err := s.Eng.Compose(r.URL.Query().Get("key"))
 	if err != nil {
 		fail(w, 400, err)
 		return
@@ -320,32 +305,6 @@ func (s *Server) answer(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]bool{"ok": true})
 }
 
-func (s *Server) time(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		Key     string `json:"key"`
-		ID      string `json:"id"`
-		Seconds int    `json:"seconds"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	s.Eng.AddTime(in.Key, in.ID, in.Seconds)
-	writeJSON(w, map[string]bool{"ok": true})
-}
-
-func (s *Server) audit(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		Key     string `json:"key"`
-		Section string `json:"section"`
-		Done    bool   `json:"done"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	s.Eng.Audit(in.Key, in.Section, in.Done)
-	writeJSON(w, map[string]bool{"ok": true})
-}
-
 func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 	in, ok := read[struct {
 		Key   string       `json:"key"`
@@ -393,61 +352,12 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]string{"url": url})
 }
 
-func (s *Server) rules(w http.ResponseWriter, _ *http.Request) {
-	all, err := s.Rules.List()
-	if err != nil {
-		fail(w, 500, err)
-		return
-	}
-	type row struct {
-		model.Rule
-		Fading bool `json:"fading"`
-	}
-	out := make([]row, 0, len(all))
-	for _, r := range all {
-		out = append(out, row{r, r.Fading()})
-	}
-	writeJSON(w, map[string]any{"rules": out, "history": s.Rules.History(12), "dir": s.Rules.Dir()})
-}
-
-func (s *Server) saveRule(w http.ResponseWriter, r *http.Request) {
-	in, ok := read[struct {
-		model.Rule
-		Why string `json:"why"`
-	}](w, r)
-	if !ok {
-		return
-	}
-	if in.ID != "" {
-		// Keep what the form does not send.
-		if cur, ok := s.Rules.Get(in.ID); ok {
-			if in.Origin == "" {
-				in.Rule.Origin = cur.Origin
-			}
-			if in.Created.IsZero() {
-				in.Rule.Created = cur.Created
-			}
-		}
-	}
-	if in.Rule.Origin == "" {
-		in.Rule.Origin = "Written by you"
-	}
-	saved, err := s.Rules.Save(in.Rule, in.Why)
-	if err != nil {
-		fail(w, 400, err)
-		return
-	}
-	s.Eng.Hub.Send(review.Event{Type: "rules"})
-	writeJSON(w, saved)
-}
-
 func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 	in, ok := read[struct {
 		Agent        *string   `json:"agent"`
 		AgentCommand *string   `json:"agentCommand"`
 		PollSeconds  *int      `json:"pollSeconds"`
 		Theme        *string   `json:"theme"`
-		Receipt      *bool     `json:"receipt"`
 		RunCode      *bool     `json:"runCode"`
 		Tend         *string   `json:"tend"`
 		SelfReview   *string   `json:"selfReview"`
@@ -456,8 +366,6 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		AgentPath    *[]string `json:"agentPath"`
 		Concurrency  *int      `json:"concurrency"`
 		NotifyOff    *[]string `json:"notifyOff"`
-		// Floors replaces the floor rules for every repository.
-		Floors *[]model.FloorRule `json:"floors"`
 	}](w, r)
 	if !ok {
 		return
@@ -494,18 +402,8 @@ func (s *Server) settings(w http.ResponseWriter, r *http.Request) {
 		if in.NotifyOff != nil {
 			c.NotifyOff = *in.NotifyOff
 		}
-		if in.Floors != nil {
-			floors, err := config.CleanFloors(*in.Floors)
-			if err != nil {
-				return badRequest{err}
-			}
-			c.Floors = floors
-		}
 		if in.Theme != nil {
 			c.Theme = *in.Theme
-		}
-		if in.Receipt != nil {
-			c.ReceiptInReview = in.Receipt
 		}
 		if in.RunCode != nil {
 			c.RunCode = in.RunCode

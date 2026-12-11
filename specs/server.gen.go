@@ -312,7 +312,7 @@ var API_006 = &brine.ExampleSpec{
 // API_007 is API-007: Defaults in the state
 var API_007 = &brine.ExampleSpec{
 	ID:      "API-007",
-	Hash:    "b82c",
+	Hash:    "bd97",
 	Feature: "API",
 	Spec:    "specs/server.feature",
 	Rule:    brine.RuleSpec{ID: "R5", Text: "With nothing saved, the settings in effect are Docket's defaults"},
@@ -349,15 +349,6 @@ var API_007 = &brine.ExampleSpec{
 				{Keyword: brine.Given, Text: "the server with no saved settings", Pattern: "the server with no saved settings"},
 				{Keyword: brine.When, Text: "the state is fetched", Pattern: "the state is fetched"},
 				{Keyword: brine.Then, Text: "the config field \"runCode\" is \"true\"", Values: []brine.Value{brine.String("runCode"), brine.String("true")}, Pattern: "the config field {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("runCode"), Reads: []int{0}}, {Value: brine.String("true"), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "field", Value: brine.String("receipt")}, {Column: "value", Value: brine.String("true")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "the server with no saved settings", Pattern: "the server with no saved settings"},
-				{Keyword: brine.When, Text: "the state is fetched", Pattern: "the state is fetched"},
-				{Keyword: brine.Then, Text: "the config field \"receipt\" is \"true\"", Values: []brine.Value{brine.String("receipt"), brine.String("true")}, Pattern: "the config field {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("receipt"), Reads: []int{0}}, {Value: brine.String("true"), Reads: []int{1}}}},
 			},
 		},
 		{

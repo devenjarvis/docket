@@ -44,12 +44,9 @@ type Item struct {
 	Activity  string `json:"activity,omitempty"`
 	Decisions int    `json:"decisions,omitempty"`
 	Answered  int    `json:"answered,omitempty"`
-	// Risk is a review's overall risk (low, medium, high or not scored),
-	// empty on the user's own pull requests.
+	// Risk is a review's risk (low, medium, high or not scored), empty on
+	// the user's own pull requests.
 	Risk string `json:"risk,omitempty"`
-	// RiskLevels are the levels of reach, severity, reversibility and
-	// detectability, in that order, for a review with a risk.
-	RiskLevels []string `json:"riskLevels,omitempty"`
 	// Snoozed is the snooze's kind while the user has it put aside.
 	Snoozed string `json:"snoozed,omitempty"`
 
@@ -139,16 +136,7 @@ func BuildInbox(viewer string, reviews []Summary, mine []model.Mine, selfs map[s
 
 func reviewItem(s Summary, reviewing map[string]int, now time.Time) Item {
 	it := Item{Key: s.Key, PR: s.PR, Since: s.Found, Waiter: s.PR.Author, Decisions: s.Decisions, Answered: s.Answered, tier: 3}
-	it.Risk = model.Overall(s.Risk)
-	if s.Risk != nil {
-		for _, a := range model.Axes {
-			level := ""
-			if x := s.Risk.AxisOf(a); x != nil {
-				level = x.Level
-			}
-			it.RiskLevels = append(it.RiskLevels, level)
-		}
-	}
+	it.Risk = model.RiskLevel(s.Risk)
 	high := it.Risk == model.RiskHigh
 	who := s.PR.Author
 	var why []string
@@ -240,16 +228,13 @@ func reviewItem(s Summary, reviewing map[string]int, now time.Time) Item {
 	return it
 }
 
-// highWhy is the why of a high risk's high axis, after a space, taken
-// first from severity, then reversibility, then detectability, then reach.
+// highWhy is a high risk's why, after a space.
 func highWhy(r *model.Risk) string {
-	for _, a := range []string{model.Severity, model.Reversibility, model.Detectability, model.Reach} {
-		if x := r.AxisOf(a); x != nil && x.Level == model.RiskHigh {
-			if why := sentence(x.Why); why != "" {
-				return " " + why
-			}
-			return ""
-		}
+	if r == nil {
+		return ""
+	}
+	if why := sentence(r.Why); why != "" {
+		return " " + why
 	}
 	return ""
 }

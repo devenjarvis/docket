@@ -30,8 +30,8 @@ func TestAReviewIsReadWhileItChanges(t *testing.T) {
 				return
 			default:
 			}
-			eng.AddTime(key, "d1", 1)
-			_ = eng.SetAnswer(key, "d1", model.Answer{Comment: "x"})
+			_ = eng.SetAnswer(key, "d1", model.Answer{Option: "accept", Comment: "x"})
+			eng.SetNotes(key, []model.Note{{ID: "n1", Body: "x"}})
 		}
 	}()
 	for range 200 {
@@ -39,11 +39,11 @@ func TestAReviewIsReadWhileItChanges(t *testing.T) {
 		if !ok {
 			t.Fatal("review went away")
 		}
-		for range v.Seconds {
-		}
 		for range v.Answers {
 		}
-		_, _ = eng.Compose(key, true)
+		for range v.Notes {
+		}
+		_, _ = eng.Compose(key)
 	}
 	close(stop)
 	wg.Wait()

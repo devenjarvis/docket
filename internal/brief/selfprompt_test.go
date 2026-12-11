@@ -12,7 +12,7 @@ func TestTheSelfReviewPromptSpeaksToTheAuthor(t *testing.T) {
 	if !strings.HasPrefix(self, brief.SelfPrefix) {
 		t.Fatalf("a self-review prompt should start with SelfPrefix: %.80q", self)
 	}
-	for _, want := range []string{"fix it before review", "tell reviewers why", "Omit `context`", "author's own rulebook", "author's earlier answer"} {
+	for _, want := range []string{"fix it before review", "tell reviewers why", "`needs-you` when there are findings", "author's earlier answer"} {
 		if !strings.Contains(self, want) {
 			t.Errorf("the self-review prompt should say %q", want)
 		}

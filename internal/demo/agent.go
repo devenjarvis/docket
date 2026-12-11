@@ -207,7 +207,7 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 					{"Running the tests on head", "execute"},
 					{"Writing probes for what the description claims", "edit"},
 					{"Running each probe on base and head", "execute"},
-					{"Checking your rules", "think"},
+					{"Rating the risk", "think"},
 					{"Writing the brief", "edit"},
 				} {
 					tool(p.SessionID, i+1, s.title, s.kind)

@@ -1,122 +1,113 @@
 Feature: Validating the agent's brief and parsing the diff
   Prefix: BRIEF
-  The agent reads a pull request and writes brief.json. Docket parses the diff itself, checks the brief against it, and sends a brief that does not hold up back to the agent with the list of problems, twice at most.
-  Docket counts the changed lines in each section from the diff, so the reviewer never relies on the agent's arithmetic.
+  The agent reads a pull request and writes brief.json: everything the one-page review shows. Docket parses the diff itself, checks the brief against it, and sends a brief that does not hold up back to the agent with the list of problems, twice at most.
+  The brief says what the change does, the agent's call and the risk, which changed files a person reads and which the agent vouches for, the claims it checked, and the questions only the reviewer can answer.
 
   Terms:
     problem: one line of text the validator returns, in words the agent can act on
     single quotes: in this spec a name the validator puts in double quotes is written in single quotes, so 'a.go' stands for the text "a.go" with double quotes
     two-file diff: a diff of "a.go", whose one hunk adds new line 1, and "b.go", with no hunks
-    good brief: summary "Does a thing."; section "s1", judgment, titled "A", naming "a.go"; section "s2", mechanical, titled "B", proof "trees equal", naming "b.go"; claim "c1" contradicted, evidence "probe", decision "d1"; decision "d1" in section "s1", title "It is not safe.", headline "Not safe.", question "Accept?", rule "R01", option "a" blocking with comment "Fix it." and option "b" accept, anchor "a.go" line 1, one probe evidence
-    given rules: the ids of the rules the agent was handed, here "R01" unless an example says otherwise
+    good brief: summary "Does a thing."; minutes 5; call "needs-you" with why "One question for you."; file "a.go" to "read", why "The retry loop changes."; file "b.go" "vouched", why "Generated; regenerated and compared."; claim "c1" contradicted, evidence "probe", decision "d1"; decision "d1" titled "It is not safe.", headline "Not safe.", question "Accept?", option "a" blocking with comment "Fix it." and option "b" accept, anchor "a.go" line 1, one probe evidence
     sample diff: "a.txt" with one hunk "@@ -1,6 +1,7 @@ func top()": context "one", removes "two" and "three", adds "TWO", "THREE" and "three and a half", context "four", "five" and "six"; then "old.go" renamed to "new.go" with one hunk at line 10 replacing "y" with "z" between context "x" and "w"; then "gone.txt" deleted, removing "bye" and "now"
 
   Rule: R1 A brief that holds up has no problems, and one that does not gets every problem at once
-    Always: the problems come back in one list, in the order the brief is read: summary, sections, uncovered files, decisions, claims, rule hits, context
+    Always: the problems come back in one list, in the order the brief is read: summary, minutes, call, files, unlisted files, decisions, claims
 
     @BRIEF-001 @unit
     Example: The good brief passes
       Given the good brief
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the number of problems is 0
 
     @BRIEF-002 @unit
     Example: Several problems are all reported together
-      Given the good brief with summary " " and section "s2" with no proof
-      When it is validated against the two-file diff with given rules "R01"
-      Then the problems are "summary is empty; section 's2' is mechanical but gives no proof: say what you ran or compared, or make it judgment"
+      Given the good brief with summary " " and file "b.go" with no why
+      When it is validated against the two-file diff
+      Then the problems are "summary is empty; file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read"
 
-  Rule: R2 A brief needs a summary and at least one section
+  Rule: R2 A brief needs a summary, an estimate of at least 1 minute, and the agent's call: "approve", "request-changes" or "needs-you", with why
+    Always: the call is the agent's suggestion; the reviewer still picks the verdict that posts
+
     @BRIEF-003 @unit
     Scenario Outline: Brief-level problems
       Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems are <problems>
       Examples:
-        | row | change                                    | problems                                                                                                            |
-        | a   | "summary set to blank spaces"             | "summary is empty"                                                                                                  |
-        | b   | "no sections, no decisions and no claims" | "sections is empty: every changed file must appear in a section; these changed files are in no section: a.go, b.go" |
+        | row | change                        | problems                                                                |
+        | a   | "summary set to blank spaces" | "summary is empty"                                                      |
+        | b   | "minutes set to 0"            | "minutes must be at least 1: your estimate of the reviewer's time"      |
+        | c   | "minutes set to 1"            | ""                                                                      |
+        | d   | "call set to merge"           | "call must be approve, request-changes or needs-you, not 'merge'"       |
+        | e   | "call why set to empty"       | "call needs a why: one sentence on what the reviewer should do and why" |
 
-  Rule: R3 Every changed file in the diff appears in some section, and the problem names the missing files, at most 12 of them
+  Rule: R3 Every changed file in the diff is listed in files, and the problem names the missing files, at most 12 of them
     Always: past 12 missing files, the list ends with "and N more" for the rest
 
     @BRIEF-004 @unit
-    Example: One changed file in no section
-      Given the good brief without section "s2"
-      When it is validated against the two-file diff with given rules "R01"
-      Then the problems are "these changed files are in no section: b.go"
+    Example: One changed file not listed
+      Given the good brief without file "b.go"
+      When it is validated against the two-file diff
+      Then the problems are "these changed files are not listed: b.go"
 
     @BRIEF-005 @unit
     Scenario Outline: The list of missing files is cut at 12
-      Given a brief with summary "x" and no sections
+      Given the good brief with no files, no decisions and no claims
       And a diff of <count> files named "f0.go", "f1.go" and so on
-      When it is validated with no given rules
+      When it is validated
       Then the problem about missing files is <problem>
       Examples:
-        | row | count | problem                                                                                                                                   |
-        | a   | 12    | "these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go"             |
-        | b   | 13    | "these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more" |
-        | c   | 14    | "these changed files are in no section: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more" |
+        | row | count | problem                                                                                                                                |
+        | a   | 12    | "these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go"             |
+        | b   | 13    | "these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 1 more" |
+        | c   | 14    | "these changed files are not listed: f0.go, f1.go, f2.go, f3.go, f4.go, f5.go, f6.go, f7.go, f8.go, f9.go, f10.go, f11.go, and 2 more" |
 
-  Rule: R4 A renamed file can be named by its new path or its old path, and either one counts as covering it
-    Not: a section that names a renamed file by its old path leaves that file in no section
+  Rule: R4 A renamed file can be named by its new path or its old path, and either one counts as listing it
+    Not: naming a renamed file by its old path leaves it unlisted
 
     @BRIEF-006 @unit
-    Scenario Outline: A section names a renamed file
+    Scenario Outline: Files names a renamed file
       Given the sample diff, cut to the renamed file
-      And a brief with summary "x" and one judgment section "s1" titled "Rename" naming <path>
-      When it is validated with no given rules
+      And the good brief with no decisions, no claims, and one file to "read" naming <path> with why "Renamed."
+      When it is validated
       Then the number of problems is 0
       Examples:
         | row | path     |
         | a   | "new.go" |
         | b   | "old.go" |
 
-  Rule: R5 Each section has a unique id, a kind of judgment, skim or mechanical, a title, files that are in the diff, and valid line ranges; skim and mechanical sections give their proof
+  Rule: R5 Each listed file is in the diff, once, marked "read" or "vouched", and says why; a vouched file's why says what the agent ran or compared
+    Always: "read" means a person reads it; "vouched" means the agent checked it and the reviewer can skip it
+
     @BRIEF-007 @unit
-    Scenario Outline: Section problems
+    Scenario Outline: File problems
       Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems include <problem>
       Examples:
-        | row | change                                        | problem                                                                                      |
-        | a   | "section s2 id set to empty"                  | "sections[1] has no id"                                                                      |
-        | b   | "section s2 id set to s1"                     | "section id 's1' is used twice"                                                              |
-        | c   | "section s1 kind set to important"            | "section 's1': kind must be judgment, skim or mechanical, not 'important'"                   |
-        | d   | "section s1 title set to empty"               | "section 's1' has no title"                                                                  |
-        | e   | "section s2 kind set to skim and proof empty" | "section 's2' is skim but gives no proof: say what you ran or compared, or make it judgment" |
-        | f   | "section s2 files removed"                    | "section 's2' lists no files"                                                                |
-        | g   | "section s1 file path set to zzz.go"          | "section 's1' names 'zzz.go', which is not in the diff"                                      |
+        | row | change                        | problem                                                                                      |
+        | a   | "file b.go listed twice"      | "file 'b.go' is listed twice"                                                                |
+        | b   | "file a.go look set to maybe" | "file 'a.go': look must be read or vouched, not 'maybe'"                                     |
+        | c   | "file b.go why set to empty"  | "file 'b.go' is vouched for but gives no why: say what you ran or compared, or mark it read" |
+        | d   | "file a.go why set to empty"  | "file 'a.go' gives no why: say what a reader should look for"                                |
+        | e   | "file zzz.go added to read"   | "file 'zzz.go' is not in the diff"                                                           |
 
     @BRIEF-008 @unit
-    Example: A judgment section needs no proof
-      Given the good brief with section "s1" kind "judgment" and proof ""
-      When it is validated against the two-file diff with given rules "R01"
+    Example: Every file can be vouched for
+      Given the good brief with file "a.go" "vouched", why "Tests cover it; ran them."
+      When it is validated against the two-file diff
       Then the number of problems is 0
 
-    @BRIEF-009 @unit
-    Scenario Outline: Line ranges run from start to end, starting at line 1
-      Given the good brief with section "s1" naming "a.go" with range <start> to <end>
-      When it is validated against the two-file diff with given rules "R01"
-      Then the number of problems is <count>
-      And the problems are <problems>
-      Examples:
-        | row | start | end | count | problems                                                                         |
-        | a   | 0     | 5   | 1     | "section 's1': range [0 5] in 'a.go' is not [start, end] with 1 <= start <= end" |
-        | b   | 1     | 1   | 0     | ""                                                                               |
-        | c   | 5     | 4   | 1     | "section 's1': range [5 4] in 'a.go' is not [start, end] with 1 <= start <= end" |
-
-  Rule: R6 Each decision has a unique id, a section that exists, a title and a question, and evidence
+  Rule: R6 Each decision has a unique id, a title and a question, and evidence
     @BRIEF-010 @unit
     Scenario Outline: Decision problems
       Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems include <problem>
       Examples:
         | row | change                              | problem                                                                                                    |
         | a   | "decision d1 id set to empty"       | "decisions[0] has no id"                                                                                   |
         | b   | "decision d1 added a second time"   | "decision id 'd1' is used twice"                                                                           |
-        | c   | "decision d1 section set to nope"   | "decision 'd1': section 'nope' does not exist"                                                             |
         | d   | "decision d1 title set to empty"    | "decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)" |
         | e   | "decision d1 question set to empty" | "decision 'd1' needs both a title (the finding, as a fact) and a question (what the reviewer must decide)" |
         | f   | "decision d1 evidence removed"      | "decision 'd1' has no evidence: show what you ran or read"                                                 |
@@ -125,7 +116,7 @@ Feature: Validating the agent's brief and parsing the diff
     @BRIEF-011 @unit
     Scenario Outline: Headline length
       Given the good brief with decision "d1" headline of <length> characters
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems are <problems>
       Examples:
         | row | length | problems                                                                           |
@@ -139,7 +130,7 @@ Feature: Validating the agent's brief and parsing the diff
     @BRIEF-012 @unit
     Scenario Outline: Option problems
       Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems include <problem>
       Examples:
         | row | change                                      | problem                                                                         |
@@ -154,7 +145,7 @@ Feature: Validating the agent's brief and parsing the diff
     @BRIEF-013 @unit
     Scenario Outline: Paths outside the diff
       Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems are <problems>
       Examples:
         | row | change                                 | problems                                                |
@@ -162,27 +153,13 @@ Feature: Validating the agent's brief and parsing the diff
         | b   | "decision d1 hot path q.go added"      | "decision 'd1': hot path 'q.go' is not in the diff"     |
         | c   | "decision d1 hot path b.go added"      | ""                                                      |
 
-  Rule: R10 Decisions and rule hits cite only rules the agent was given, or "repo" for the repository's own conventions, and each rule hit is violated, passed or unclear
-    @BRIEF-014 @unit
-    Scenario Outline: Citing rules
-      Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
-      Then the problems are <problems>
-      Examples:
-        | row | change                                    | problems                                                     |
-        | a   | "decision d1 rule set to R99"             | "decision 'd1' cites rule 'R99', which you were not given"   |
-        | b   | "decision d1 rule set to repo"            | ""                                                           |
-        | c   | "rule hit R02 with result violated added" | "ruleHits cites rule 'R02', which you were not given"        |
-        | d   | "rule hit repo with result passed added"  | ""                                                           |
-        | e   | "rule hit R01 with result ok added"       | "ruleHits 'R01': result must be violated, passed or unclear" |
-
   Rule: R11 Each claim has a status of proved, contradicted, unproven or unstated and evidence; a claim names only a decision that exists, and a contradicted claim always names one
     Always: the reviewer rules on every contradicted claim
 
     @BRIEF-015 @unit
     Scenario Outline: Claim problems
       Given the good brief with <change>
-      When it is validated against the two-file diff with given rules "R01"
+      When it is validated against the two-file diff
       Then the problems are <problems>
       Examples:
         | row | change                             | problems                                                                             |
@@ -263,30 +240,6 @@ Feature: Validating the agent's brief and parsing the diff
         | b   | 7    | "yes"   |
         | c   | 8    | "no"    |
 
-  Rule: R17 A section's changed-line count is filled in by Docket from the diff: added and removed lines within its ranges, or the whole file's when it gives none
-    Always: a removed line counts toward the range that holds the next new line, so a range over a replacement includes what it replaced
-    Not: the agent's own count is kept
-
-    @BRIEF-026 @unit
-    Scenario Outline: Changed lines in a section over "a.txt"
-      Given the sample diff
-      And a brief whose section "s1" names "a.txt" with ranges <ranges> and says it has 99 lines
-      When its line counts are filled in
-      Then section "s1" has <lines> lines
-      Examples:
-        | row | ranges   | lines |
-        | a   | "none"   | 5     |
-        | b   | "2 to 2" | 3     |
-        | c   | "4 to 4" | 1     |
-        | d   | "6 to 7" | 0     |
-
-    @BRIEF-027 @unit
-    Example: Lines are summed across a section's files
-      Given the sample diff
-      And a brief whose section "s1" names "a.txt" and "new.go" with no ranges
-      When its line counts are filled in
-      Then section "s1" has 7 lines
-
   Rule: R18 A brief that fails goes back to the agent with every problem as a bullet, asking for the whole file again
     @BRIEF-028 @unit
     Example: The retry prompt
@@ -301,13 +254,12 @@ Feature: Validating the agent's brief and parsing the diff
 
     @BRIEF-029 @unit
     Example: An agent that writes the same unusable brief every time
-      Given an agent named "test agent" that writes, on every try, a brief whose decision "d1" cites rule "R07"
-      And the rulebook for the repository has no rule "R07"
+      Given an agent named "test agent" that writes, on every try, a brief whose call is "merge"
       When the pull request is read
       Then the agent is prompted 3 times
       And the review's status is "failed"
       And its error starts with "test agent wrote a brief Docket could not use after 3 tries: "
-      And its error contains "decision 'd1' cites rule 'R07', which you were not given"
+      And its error contains "call must be approve, request-changes or needs-you, not 'merge'"
 
     @BRIEF-030 @unit
     Example: An agent that writes no brief at all

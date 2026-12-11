@@ -6,7 +6,6 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/style"
 )
@@ -14,18 +13,7 @@ import (
 //go:embed prompt.md
 var promptText string
 
-//go:embed floors.md
-var floorsText string
-
-var promptTmpl = defineFloors(style.Define(template.Must(template.New("prompt").Parse(promptText))))
-
-// defineFloors adds the "## Risk floors" section to t's template set as
-// "floors": one line per floor rule that applies, or a line saying none
-// does. It reads .Floors and .Self.
-func defineFloors(t *template.Template) *template.Template {
-	template.Must(t.New("floors").Parse(floorsText))
-	return t
-}
+var promptTmpl = style.Define(template.Must(template.New("prompt").Parse(promptText)))
 
 // PromptData fills the reading prompt.
 type PromptData struct {
@@ -39,9 +27,6 @@ type PromptData struct {
 	// Voice is the user's writing voice, for the text the user posts under
 	// their own name: option comments and, on a self-review, the summary.
 	Voice string
-	// Floors are the floor rules that apply to the change, listed under
-	// "## Risk floors".
-	Floors []model.FloorRule
 }
 
 // SelfPrefix starts every self-review prompt, so a scripted agent can tell

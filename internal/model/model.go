@@ -1,6 +1,6 @@
 // Package model holds the types Docket stores and sends to the UI: a pull
 // request as GitHub describes it, the brief an agent writes about it, and the
-// reviewer's own state (decisions, comments, time spent).
+// reviewer's own state (answers, comments, questions).
 package model
 
 import "time"
@@ -35,31 +35,58 @@ type PR struct {
 // Key is the PR's stable id: owner/repo#number.
 func (p PR) Key() string { return Key(p.Owner, p.Repo, p.Number) }
 
-// Brief is what the agent hands back after reading a PR. Every field is
-// evidence or a question; none of it is a verdict.
+// Brief is what the agent hands back after reading a PR: everything the
+// one-page review shows. Its call is a suggestion; the reviewer signs.
 type Brief struct {
 	// Summary says what the change does in two or three plain sentences.
 	Summary string `json:"summary"`
+	// Minutes is the agent's estimate of the reviewer's time, at least 1.
+	Minutes int `json:"minutes"`
+	// Call is the verdict the agent suggests (CallApprove,
+	// CallRequestChanges or CallNeedsYou), and CallWhy says why in one
+	// sentence.
+	Call    string `json:"call"`
+	CallWhy string `json:"callWhy"`
+	// Files lists every changed file once: one a person should read, or one
+	// the agent vouches for, with why.
+	Files []FileLook `json:"files"`
 	// Claims are the things the PR says about itself (and the things it
 	// changes without saying), each checked.
 	Claims []Claim `json:"claims"`
-	// Sections re-cut the diff by intent, in reading order.
-	Sections []Section `json:"sections"`
 	// Decisions are the questions only the reviewer can answer.
 	Decisions []Decision `json:"decisions"`
-	// Context is what the reviewer needs to know before judging.
-	Context *Context `json:"context,omitempty"`
-	// RuleHits says what each of the reviewer's rules found.
-	RuleHits []RuleHit `json:"ruleHits"`
-	// Risk rates the change on four axes; nil when the brief gives none.
+	// Risk is the agent's rating of the change; nil when the brief gives
+	// none.
 	Risk *Risk `json:"risk,omitempty"`
-	// Uncovered lists kinds of risk nothing here looked at.
-	Uncovered []string `json:"uncovered"`
-	// Work is the agent's own log: what it ran and what came back.
-	Work []WorkItem `json:"work"`
 	// Since describes what changed after an earlier reading, when the author
 	// pushed again.
 	Since *Since `json:"since,omitempty"`
+}
+
+// The agent's call.
+const (
+	CallApprove        = "approve"
+	CallRequestChanges = "request-changes"
+	CallNeedsYou       = "needs-you"
+)
+
+// How a listed file is looked at.
+const (
+	// LookRead means a person reads it.
+	LookRead = "read"
+	// LookVouched means the agent checked it and the reviewer can skip it.
+	LookVouched = "vouched"
+)
+
+// FileLook is one changed file in the brief: who looks at it, and why.
+type FileLook struct {
+	// Path is the file's path in the diff, new or old for a renamed file.
+	Path string `json:"path"`
+	// Look is LookRead or LookVouched.
+	Look string `json:"look"`
+	// Why says what a reader should look for, or, for a vouched file, what
+	// the agent ran or compared.
+	Why string `json:"why"`
 }
 
 // Claim statuses.
@@ -80,28 +107,6 @@ type Claim struct {
 	Decision string `json:"decision,omitempty"`
 }
 
-// Section kinds.
-const (
-	Judgment   = "judgment"
-	Skim       = "skim"
-	Mechanical = "mechanical"
-)
-
-type Section struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Kind  string `json:"kind"`
-	// Why says, in one sentence, why this section is this kind.
-	Why string `json:"why"`
-	// Proof, for skim and mechanical sections, is how the agent verified it
-	// (tests run, syntax trees compared, regenerated and matched).
-	Proof   string      `json:"proof,omitempty"`
-	Files   []FileRange `json:"files"`
-	Minutes int         `json:"minutes"`
-	// Lines is filled in by Docket from the diff, not by the agent.
-	Lines int `json:"lines"`
-}
-
 // FileRange names part of one file's diff. Ranges are line numbers on the new
 // side; an empty Ranges means the whole file's diff.
 type FileRange struct {
@@ -110,13 +115,12 @@ type FileRange struct {
 }
 
 type Decision struct {
-	ID      string `json:"id"`
-	Section string `json:"section"`
+	ID string `json:"id"`
 	// Title states the finding as a fact.
 	Title string `json:"title"`
-	// Headline is the finding in a few words, the way a front page would put
-	// it ("Same event. Five times."). The decision sheet leads with it; when
-	// it is missing, the title leads.
+	// Headline is the finding in a few words ("Same event. Five times.").
+	// The decision leads with it on the review page; when it is missing, the
+	// title leads.
 	Headline string `json:"headline,omitempty"`
 	Detail   string `json:"detail"`
 	// Question is what the reviewer must decide, phrased as a question.
@@ -127,13 +131,6 @@ type Decision struct {
 	// Hot marks the lines that matter, so the diff can show only those.
 	Hot      []FileRange `json:"hot"`
 	Evidence []Evidence  `json:"evidence"`
-	// Rule is the id of the reviewer's rule that raised this, if one did.
-	Rule string `json:"rule,omitempty"`
-	// ProposedRule is a rule the reviewer might want, when none raised this.
-	ProposedRule *ProposedRule `json:"proposedRule,omitempty"`
-	// Risk is the axis a finding lowers, set only on the findings Docket
-	// adds to a self-review from the brief's ways to lower its risk.
-	Risk string `json:"risk,omitempty"`
 }
 
 // Option effects.
@@ -173,74 +170,6 @@ type Evidence struct {
 	File string `json:"file,omitempty"`
 }
 
-type ProposedRule struct {
-	Text    string `json:"text"`
-	Applies string `json:"applies"`
-}
-
-// Context is the page a reviewer reads first when the code is unfamiliar.
-type Context struct {
-	Title string `json:"title"`
-	Lede  string `json:"lede"`
-	// Path is the chain of steps the change sits on.
-	Path []PathStep `json:"path"`
-	// Facts are the few things worth holding in mind, each with a source.
-	Facts []Fact `json:"facts"`
-	// Analogy relates the change to code the reviewer already knows.
-	Analogy *Fact    `json:"analogy,omitempty"`
-	Sources []Source `json:"sources"`
-}
-
-type PathStep struct {
-	Label   string `json:"label"`
-	Note    string `json:"note"`
-	Changed bool   `json:"changed"`
-	// At is where the step lives: "path:line" or "path:start-end" in the
-	// head checkout, or the same after "base:" for the base checkout.
-	At string `json:"at,omitempty"`
-	// Excerpt is the lines At names, copied in by Docket.
-	Excerpt *Excerpt `json:"excerpt,omitempty"`
-}
-
-// Excerpt is lines of one file, copied from a checkout so they outlive it.
-type Excerpt struct {
-	Path string `json:"path"`
-	// Side is "head" or "base".
-	Side string `json:"side"`
-	// Start is the number of the first line.
-	Start int      `json:"start"`
-	Lines []string `json:"lines"`
-}
-
-type Fact struct {
-	Text string `json:"text"`
-	// Source says where the fact comes from when that is not code in the
-	// checkouts: a pull request, a document, another repository.
-	Source string `json:"source,omitempty"`
-	// At is the code the fact rests on, written like PathStep.At.
-	At string `json:"at,omitempty"`
-	// Excerpt is the lines At names, copied in by Docket.
-	Excerpt *Excerpt `json:"excerpt,omitempty"`
-}
-
-type Source struct {
-	Ref  string `json:"ref"`
-	Note string `json:"note,omitempty"`
-}
-
-type RuleHit struct {
-	Rule string `json:"rule"`
-	// Result is violated, passed or unclear.
-	Result   string `json:"result"`
-	Note     string `json:"note"`
-	Decision string `json:"decision,omitempty"`
-}
-
-type WorkItem struct {
-	Did    string `json:"did"`
-	Result string `json:"result"`
-}
-
 type Since struct {
 	Summary  string   `json:"summary"`
 	Resolved []string `json:"resolved"`
@@ -266,18 +195,14 @@ type Review struct {
 	Brief   *Brief `json:"brief,omitempty"`
 	// Answers holds the reviewer's choice for each decision id.
 	Answers map[string]Answer `json:"answers"`
-	// Seconds is active time per section or decision id.
-	Seconds map[string]int `json:"seconds"`
 	// Notes are free comments the reviewer added by hand.
 	Notes []Note `json:"notes"`
 	// Asks are follow-up questions and the agent's answers.
-	Asks []AskTurn `json:"asks"`
-	// Audited lists mechanical sections the reviewer spot-checked.
-	Audited map[string]bool `json:"audited"`
-	Posted  *Posted         `json:"posted,omitempty"`
-	Agent   string          `json:"agent,omitempty"`
-	Model   string          `json:"model,omitempty"`
-	ReadAt  time.Time       `json:"readAt,omitempty"`
+	Asks   []AskTurn `json:"asks"`
+	Posted *Posted   `json:"posted,omitempty"`
+	Agent  string    `json:"agent,omitempty"`
+	Model  string    `json:"model,omitempty"`
+	ReadAt time.Time `json:"readAt,omitempty"`
 	// FoundAt is when Docket first saw the review request: the start of
 	// the author's wait on this reviewer.
 	FoundAt  time.Time `json:"foundAt,omitempty"`
@@ -292,11 +217,8 @@ type Answer struct {
 	Option string `json:"option"`
 	// Comment is the draft as the reviewer left it; empty means use the
 	// option's own draft.
-	Comment string `json:"comment,omitempty"`
-	// Feedback is the reviewer's verdict on the rule that raised this:
-	// useful, not-here or stop.
-	Feedback string    `json:"feedback,omitempty"`
-	At       time.Time `json:"at"`
+	Comment string    `json:"comment,omitempty"`
+	At      time.Time `json:"at"`
 }
 
 type Note struct {
@@ -329,38 +251,4 @@ type Posted struct {
 	URL   string    `json:"url"`
 	At    time.Time `json:"at"`
 	SHA   string    `json:"sha"`
-}
-
-// Rule is one line of the reviewer's rulebook.
-type Rule struct {
-	ID   string `json:"id"`
-	Text string `json:"text"`
-	// Applies names the kind of code the rule is about ("HTTP clients",
-	// "SQL migrations"); empty means any code.
-	Applies string `json:"applies"`
-	// Scope is "everywhere" or a repo as owner/name.
-	Scope string `json:"scope"`
-	// Except lists repos where the reviewer said the rule does not hold.
-	Except []string `json:"except,omitempty"`
-	// Severity is blocking, question or note: how a finding is posted.
-	Severity string `json:"severity"`
-	// Status is active, trial or retired.
-	Status string `json:"status"`
-	// Origin says where the rule came from, in words.
-	Origin  string    `json:"origin"`
-	Created time.Time `json:"created"`
-	Stats   RuleStats `json:"stats"`
-}
-
-type RuleStats struct {
-	Fired    int `json:"fired"`
-	Agreed   int `json:"agreed"`
-	Overrode int `json:"overrode"`
-}
-
-// Fading reports whether the reviewer waves the rule off more than they keep
-// it, over enough firings to mean something.
-func (r Rule) Fading() bool {
-	n := r.Stats.Agreed + r.Stats.Overrode
-	return n >= 5 && r.Stats.Overrode*10 >= n*6
 }

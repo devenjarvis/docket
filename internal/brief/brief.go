@@ -1,6 +1,6 @@
-// Package brief checks what an agent hands back about a pull request and
-// fills in what Docket can work out for itself. A brief that fails Validate
-// goes back to the agent with the list of problems.
+// Package brief checks what an agent hands back about a pull request. A brief
+// that fails Validate or CheckRisk goes back to the agent with the list of
+// problems.
 package brief
 
 import (
@@ -37,66 +37,71 @@ func oneOf(v string, set ...string) bool {
 	return false
 }
 
+// maxMissing is how many unlisted files a problem names before it counts
+// the rest.
+const maxMissing = 12
+
+// maxHeadline is the longest a decision's headline may be, in characters.
+const maxHeadline = 48
+
 // Validate returns every problem with a brief, in words the agent can act
-// on. rules lists the ids of the rules the agent was given.
-func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string {
+// on, in the order the brief is read: summary, minutes, call, files,
+// unlisted files, decisions, claims. The risk is checked by CheckRisk.
+func Validate(b *model.Brief, files []diff.File) []string {
 	var errs []string
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Sprintf(format, a...)) }
 
 	if strings.TrimSpace(b.Summary) == "" {
 		bad("summary is empty")
 	}
-	if len(b.Sections) == 0 {
-		bad("sections is empty: every changed file must appear in a section")
+	if b.Minutes < 1 {
+		bad("minutes must be at least 1: your estimate of the reviewer's time")
 	}
-	secs := map[string]bool{}
-	covered := map[string]bool{}
-	for i, s := range b.Sections {
-		if s.ID == "" {
-			bad("sections[%d] has no id", i)
+	if !oneOf(b.Call, model.CallApprove, model.CallRequestChanges, model.CallNeedsYou) {
+		bad("call must be approve, request-changes or needs-you, not %q", b.Call)
+	}
+	if strings.TrimSpace(b.CallWhy) == "" {
+		bad("call needs a why: one sentence on what the reviewer should do and why")
+	}
+
+	listed := map[string]bool{}
+	for _, f := range b.Files {
+		df, ok := diff.Find(files, f.Path)
+		if !ok {
+			bad("file %q is not in the diff", f.Path)
+			continue
 		}
-		if secs[s.ID] {
-			bad("section id %q is used twice", s.ID)
+		// A renamed file may be named by its old path; either lists it.
+		if listed[df.Path] {
+			bad("file %q is listed twice", f.Path)
+			continue
 		}
-		secs[s.ID] = true
-		if !oneOf(s.Kind, model.Judgment, model.Skim, model.Mechanical) {
-			bad("section %q: kind must be judgment, skim or mechanical, not %q", s.ID, s.Kind)
-		}
-		if strings.TrimSpace(s.Title) == "" {
-			bad("section %q has no title", s.ID)
-		}
-		if s.Kind != model.Judgment && strings.TrimSpace(s.Proof) == "" {
-			bad("section %q is %s but gives no proof: say what you ran or compared, or make it judgment", s.ID, s.Kind)
-		}
-		if len(s.Files) == 0 {
-			bad("section %q lists no files", s.ID)
-		}
-		for _, f := range s.Files {
-			df, ok := diff.Find(files, f.Path)
-			if !ok {
-				bad("section %q names %q, which is not in the diff", s.ID, f.Path)
-				continue
+		listed[df.Path] = true
+		why := strings.TrimSpace(f.Why) != ""
+		switch f.Look {
+		case model.LookRead:
+			if !why {
+				bad("file %q gives no why: say what a reader should look for", f.Path)
 			}
-			// A renamed file may be named by its old path; either covers it.
-			covered[df.Path] = true
-			for _, r := range f.Ranges {
-				if r[0] <= 0 || r[1] < r[0] {
-					bad("section %q: range %v in %q is not [start, end] with 1 <= start <= end", s.ID, r, f.Path)
-				}
+		case model.LookVouched:
+			if !why {
+				bad("file %q is vouched for but gives no why: say what you ran or compared, or mark it read", f.Path)
 			}
+		default:
+			bad("file %q: look must be read or vouched, not %q", f.Path, f.Look)
 		}
 	}
 	var missing []string
 	for _, f := range files {
-		if !covered[f.Path] {
+		if !listed[f.Path] {
 			missing = append(missing, f.Path)
 		}
 	}
 	if len(missing) > 0 {
-		if len(missing) > 12 {
-			missing = append(missing[:12], fmt.Sprintf("and %d more", len(missing)-12))
+		if len(missing) > maxMissing {
+			missing = append(missing[:maxMissing], fmt.Sprintf("and %d more", len(missing)-maxMissing))
 		}
-		bad("these changed files are in no section: %s", strings.Join(missing, ", "))
+		bad("these changed files are not listed: %s", strings.Join(missing, ", "))
 	}
 
 	decs := map[string]bool{}
@@ -108,17 +113,11 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 			bad("decision id %q is used twice", d.ID)
 		}
 		decs[d.ID] = true
-		if strings.HasPrefix(d.ID, RiskPrefix) {
-			bad("decision %q: ids starting with %q are kept for the findings Docket adds; number yours d1, d2, …", d.ID, RiskPrefix)
-		}
-		if !secs[d.Section] {
-			bad("decision %q: section %q does not exist", d.ID, d.Section)
-		}
 		if strings.TrimSpace(d.Title) == "" || strings.TrimSpace(d.Question) == "" {
 			bad("decision %q needs both a title (the finding, as a fact) and a question (what the reviewer must decide)", d.ID)
 		}
-		if n := len([]rune(strings.TrimSpace(d.Headline))); n > 48 {
-			bad("decision %q: the headline is %d characters; keep it to a few words, at most 48", d.ID, n)
+		if n := len([]rune(strings.TrimSpace(d.Headline))); n > maxHeadline {
+			bad("decision %q: the headline is %d characters; keep it to a few words, at most %d", d.ID, n, maxHeadline)
 		}
 		if len(d.Options) < 2 {
 			bad("decision %q needs at least two options", d.ID)
@@ -153,9 +152,6 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 				bad("decision %q: hot path %q is not in the diff", d.ID, h.Path)
 			}
 		}
-		if d.Rule != "" && d.Rule != "repo" && !rules[d.Rule] {
-			bad("decision %q cites rule %q, which you were not given", d.ID, d.Rule)
-		}
 	}
 	for _, c := range b.Claims {
 		if !oneOf(c.Status, model.Proved, model.Contradicted, model.Unproven, model.Unstated) {
@@ -171,27 +167,21 @@ func Validate(b *model.Brief, files []diff.File, rules map[string]bool) []string
 			bad("claim %q is contradicted but has no decision: the reviewer has to rule on it", c.ID)
 		}
 	}
-	for _, h := range b.RuleHits {
-		if h.Rule != "repo" && !rules[h.Rule] {
-			bad("ruleHits cites rule %q, which you were not given", h.Rule)
-		}
-		if !oneOf(h.Result, "violated", "passed", "unclear") {
-			bad("ruleHits %q: result must be violated, passed or unclear", h.Rule)
-		}
-	}
 	return errs
 }
 
-// Fill computes what the agent should not be trusted to count: the changed
-// lines in each section.
-func Fill(b *model.Brief, files []diff.File) {
-	for i := range b.Sections {
-		n := 0
-		for _, fr := range b.Sections[i].Files {
-			if f, ok := diff.Find(files, fr.Path); ok {
-				n += diff.Changed(diff.Slice(f, fr.Ranges, 0))
-			}
-		}
-		b.Sections[i].Lines = n
+// CheckRisk returns every problem with a brief's risk, each starting with
+// "risk: ". A brief with no risk has none: its risk is not scored.
+func CheckRisk(b *model.Brief) []string {
+	if b == nil || b.Risk == nil {
+		return nil
 	}
+	var errs []string
+	if model.RiskRank(b.Risk.Level) < 0 {
+		errs = append(errs, fmt.Sprintf("risk: level must be low, medium or high, not %q", b.Risk.Level))
+	}
+	if strings.TrimSpace(b.Risk.Why) == "" {
+		errs = append(errs, "risk: give a why: one sentence on what the level rests on")
+	}
+	return errs
 }

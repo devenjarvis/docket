@@ -287,70 +287,6 @@ var SIGN_011 = &brine.ExampleSpec{
 	},
 }
 
-// SIGN_012 is SIGN-012: The standard behind a comment
-var SIGN_012 = &brine.ExampleSpec{
-	ID:      "SIGN-012",
-	Hash:    "3d81",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R6", Text: "A comment says whose standard it rests on: the repository's convention, the reviewer's preference, or the reviewer's standard"},
-	Title:   "The standard behind a comment",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review whose diff adds lines 10 to 20 of \"src/a.go\", with a three-way decision \"d1\" raised by <raised> and anchored at \"src/a.go\" line 12", Values: []brine.Value{brine.Number(10.0), brine.Number(20.0), brine.String("src/a.go"), brine.String("d1"), brine.String("src/a.go"), brine.Number(12.0)}, Pattern: "a ready review whose diff adds lines {} to {} of {}, with a three-way decision {} raised by {} and anchored at {} line {}", Slots: []brine.SlotSpec{{Value: brine.Number(10.0), Reads: []int{0}}, {Value: brine.Number(20.0), Reads: []int{1}}, {Value: brine.String("src/a.go"), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}, {Value: brine.String("<raised>")}, {Value: brine.String("src/a.go"), Reads: []int{4}}, {Value: brine.Number(12.0), Reads: []int{5}}}},
-		{Keyword: brine.And, Text: "the reviewer answered \"d1\" with option \"block\"", Values: []brine.Value{brine.String("d1"), brine.String("block")}, Pattern: "the reviewer answered {} with option {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("block"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "the draft is composed and posted as \"REQUEST_CHANGES\"", Values: []brine.Value{brine.String("REQUEST_CHANGES")}, Pattern: "the draft is composed and posted as {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}}},
-		{Keyword: brine.Then, Text: "the comment for \"d1\" rests on <standard>", Values: []brine.Value{brine.String("d1")}, Pattern: "the comment for {} rests on {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("<standard>")}}},
-		{Keyword: brine.And, Text: "the posted inline comment begins <prefix>", Pattern: "the posted inline comment begins {}", Slots: []brine.SlotSpec{{Value: brine.String("<prefix>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "raised", Value: brine.String("the repository's conventions (repo)")}, {Column: "standard", Value: brine.String("repo convention")}, {Column: "prefix", Value: brine.String("**Blocking · repo convention.** ")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review whose diff adds lines 10 to 20 of \"src/a.go\", with a three-way decision \"d1\" raised by \"the repository's conventions (repo)\" and anchored at \"src/a.go\" line 12", Values: []brine.Value{brine.Number(10.0), brine.Number(20.0), brine.String("src/a.go"), brine.String("d1"), brine.String("the repository's conventions (repo)"), brine.String("src/a.go"), brine.Number(12.0)}, Pattern: "a ready review whose diff adds lines {} to {} of {}, with a three-way decision {} raised by {} and anchored at {} line {}", Slots: []brine.SlotSpec{{Value: brine.Number(10.0), Reads: []int{0}}, {Value: brine.Number(20.0), Reads: []int{1}}, {Value: brine.String("src/a.go"), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}, {Value: brine.String("the repository's conventions (repo)"), Reads: []int{4}}, {Value: brine.String("src/a.go"), Reads: []int{5}}, {Value: brine.Number(12.0), Reads: []int{6}}}},
-				{Keyword: brine.And, Text: "the reviewer answered \"d1\" with option \"block\"", Values: []brine.Value{brine.String("d1"), brine.String("block")}, Pattern: "the reviewer answered {} with option {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("block"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed and posted as \"REQUEST_CHANGES\"", Values: []brine.Value{brine.String("REQUEST_CHANGES")}, Pattern: "the draft is composed and posted as {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the comment for \"d1\" rests on \"repo convention\"", Values: []brine.Value{brine.String("d1"), brine.String("repo convention")}, Pattern: "the comment for {} rests on {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("repo convention"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the posted inline comment begins \"**Blocking · repo convention.** \"", Values: []brine.Value{brine.String("**Blocking · repo convention.** ")}, Pattern: "the posted inline comment begins {}", Slots: []brine.SlotSpec{{Value: brine.String("**Blocking · repo convention.** "), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "raised", Value: brine.String("rule R03 with severity note")}, {Column: "standard", Value: brine.String("my preference")}, {Column: "prefix", Value: brine.String("**Blocking · my preference.** ")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review whose diff adds lines 10 to 20 of \"src/a.go\", with a three-way decision \"d1\" raised by \"rule R03 with severity note\" and anchored at \"src/a.go\" line 12", Values: []brine.Value{brine.Number(10.0), brine.Number(20.0), brine.String("src/a.go"), brine.String("d1"), brine.String("rule R03 with severity note"), brine.String("src/a.go"), brine.Number(12.0)}, Pattern: "a ready review whose diff adds lines {} to {} of {}, with a three-way decision {} raised by {} and anchored at {} line {}", Slots: []brine.SlotSpec{{Value: brine.Number(10.0), Reads: []int{0}}, {Value: brine.Number(20.0), Reads: []int{1}}, {Value: brine.String("src/a.go"), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}, {Value: brine.String("rule R03 with severity note"), Reads: []int{4}}, {Value: brine.String("src/a.go"), Reads: []int{5}}, {Value: brine.Number(12.0), Reads: []int{6}}}},
-				{Keyword: brine.And, Text: "the reviewer answered \"d1\" with option \"block\"", Values: []brine.Value{brine.String("d1"), brine.String("block")}, Pattern: "the reviewer answered {} with option {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("block"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed and posted as \"REQUEST_CHANGES\"", Values: []brine.Value{brine.String("REQUEST_CHANGES")}, Pattern: "the draft is composed and posted as {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the comment for \"d1\" rests on \"my preference\"", Values: []brine.Value{brine.String("d1"), brine.String("my preference")}, Pattern: "the comment for {} rests on {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("my preference"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the posted inline comment begins \"**Blocking · my preference.** \"", Values: []brine.Value{brine.String("**Blocking · my preference.** ")}, Pattern: "the posted inline comment begins {}", Slots: []brine.SlotSpec{{Value: brine.String("**Blocking · my preference.** "), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "raised", Value: brine.String("rule R07 with severity blocking")}, {Column: "standard", Value: brine.String("my standard")}, {Column: "prefix", Value: brine.String("**Blocking · my standard.** ")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review whose diff adds lines 10 to 20 of \"src/a.go\", with a three-way decision \"d1\" raised by \"rule R07 with severity blocking\" and anchored at \"src/a.go\" line 12", Values: []brine.Value{brine.Number(10.0), brine.Number(20.0), brine.String("src/a.go"), brine.String("d1"), brine.String("rule R07 with severity blocking"), brine.String("src/a.go"), brine.Number(12.0)}, Pattern: "a ready review whose diff adds lines {} to {} of {}, with a three-way decision {} raised by {} and anchored at {} line {}", Slots: []brine.SlotSpec{{Value: brine.Number(10.0), Reads: []int{0}}, {Value: brine.Number(20.0), Reads: []int{1}}, {Value: brine.String("src/a.go"), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}, {Value: brine.String("rule R07 with severity blocking"), Reads: []int{4}}, {Value: brine.String("src/a.go"), Reads: []int{5}}, {Value: brine.Number(12.0), Reads: []int{6}}}},
-				{Keyword: brine.And, Text: "the reviewer answered \"d1\" with option \"block\"", Values: []brine.Value{brine.String("d1"), brine.String("block")}, Pattern: "the reviewer answered {} with option {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("block"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed and posted as \"REQUEST_CHANGES\"", Values: []brine.Value{brine.String("REQUEST_CHANGES")}, Pattern: "the draft is composed and posted as {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the comment for \"d1\" rests on \"my standard\"", Values: []brine.Value{brine.String("d1"), brine.String("my standard")}, Pattern: "the comment for {} rests on {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("my standard"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the posted inline comment begins \"**Blocking · my standard.** \"", Values: []brine.Value{brine.String("**Blocking · my standard.** ")}, Pattern: "the posted inline comment begins {}", Slots: []brine.SlotSpec{{Value: brine.String("**Blocking · my standard.** "), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "raised", Value: brine.String("no rule")}, {Column: "standard", Value: brine.String("")}, {Column: "prefix", Value: brine.String("**Blocking.** ")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review whose diff adds lines 10 to 20 of \"src/a.go\", with a three-way decision \"d1\" raised by \"no rule\" and anchored at \"src/a.go\" line 12", Values: []brine.Value{brine.Number(10.0), brine.Number(20.0), brine.String("src/a.go"), brine.String("d1"), brine.String("no rule"), brine.String("src/a.go"), brine.Number(12.0)}, Pattern: "a ready review whose diff adds lines {} to {} of {}, with a three-way decision {} raised by {} and anchored at {} line {}", Slots: []brine.SlotSpec{{Value: brine.Number(10.0), Reads: []int{0}}, {Value: brine.Number(20.0), Reads: []int{1}}, {Value: brine.String("src/a.go"), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}, {Value: brine.String("no rule"), Reads: []int{4}}, {Value: brine.String("src/a.go"), Reads: []int{5}}, {Value: brine.Number(12.0), Reads: []int{6}}}},
-				{Keyword: brine.And, Text: "the reviewer answered \"d1\" with option \"block\"", Values: []brine.Value{brine.String("d1"), brine.String("block")}, Pattern: "the reviewer answered {} with option {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String("block"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed and posted as \"REQUEST_CHANGES\"", Values: []brine.Value{brine.String("REQUEST_CHANGES")}, Pattern: "the draft is composed and posted as {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}}},
-				{Keyword: brine.Then, Text: "the comment for \"d1\" rests on \"\"", Values: []brine.Value{brine.String("d1"), brine.String("")}, Pattern: "the comment for {} rests on {}", Slots: []brine.SlotSpec{{Value: brine.String("d1"), Reads: []int{0}}, {Value: brine.String(""), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the posted inline comment begins \"**Blocking.** \"", Values: []brine.Value{brine.String("**Blocking.** ")}, Pattern: "the posted inline comment begins {}", Slots: []brine.SlotSpec{{Value: brine.String("**Blocking.** "), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
 // SIGN_013 is SIGN-013: A failing probe goes with the blocking comment
 var SIGN_013 = &brine.ExampleSpec{
 	ID:      "SIGN-013",
@@ -389,7 +325,7 @@ var SIGN_014 = &brine.ExampleSpec{
 // SIGN_015 is SIGN-015: Inline and folded comments
 var SIGN_015 = &brine.ExampleSpec{
 	ID:      "SIGN-015",
-	Hash:    "0bff",
+	Hash:    "38cd",
 	Feature: "SIGN",
 	Spec:    "specs/sign.feature",
 	Rule:    brine.RuleSpec{ID: "R8", Text: "The review posts as one GitHub review, attached to the commit that was read, with comments inline where their line is in the diff"},
@@ -397,7 +333,7 @@ var SIGN_015 = &brine.ExampleSpec{
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
 		{Keyword: brine.Given, Text: "a ready review of \"acme/api#7\" read at commit \"aaa111\", whose diff adds lines 10 to 20 of \"src/a.go\"", Values: []brine.Value{brine.String("acme/api#7"), brine.String("aaa111"), brine.Number(10.0), brine.Number(20.0), brine.String("src/a.go")}, Pattern: "a ready review of {} read at commit {}, whose diff adds lines {} to {} of {}", Slots: []brine.SlotSpec{{Value: brine.String("acme/api#7"), Reads: []int{0}}, {Value: brine.String("aaa111"), Reads: []int{1}}, {Value: brine.Number(10.0), Reads: []int{2}}, {Value: brine.Number(20.0), Reads: []int{3}}, {Value: brine.String("src/a.go"), Reads: []int{4}}}},
-		{Keyword: brine.And, Text: "a \"block\" answer on a decision raised by no rule, anchored at \"src/a.go\" line 12, drafting \"Retries are unsafe.\"", Values: []brine.Value{brine.String("block"), brine.String("src/a.go"), brine.Number(12.0), brine.String("Retries are unsafe.")}, Pattern: "a {} answer on a decision raised by no rule, anchored at {} line {}, drafting {}", Slots: []brine.SlotSpec{{Value: brine.String("block"), Reads: []int{0}}, {Value: brine.String("src/a.go"), Reads: []int{1}}, {Value: brine.Number(12.0), Reads: []int{2}}, {Value: brine.String("Retries are unsafe."), Reads: []int{3}}}},
+		{Keyword: brine.And, Text: "a \"block\" answer on a decision anchored at \"src/a.go\" line 12, drafting \"Retries are unsafe.\"", Values: []brine.Value{brine.String("block"), brine.String("src/a.go"), brine.Number(12.0), brine.String("Retries are unsafe.")}, Pattern: "a {} answer on a decision anchored at {} line {}, drafting {}", Slots: []brine.SlotSpec{{Value: brine.String("block"), Reads: []int{0}}, {Value: brine.String("src/a.go"), Reads: []int{1}}, {Value: brine.Number(12.0), Reads: []int{2}}, {Value: brine.String("Retries are unsafe."), Reads: []int{3}}}},
 		{Keyword: brine.And, Text: "an \"ask\" answer on a decision anchored at \"src/other.go\" line 5 drafting \"Is this used?\"", Values: []brine.Value{brine.String("ask"), brine.String("src/other.go"), brine.Number(5.0), brine.String("Is this used?")}, Pattern: "an {} answer on a decision anchored at {} line {} drafting {}", Slots: []brine.SlotSpec{{Value: brine.String("ask"), Reads: []int{0}}, {Value: brine.String("src/other.go"), Reads: []int{1}}, {Value: brine.Number(5.0), Reads: []int{2}}, {Value: brine.String("Is this used?"), Reads: []int{3}}}},
 		{Keyword: brine.When, Text: "the reviewer posts \"REQUEST_CHANGES\" with summary \"Close.\" and the drafted comments", Values: []brine.Value{brine.String("REQUEST_CHANGES"), brine.String("Close.")}, Pattern: "the reviewer posts {} with summary {} and the drafted comments", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}, {Value: brine.String("Close."), Reads: []int{1}}}},
 		{Keyword: brine.Then, Text: "GitHub received a review with event \"REQUEST_CHANGES\" on commit \"aaa111\"", Values: []brine.Value{brine.String("REQUEST_CHANGES"), brine.String("aaa111")}, Pattern: "GitHub received a review with event {} on commit {}", Slots: []brine.SlotSpec{{Value: brine.String("REQUEST_CHANGES"), Reads: []int{0}}, {Value: brine.String("aaa111"), Reads: []int{1}}}},
@@ -473,197 +409,6 @@ var SIGN_019 = &brine.ExampleSpec{
 		{Keyword: brine.And, Text: "the reviewer answered \"accept\" on all three", Values: []brine.Value{brine.String("accept")}, Pattern: "the reviewer answered {} on all three", Slots: []brine.SlotSpec{{Value: brine.String("accept"), Reads: []int{0}}}},
 		{Keyword: brine.When, Text: "the reviewer posts \"APPROVE\" with an empty summary and no comments", Values: []brine.Value{brine.String("APPROVE")}, Pattern: "the reviewer posts {} with an empty summary and no comments", Slots: []brine.SlotSpec{{Value: brine.String("APPROVE"), Reads: []int{0}}}},
 		{Keyword: brine.Then, Text: "GitHub received a review with event \"APPROVE\" and body \"\"", Values: []brine.Value{brine.String("APPROVE"), brine.String("")}, Pattern: "GitHub received a review with event {} and body {}", Slots: []brine.SlotSpec{{Value: brine.String("APPROVE"), Reads: []int{0}}, {Value: brine.String(""), Reads: []int{1}}}},
-	},
-}
-
-// SIGN_020 is SIGN-020: Who covered a section
-var SIGN_020 = &brine.ExampleSpec{
-	ID:      "SIGN-020",
-	Hash:    "a226",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R10", Text: "The receipt says, for each section, who covered it: the reviewer, or the agent's proof and how far the reviewer checked it"},
-	Title:   "Who covered a section",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review with a <kind> section \"s1\"", Values: []brine.Value{brine.String("s1")}, Pattern: "a ready review with a {} section {}", Slots: []brine.SlotSpec{{Value: brine.String("<kind>")}, {Value: brine.String("s1"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "the reviewer spent <seconds> seconds on it and <audited> spot-checked it", Pattern: "the reviewer spent {} seconds on it and {} spot-checked it", Slots: []brine.SlotSpec{{Value: brine.String("<seconds>")}, {Value: brine.String("<audited>")}}},
-		{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-		{Keyword: brine.Then, Text: "the receipt says \"s1\" is covered by <covered>", Values: []brine.Value{brine.String("s1")}, Pattern: "the receipt says {} is covered by {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("<covered>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "kind", Value: brine.String("judgment")}, {Column: "seconds", Value: brine.Number(40.0)}, {Column: "audited", Value: brine.String("not")}, {Column: "covered", Value: brine.String("read by me")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review with a \"judgment\" section \"s1\"", Values: []brine.Value{brine.String("judgment"), brine.String("s1")}, Pattern: "a ready review with a {} section {}", Slots: []brine.SlotSpec{{Value: brine.String("judgment"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the reviewer spent 40 seconds on it and \"not\" spot-checked it", Values: []brine.Value{brine.Number(40.0), brine.String("not")}, Pattern: "the reviewer spent {} seconds on it and {} spot-checked it", Slots: []brine.SlotSpec{{Value: brine.Number(40.0), Reads: []int{0}}, {Value: brine.String("not"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-				{Keyword: brine.Then, Text: "the receipt says \"s1\" is covered by \"read by me\"", Values: []brine.Value{brine.String("s1"), brine.String("read by me")}, Pattern: "the receipt says {} is covered by {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("read by me"), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "kind", Value: brine.String("judgment")}, {Column: "seconds", Value: brine.Number(0.0)}, {Column: "audited", Value: brine.String("not")}, {Column: "covered", Value: brine.String("not opened")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review with a \"judgment\" section \"s1\"", Values: []brine.Value{brine.String("judgment"), brine.String("s1")}, Pattern: "a ready review with a {} section {}", Slots: []brine.SlotSpec{{Value: brine.String("judgment"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the reviewer spent 0 seconds on it and \"not\" spot-checked it", Values: []brine.Value{brine.Number(0.0), brine.String("not")}, Pattern: "the reviewer spent {} seconds on it and {} spot-checked it", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}, {Value: brine.String("not"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-				{Keyword: brine.Then, Text: "the receipt says \"s1\" is covered by \"not opened\"", Values: []brine.Value{brine.String("s1"), brine.String("not opened")}, Pattern: "the receipt says {} is covered by {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("not opened"), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "c",
-			Values: []brine.Cell{{Column: "kind", Value: brine.String("mechanical")}, {Column: "seconds", Value: brine.Number(0.0)}, {Column: "audited", Value: brine.String("has")}, {Column: "covered", Value: brine.String("agent's proof, spot-checked by me")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review with a \"mechanical\" section \"s1\"", Values: []brine.Value{brine.String("mechanical"), brine.String("s1")}, Pattern: "a ready review with a {} section {}", Slots: []brine.SlotSpec{{Value: brine.String("mechanical"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the reviewer spent 0 seconds on it and \"has\" spot-checked it", Values: []brine.Value{brine.Number(0.0), brine.String("has")}, Pattern: "the reviewer spent {} seconds on it and {} spot-checked it", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}, {Value: brine.String("has"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-				{Keyword: brine.Then, Text: "the receipt says \"s1\" is covered by \"agent's proof, spot-checked by me\"", Values: []brine.Value{brine.String("s1"), brine.String("agent's proof, spot-checked by me")}, Pattern: "the receipt says {} is covered by {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("agent's proof, spot-checked by me"), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "d",
-			Values: []brine.Cell{{Column: "kind", Value: brine.String("skim")}, {Column: "seconds", Value: brine.Number(15.0)}, {Column: "audited", Value: brine.String("not")}, {Column: "covered", Value: brine.String("agent's proof, skimmed by me")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review with a \"skim\" section \"s1\"", Values: []brine.Value{brine.String("skim"), brine.String("s1")}, Pattern: "a ready review with a {} section {}", Slots: []brine.SlotSpec{{Value: brine.String("skim"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the reviewer spent 15 seconds on it and \"not\" spot-checked it", Values: []brine.Value{brine.Number(15.0), brine.String("not")}, Pattern: "the reviewer spent {} seconds on it and {} spot-checked it", Slots: []brine.SlotSpec{{Value: brine.Number(15.0), Reads: []int{0}}, {Value: brine.String("not"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-				{Keyword: brine.Then, Text: "the receipt says \"s1\" is covered by \"agent's proof, skimmed by me\"", Values: []brine.Value{brine.String("s1"), brine.String("agent's proof, skimmed by me")}, Pattern: "the receipt says {} is covered by {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("agent's proof, skimmed by me"), Reads: []int{1}}}},
-			},
-		},
-		{
-			ID:     "e",
-			Values: []brine.Cell{{Column: "kind", Value: brine.String("skim")}, {Column: "seconds", Value: brine.Number(0.0)}, {Column: "audited", Value: brine.String("not")}, {Column: "covered", Value: brine.String("agent's proof, not read by me")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review with a \"skim\" section \"s1\"", Values: []brine.Value{brine.String("skim"), brine.String("s1")}, Pattern: "a ready review with a {} section {}", Slots: []brine.SlotSpec{{Value: brine.String("skim"), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}}},
-				{Keyword: brine.And, Text: "the reviewer spent 0 seconds on it and \"not\" spot-checked it", Values: []brine.Value{brine.Number(0.0), brine.String("not")}, Pattern: "the reviewer spent {} seconds on it and {} spot-checked it", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}, {Value: brine.String("not"), Reads: []int{1}}}},
-				{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-				{Keyword: brine.Then, Text: "the receipt says \"s1\" is covered by \"agent's proof, not read by me\"", Values: []brine.Value{brine.String("s1"), brine.String("agent's proof, not read by me")}, Pattern: "the receipt says {} is covered by {}", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("agent's proof, not read by me"), Reads: []int{1}}}},
-			},
-		},
-	},
-}
-
-// SIGN_021 is SIGN-021: Time on a decision counts toward its section
-var SIGN_021 = &brine.ExampleSpec{
-	ID:      "SIGN-021",
-	Hash:    "ebc2",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R10", Text: "The receipt says, for each section, who covered it: the reviewer, or the agent's proof and how far the reviewer checked it"},
-	Title:   "Time on a decision counts toward its section",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review with a judgment section \"s1\" titled \"The retry loop\" of 24 changed lines, and a decision \"d1\" in it", Values: []brine.Value{brine.String("s1"), brine.String("The retry loop"), brine.Number(24.0), brine.String("d1")}, Pattern: "a ready review with a judgment section {} titled {} of {} changed lines, and a decision {} in it", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.String("The retry loop"), Reads: []int{1}}, {Value: brine.Number(24.0), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}}},
-		{Keyword: brine.And, Text: "the reviewer spent 30 seconds on \"s1\" and 45 seconds on \"d1\"", Values: []brine.Value{brine.Number(30.0), brine.String("s1"), brine.Number(45.0), brine.String("d1")}, Pattern: "the reviewer spent {} seconds on {} and {} seconds on {}", Slots: []brine.SlotSpec{{Value: brine.Number(30.0), Reads: []int{0}}, {Value: brine.String("s1"), Reads: []int{1}}, {Value: brine.Number(45.0), Reads: []int{2}}, {Value: brine.String("d1"), Reads: []int{3}}}},
-		{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-		{Keyword: brine.Then, Text: "the receipt line for \"s1\" has 75 seconds", Values: []brine.Value{brine.String("s1"), brine.Number(75.0)}, Pattern: "the receipt line for {} has {} seconds", Slots: []brine.SlotSpec{{Value: brine.String("s1"), Reads: []int{0}}, {Value: brine.Number(75.0), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "the receipt markdown contains \"| The retry loop | 24 | read by me | 1:15 |\"", Values: []brine.Value{brine.String("| The retry loop | 24 | read by me | 1:15 |")}, Pattern: "the receipt markdown contains {}", Slots: []brine.SlotSpec{{Value: brine.String("| The retry loop | 24 | read by me | 1:15 |"), Reads: []int{0}}}},
-	},
-}
-
-// SIGN_022 is SIGN-022: The receipt's closing line
-var SIGN_022 = &brine.ExampleSpec{
-	ID:      "SIGN-022",
-	Hash:    "7391",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R10", Text: "The receipt says, for each section, who covered it: the reviewer, or the agent's proof and how far the reviewer checked it"},
-	Title:   "The receipt's closing line",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review prepared by agent \"Claude Code\" on model \"opus\" whose brief has 2 proved claims and 1 contradicted claim", Values: []brine.Value{brine.String("Claude Code"), brine.String("opus"), brine.Number(2.0), brine.Number(1.0)}, Pattern: "a ready review prepared by agent {} on model {} whose brief has {} proved claims and {} contradicted claim", Slots: []brine.SlotSpec{{Value: brine.String("Claude Code"), Reads: []int{0}}, {Value: brine.String("opus"), Reads: []int{1}}, {Value: brine.Number(2.0), Reads: []int{2}}, {Value: brine.Number(1.0), Reads: []int{3}}}},
-		{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-		{Keyword: brine.Then, Text: "the receipt markdown starts with a folded section titled \"How this was reviewed\"", Values: []brine.Value{brine.String("How this was reviewed")}, Pattern: "the receipt markdown starts with a folded section titled {}", Slots: []brine.SlotSpec{{Value: brine.String("How this was reviewed"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "it contains \"Prepared with Claude Code (opus) through [Docket](https://github.com/devenjarvis/docket). Claims checked: 2 proved, 1 contradicted.\"", Values: []brine.Value{brine.String("Prepared with Claude Code (opus) through [Docket](https://github.com/devenjarvis/docket). Claims checked: 2 proved, 1 contradicted.")}, Pattern: "it contains {}", Slots: []brine.SlotSpec{{Value: brine.String("Prepared with Claude Code (opus) through [Docket](https://github.com/devenjarvis/docket). Claims checked: 2 proved, 1 contradicted."), Reads: []int{0}}}},
-	},
-}
-
-// SIGN_023 is SIGN-023: Including the receipt
-var SIGN_023 = &brine.ExampleSpec{
-	ID:      "SIGN-023",
-	Hash:    "2012",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "The receipt goes at the end of the posted body only when the reviewer includes it"},
-	Title:   "Including the receipt",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review whose every decision is accepted", Pattern: "a ready review whose every decision is accepted"},
-		{Keyword: brine.When, Text: "the reviewer posts \"APPROVE\" with summary \"LGTM\" and receipt <receipt>", Values: []brine.Value{brine.String("APPROVE"), brine.String("LGTM")}, Pattern: "the reviewer posts {} with summary {} and receipt {}", Slots: []brine.SlotSpec{{Value: brine.String("APPROVE"), Reads: []int{0}}, {Value: brine.String("LGTM"), Reads: []int{1}}, {Value: brine.String("<receipt>")}}},
-		{Keyword: brine.Then, Text: "the posted body is <body>", Pattern: "the posted body is {}", Slots: []brine.SlotSpec{{Value: brine.String("<body>")}}},
-	},
-	Rows: []brine.RowSpec{
-		{
-			ID:     "a",
-			Values: []brine.Cell{{Column: "receipt", Value: brine.String("on")}, {Column: "body", Value: brine.String("LGTM followed by a blank line and the receipt markdown")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review whose every decision is accepted", Pattern: "a ready review whose every decision is accepted"},
-				{Keyword: brine.When, Text: "the reviewer posts \"APPROVE\" with summary \"LGTM\" and receipt \"on\"", Values: []brine.Value{brine.String("APPROVE"), brine.String("LGTM"), brine.String("on")}, Pattern: "the reviewer posts {} with summary {} and receipt {}", Slots: []brine.SlotSpec{{Value: brine.String("APPROVE"), Reads: []int{0}}, {Value: brine.String("LGTM"), Reads: []int{1}}, {Value: brine.String("on"), Reads: []int{2}}}},
-				{Keyword: brine.Then, Text: "the posted body is \"LGTM followed by a blank line and the receipt markdown\"", Values: []brine.Value{brine.String("LGTM followed by a blank line and the receipt markdown")}, Pattern: "the posted body is {}", Slots: []brine.SlotSpec{{Value: brine.String("LGTM followed by a blank line and the receipt markdown"), Reads: []int{0}}}},
-			},
-		},
-		{
-			ID:     "b",
-			Values: []brine.Cell{{Column: "receipt", Value: brine.String("off")}, {Column: "body", Value: brine.String("LGTM")}},
-			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a ready review whose every decision is accepted", Pattern: "a ready review whose every decision is accepted"},
-				{Keyword: brine.When, Text: "the reviewer posts \"APPROVE\" with summary \"LGTM\" and receipt \"off\"", Values: []brine.Value{brine.String("APPROVE"), brine.String("LGTM"), brine.String("off")}, Pattern: "the reviewer posts {} with summary {} and receipt {}", Slots: []brine.SlotSpec{{Value: brine.String("APPROVE"), Reads: []int{0}}, {Value: brine.String("LGTM"), Reads: []int{1}}, {Value: brine.String("off"), Reads: []int{2}}}},
-				{Keyword: brine.Then, Text: "the posted body is \"LGTM\"", Values: []brine.Value{brine.String("LGTM")}, Pattern: "the posted body is {}", Slots: []brine.SlotSpec{{Value: brine.String("LGTM"), Reads: []int{0}}}},
-			},
-		},
-	},
-}
-
-// SIGN_024 is SIGN-024: Mechanical sections nobody spot-checked
-var SIGN_024 = &brine.ExampleSpec{
-	ID:      "SIGN-024",
-	Hash:    "d887",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R12", Text: "The draft warns about what the reviewer took on trust, without locking Approve"},
-	Title:   "Mechanical sections nobody spot-checked",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review with mechanical sections \"s4\" and \"s5\", neither spot-checked, and every decision accepted", Values: []brine.Value{brine.String("s4"), brine.String("s5")}, Pattern: "a ready review with mechanical sections {} and {}, neither spot-checked, and every decision accepted", Slots: []brine.SlotSpec{{Value: brine.String("s4"), Reads: []int{0}}, {Value: brine.String("s5"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-		{Keyword: brine.Then, Text: "the warnings include \"2 mechanical sections taken on the agent's proof alone: spot-check one hunk to keep the proof honest\"", Values: []brine.Value{brine.String("2 mechanical sections taken on the agent's proof alone: spot-check one hunk to keep the proof honest")}, Pattern: "the warnings include {}", Slots: []brine.SlotSpec{{Value: brine.String("2 mechanical sections taken on the agent's proof alone: spot-check one hunk to keep the proof honest"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "that warning leads to section \"s4\"", Values: []brine.Value{brine.String("s4")}, Pattern: "that warning leads to section {}", Slots: []brine.SlotSpec{{Value: brine.String("s4"), Reads: []int{0}}}},
-		{Keyword: brine.And, Text: "there are 0 locks", Values: []brine.Value{brine.Number(0.0)}, Pattern: "there are {} locks", Slots: []brine.SlotSpec{{Value: brine.Number(0.0), Reads: []int{0}}}},
-	},
-}
-
-// SIGN_025 is SIGN-025: One spot-check clears the warning
-var SIGN_025 = &brine.ExampleSpec{
-	ID:      "SIGN-025",
-	Hash:    "8196",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R12", Text: "The draft warns about what the reviewer took on trust, without locking Approve"},
-	Title:   "One spot-check clears the warning",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review with mechanical sections \"s4\" and \"s5\" and every decision accepted", Values: []brine.Value{brine.String("s4"), brine.String("s5")}, Pattern: "a ready review with mechanical sections {} and {} and every decision accepted", Slots: []brine.SlotSpec{{Value: brine.String("s4"), Reads: []int{0}}, {Value: brine.String("s5"), Reads: []int{1}}}},
-		{Keyword: brine.And, Text: "the reviewer spot-checked \"s5\"", Values: []brine.Value{brine.String("s5")}, Pattern: "the reviewer spot-checked {}", Slots: []brine.SlotSpec{{Value: brine.String("s5"), Reads: []int{0}}}},
-		{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-		{Keyword: brine.Then, Text: "the warnings do not include \"mechanical\"", Values: []brine.Value{brine.String("mechanical")}, Pattern: "the warnings do not include {}", Slots: []brine.SlotSpec{{Value: brine.String("mechanical"), Reads: []int{0}}}},
-	},
-}
-
-// SIGN_026 is SIGN-026: Risks nothing looked at
-var SIGN_026 = &brine.ExampleSpec{
-	ID:      "SIGN-026",
-	Hash:    "a67c",
-	Feature: "SIGN",
-	Spec:    "specs/sign.feature",
-	Rule:    brine.RuleSpec{ID: "R12", Text: "The draft warns about what the reviewer took on trust, without locking Approve"},
-	Title:   "Risks nothing looked at",
-	Layers:  []string{"unit"},
-	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a ready review whose brief lists as uncovered \"lease expiry mid-retry\" and \"load on endpoints\"", Values: []brine.Value{brine.String("lease expiry mid-retry"), brine.String("load on endpoints")}, Pattern: "a ready review whose brief lists as uncovered {} and {}", Slots: []brine.SlotSpec{{Value: brine.String("lease expiry mid-retry"), Reads: []int{0}}, {Value: brine.String("load on endpoints"), Reads: []int{1}}}},
-		{Keyword: brine.When, Text: "the draft is composed", Pattern: "the draft is composed"},
-		{Keyword: brine.Then, Text: "the warnings include \"Nothing looked at: lease expiry mid-retry; load on endpoints\"", Values: []brine.Value{brine.String("Nothing looked at: lease expiry mid-retry; load on endpoints")}, Pattern: "the warnings include {}", Slots: []brine.SlotSpec{{Value: brine.String("Nothing looked at: lease expiry mid-retry; load on endpoints"), Reads: []int{0}}}},
 	},
 }
 
@@ -823,14 +568,14 @@ var SIGN_037 = &brine.ExampleSpec{
 // SIGN_038 is SIGN-038: The lane of a review
 var SIGN_038 = &brine.ExampleSpec{
 	ID:      "SIGN-038",
-	Hash:    "2f45",
+	Hash:    "4b90",
 	Feature: "SIGN",
 	Spec:    "specs/sign.feature",
 	Rule:    brine.RuleSpec{ID: "R17", Text: "A review moves through \"queued\", \"reading\", then \"ready\" or \"failed\", and \"posted\"; its queue lane follows"},
 	Title:   "The lane of a review",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a review with status <status>, <decisions> decisions and <need> changed lines in judgment sections", Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("<status>")}, {Value: brine.String("<decisions>")}, {Value: brine.String("<need>")}}},
+		{Keyword: brine.Given, Text: "a review with status <status>, <decisions> decisions and <need> files to read", Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("<status>")}, {Value: brine.String("<decisions>")}, {Value: brine.String("<need>")}}},
 		{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 		{Keyword: brine.Then, Text: "its lane is <lane>", Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("<lane>")}}},
 	},
@@ -839,7 +584,7 @@ var SIGN_038 = &brine.ExampleSpec{
 			ID:     "a",
 			Values: []brine.Cell{{Column: "status", Value: brine.String("queued")}, {Column: "decisions", Value: brine.Number(0.0)}, {Column: "need", Value: brine.Number(0.0)}, {Column: "lane", Value: brine.String("reading")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"queued\", 0 decisions and 0 changed lines in judgment sections", Values: []brine.Value{brine.String("queued"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("queued"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"queued\", 0 decisions and 0 files to read", Values: []brine.Value{brine.String("queued"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("queued"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"reading\"", Values: []brine.Value{brine.String("reading")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("reading"), Reads: []int{0}}}},
 			},
@@ -848,7 +593,7 @@ var SIGN_038 = &brine.ExampleSpec{
 			ID:     "b",
 			Values: []brine.Cell{{Column: "status", Value: brine.String("reading")}, {Column: "decisions", Value: brine.Number(0.0)}, {Column: "need", Value: brine.Number(0.0)}, {Column: "lane", Value: brine.String("reading")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"reading\", 0 decisions and 0 changed lines in judgment sections", Values: []brine.Value{brine.String("reading"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("reading"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"reading\", 0 decisions and 0 files to read", Values: []brine.Value{brine.String("reading"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("reading"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"reading\"", Values: []brine.Value{brine.String("reading")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("reading"), Reads: []int{0}}}},
 			},
@@ -857,34 +602,34 @@ var SIGN_038 = &brine.ExampleSpec{
 			ID:     "c",
 			Values: []brine.Cell{{Column: "status", Value: brine.String("failed")}, {Column: "decisions", Value: brine.Number(0.0)}, {Column: "need", Value: brine.Number(0.0)}, {Column: "lane", Value: brine.String("failed")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"failed\", 0 decisions and 0 changed lines in judgment sections", Values: []brine.Value{brine.String("failed"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("failed"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"failed\", 0 decisions and 0 files to read", Values: []brine.Value{brine.String("failed"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("failed"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"failed\"", Values: []brine.Value{brine.String("failed")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("failed"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "d",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("posted")}, {Column: "decisions", Value: brine.Number(2.0)}, {Column: "need", Value: brine.Number(40.0)}, {Column: "lane", Value: brine.String("done")}},
+			Values: []brine.Cell{{Column: "status", Value: brine.String("posted")}, {Column: "decisions", Value: brine.Number(2.0)}, {Column: "need", Value: brine.Number(3.0)}, {Column: "lane", Value: brine.String("done")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"posted\", 2 decisions and 40 changed lines in judgment sections", Values: []brine.Value{brine.String("posted"), brine.Number(2.0), brine.Number(40.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("posted"), Reads: []int{0}}, {Value: brine.Number(2.0), Reads: []int{1}}, {Value: brine.Number(40.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"posted\", 2 decisions and 3 files to read", Values: []brine.Value{brine.String("posted"), brine.Number(2.0), brine.Number(3.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("posted"), Reads: []int{0}}, {Value: brine.Number(2.0), Reads: []int{1}}, {Value: brine.Number(3.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"done\"", Values: []brine.Value{brine.String("done")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("done"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "e",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "decisions", Value: brine.Number(2.0)}, {Column: "need", Value: brine.Number(40.0)}, {Column: "lane", Value: brine.String("judgment")}},
+			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "decisions", Value: brine.Number(2.0)}, {Column: "need", Value: brine.Number(3.0)}, {Column: "lane", Value: brine.String("judgment")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"ready\", 2 decisions and 40 changed lines in judgment sections", Values: []brine.Value{brine.String("ready"), brine.Number(2.0), brine.Number(40.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}, {Value: brine.Number(2.0), Reads: []int{1}}, {Value: brine.Number(40.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"ready\", 2 decisions and 3 files to read", Values: []brine.Value{brine.String("ready"), brine.Number(2.0), brine.Number(3.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}, {Value: brine.Number(2.0), Reads: []int{1}}, {Value: brine.Number(3.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"judgment\"", Values: []brine.Value{brine.String("judgment")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("judgment"), Reads: []int{0}}}},
 			},
 		},
 		{
 			ID:     "f",
-			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "decisions", Value: brine.Number(0.0)}, {Column: "need", Value: brine.Number(40.0)}, {Column: "lane", Value: brine.String("skim")}},
+			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "decisions", Value: brine.Number(0.0)}, {Column: "need", Value: brine.Number(1.0)}, {Column: "lane", Value: brine.String("skim")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"ready\", 0 decisions and 40 changed lines in judgment sections", Values: []brine.Value{brine.String("ready"), brine.Number(0.0), brine.Number(40.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(40.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"ready\", 0 decisions and 1 files to read", Values: []brine.Value{brine.String("ready"), brine.Number(0.0), brine.Number(1.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(1.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"skim\"", Values: []brine.Value{brine.String("skim")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("skim"), Reads: []int{0}}}},
 			},
@@ -893,7 +638,7 @@ var SIGN_038 = &brine.ExampleSpec{
 			ID:     "g",
 			Values: []brine.Cell{{Column: "status", Value: brine.String("ready")}, {Column: "decisions", Value: brine.Number(0.0)}, {Column: "need", Value: brine.Number(0.0)}, {Column: "lane", Value: brine.String("clear")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a review with status \"ready\", 0 decisions and 0 changed lines in judgment sections", Values: []brine.Value{brine.String("ready"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} changed lines in judgment sections", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
+				{Keyword: brine.Given, Text: "a review with status \"ready\", 0 decisions and 0 files to read", Values: []brine.Value{brine.String("ready"), brine.Number(0.0), brine.Number(0.0)}, Pattern: "a review with status {}, {} decisions and {} files to read", Slots: []brine.SlotSpec{{Value: brine.String("ready"), Reads: []int{0}}, {Value: brine.Number(0.0), Reads: []int{1}}, {Value: brine.Number(0.0), Reads: []int{2}}}},
 				{Keyword: brine.When, Text: "the queue is listed", Pattern: "the queue is listed"},
 				{Keyword: brine.Then, Text: "its lane is \"clear\"", Values: []brine.Value{brine.String("clear")}, Pattern: "its lane is {}", Slots: []brine.SlotSpec{{Value: brine.String("clear"), Reads: []int{0}}}},
 			},
@@ -904,7 +649,7 @@ var SIGN_038 = &brine.ExampleSpec{
 // SIGN_039 is SIGN-039: The queue leads with the lane that needs judgment
 var SIGN_039 = &brine.ExampleSpec{
 	ID:      "SIGN-039",
-	Hash:    "411d",
+	Hash:    "6c1d",
 	Feature: "SIGN",
 	Spec:    "specs/sign.feature",
 	Rule:    brine.RuleSpec{ID: "R17", Text: "A review moves through \"queued\", \"reading\", then \"ready\" or \"failed\", and \"posted\"; its queue lane follows"},
@@ -920,7 +665,7 @@ var SIGN_039 = &brine.ExampleSpec{
 // SIGN_040 is SIGN-040: A reading cut off by quitting starts over
 var SIGN_040 = &brine.ExampleSpec{
 	ID:      "SIGN-040",
-	Hash:    "91b1",
+	Hash:    "0dac",
 	Feature: "SIGN",
 	Spec:    "specs/sign.feature",
 	Rule:    brine.RuleSpec{ID: "R17", Text: "A review moves through \"queued\", \"reading\", then \"ready\" or \"failed\", and \"posted\"; its queue lane follows"},
@@ -936,7 +681,7 @@ var SIGN_040 = &brine.ExampleSpec{
 // SIGN_041 is SIGN-041: A failed first reading is retried at the next sync
 var SIGN_041 = &brine.ExampleSpec{
 	ID:      "SIGN-041",
-	Hash:    "9f27",
+	Hash:    "054b",
 	Feature: "SIGN",
 	Spec:    "specs/sign.feature",
 	Rule:    brine.RuleSpec{ID: "R17", Text: "A review moves through \"queued\", \"reading\", then \"ready\" or \"failed\", and \"posted\"; its queue lane follows"},
@@ -966,4 +711,4 @@ var SIGN_042 = &brine.ExampleSpec{
 }
 
 // SIGN_EXAMPLES is every example in specs/sign.feature.
-var SIGN_EXAMPLES = []*brine.ExampleSpec{SIGN_001, SIGN_002, SIGN_003, SIGN_004, SIGN_005, SIGN_006, SIGN_007, SIGN_008, SIGN_009, SIGN_010, SIGN_011, SIGN_012, SIGN_013, SIGN_014, SIGN_015, SIGN_016, SIGN_017, SIGN_018, SIGN_019, SIGN_020, SIGN_021, SIGN_022, SIGN_023, SIGN_024, SIGN_025, SIGN_026, SIGN_027, SIGN_028, SIGN_029, SIGN_032, SIGN_033, SIGN_034, SIGN_035, SIGN_036, SIGN_037, SIGN_038, SIGN_039, SIGN_040, SIGN_041, SIGN_042}
+var SIGN_EXAMPLES = []*brine.ExampleSpec{SIGN_001, SIGN_002, SIGN_003, SIGN_004, SIGN_005, SIGN_006, SIGN_007, SIGN_008, SIGN_009, SIGN_010, SIGN_011, SIGN_013, SIGN_014, SIGN_015, SIGN_016, SIGN_017, SIGN_018, SIGN_019, SIGN_027, SIGN_028, SIGN_029, SIGN_032, SIGN_033, SIGN_034, SIGN_035, SIGN_036, SIGN_037, SIGN_038, SIGN_039, SIGN_040, SIGN_041, SIGN_042}

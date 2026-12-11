@@ -10,7 +10,7 @@ import (
 )
 
 func TestSayingDoneNeedsAFixThatRunsAlone(t *testing.T) {
-	e := New(t.TempDir(), nil, nil, nil)
+	e := New(t.TempDir(), nil, nil)
 	ctx := context.Background()
 	resolve := model.TendAction{ID: "a1", Kind: model.ActResolve, Thread: "T1", Why: "done"}
 	agree := model.TendAction{ID: "a1", Kind: model.ActReply, Thread: "T1", Stance: "agrees", Body: "Fixed."}
@@ -30,7 +30,7 @@ func TestSayingDoneNeedsAFixThatRunsAlone(t *testing.T) {
 func TestARunCutShortByARestartIsMarkedFailed(t *testing.T) {
 	home := t.TempDir()
 	pr := model.PR{Owner: "o", Repo: "r", Number: 1}
-	e := New(home, nil, nil, nil)
+	e := New(home, nil, nil)
 	m := model.Mine{PR: pr, Tend: &model.Tend{Status: "running", Actions: []model.TendAction{{ID: "a1", State: model.StateWorking}},
 		Earlier: []model.TendAction{{ID: "1.a1", State: model.StateWorking}}}}
 	if err := config.WriteJSON(e.minePath(pr), m); err != nil {
@@ -61,7 +61,7 @@ func TestAPushNeverCarriesAHeldFix(t *testing.T) {
 }
 
 func TestWhenARunStartsOnItsOwn(t *testing.T) {
-	e := New(t.TempDir(), nil, nil, nil)
+	e := New(t.TempDir(), nil, nil)
 	e.Branches = stubBrancher{}
 	pr := model.PR{Owner: "o", Repo: "r", Number: 1, HeadSHA: "h1"}
 	thread := func(id, author string) model.Thread {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/devenjarvis/brine/packages/brine"
 	"github.com/devenjarvis/docket/internal/acp/acptest"
@@ -202,38 +203,56 @@ func (r *scriptedRead) errText() string {
 	return r.view.Error
 }
 
-func dqs(s string) string { return strings.ReplaceAll(s, "'", `"`) }
+// dqs turns the spec's single quotes into the double quotes Docket writes
+// (the BRIEF spec's term "single quotes"). An apostrophe, between two
+// letters as in "won't", stays.
+func dqs(s string) string {
+	r := []rune(s)
+	letter := func(i int) bool { return i >= 0 && i < len(r) && unicode.IsLetter(r[i]) }
+	for i, c := range r {
+		if c == '\'' && !(letter(i-1) && letter(i+1)) {
+			r[i] = '"'
+		}
+	}
+	return string(r)
+}
+
+// briefDoc is b as the JSON object an agent writes to brief.json, so a test
+// can set what the brief says in the spec's words (the call, the risk)
+// whatever Go types hold them. See internal/brief/spec_brief_test.go for
+// the JSON these tests write.
+func briefDoc(t *testing.T, b *model.Brief) map[string]any {
+	t.Helper()
+	raw, err := json.Marshal(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	return doc
+}
+
+func writeDoc(t *testing.T, path string, doc map[string]any) {
+	t.Helper()
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestBRIEF_029(t *testing.T) {
 	r := newScriptedRead(t)
-	brine.Scenario(t, specs.BRIEF_029, "1c26", brine.NewSteps().
-		Given("an agent named {name} that writes, on every try, a brief whose decision {decision} cites rule {rule}", func(s *brine.Step) {
+	brine.Scenario(t, specs.BRIEF_029, "fb1a", brine.NewSteps().
+		Given("an agent named {name} that writes, on every try, a brief whose call is {call}", func(s *brine.Step) {
 			r.name, r.mode = s.Str("name"), "same"
-			b := demoBrief(t)
-			found := false
-			for i := range b.Decisions {
-				if b.Decisions[i].ID == s.Str("decision") {
-					b.Decisions[i].Rule = s.Str("rule")
-					found = true
-				}
-			}
-			s.Assert(found, "the demo brief has decision "+s.Str("decision"))
-			writeBrief(t, filepath.Join(r.dir, "rest.json"), b)
-		}).
-		And("the rulebook for the repository has no rule {rule}", func(s *brine.Step) {
-			id := s.Str("rule")
-			r.setup = append(r.setup, func(e *review.Engine, _ string) {
-				if rule, ok := e.Rules.Get(id); ok {
-					rule.Status = "retired"
-					if _, err := e.Rules.Save(rule, "not for this test"); err != nil {
-						t.Fatal(err)
-					}
-				}
-				rs, _ := e.Rules.ForRepo("acme/payments-api")
-				if containsRule(rs, id) {
-					t.Fatalf("%s is still handed to the agent", id)
-				}
-			})
+			doc := briefDoc(t, demoBrief(t))
+			doc["call"] = s.Str("call")
+			writeDoc(t, filepath.Join(r.dir, "rest.json"), doc)
 		}).
 		When("the pull request is read", func(s *brine.Step) { r.run() }).
 		Then("the agent is prompted {n} times", func(s *brine.Step) { s.Equal(len(r.prompts()), s.Int("n")) }).

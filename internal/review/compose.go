@@ -19,29 +19,20 @@ type Draft struct {
 	// blocking, COMMENT when a question is open, APPROVE when neither.
 	Event string `json:"event"`
 	// Body is the review summary: the reviewer's own words, empty to start.
-	// Comments that cannot sit on a line are folded in when it posts, and
-	// so is the receipt when the reviewer includes it.
+	// Comments that cannot sit on a line are folded in when it posts.
 	Body     string         `json:"body"`
 	Comments []DraftComment `json:"comments"`
 	// Locks lists what stands between the reviewer and Approve. Empty means
 	// Approve is open.
 	Locks []Reason `json:"locks"`
 	// Warnings are things worth knowing that do not lock anything.
-	Warnings []Reason      `json:"warnings"`
-	Receipt  []ReceiptLine `json:"receipt"`
-	// ReceiptMarkdown is the receipt as it would post, and IncludeReceipt
-	// whether the reviewer's setting puts it in by default.
-	ReceiptMarkdown string `json:"receiptMarkdown"`
-	IncludeReceipt  bool   `json:"includeReceipt"`
-	Total           int    `json:"totalSeconds"`
+	Warnings []Reason `json:"warnings"`
 }
 
-// Reason is one lock or warning, with where to act on it: a decision to
-// answer or a section to spot-check.
+// Reason is one lock or warning, with the decision to answer, if any.
 type Reason struct {
 	Text     string `json:"text"`
 	Decision string `json:"decision,omitempty"`
-	Section  string `json:"section,omitempty"`
 }
 
 func reasonTexts(rs []Reason) []string {
@@ -55,9 +46,6 @@ func reasonTexts(rs []Reason) []string {
 type DraftComment struct {
 	Decision string `json:"decision,omitempty"`
 	Label    string `json:"label"` // Blocking, Question, Note
-	// Standard says whose standard the comment rests on: "my standard",
-	// "my preference", "repo convention" or "".
-	Standard string `json:"standard,omitempty"`
 	Path     string `json:"path,omitempty"`
 	Line     int    `json:"line,omitempty"`
 	Body     string `json:"body"`
@@ -66,26 +54,18 @@ type DraftComment struct {
 	Inline bool `json:"inline"`
 }
 
-type ReceiptLine struct {
-	Section string `json:"section"`
-	Title   string `json:"title"`
-	Kind    string `json:"kind"`
-	Lines   int    `json:"lines"`
-	Covered string `json:"covered"`
-	Seconds int    `json:"seconds"`
-}
-
-func clock(sec int) string { return fmt.Sprintf("%d:%02d", sec/60, sec%60) }
-
-// Compose builds the review from the reviewer's answers.
-func (e *Engine) Compose(key string, withReceipt bool) (*Draft, error) {
+// Compose builds the review from the reviewer's answers. Any further
+// argument is ignored: it once asked for the receipt of how the review was
+// read, which Docket no longer keeps, and callers that still pass it keep
+// working.
+func (e *Engine) Compose(key string, _ ...bool) (*Draft, error) {
 	r, ok := e.get(key)
 	if !ok || r.Brief == nil {
 		return nil, errors.New("this review is not ready yet")
 	}
 	b := r.Brief
 	files := e.files(r)
-	d := &Draft{IncludeReceipt: withReceipt}
+	d := &Draft{}
 	blocking, open, unanswered := 0, 0, 0
 	// The first decision behind each lock, so the lock can lead to it.
 	var firstOpen, firstBlocking, firstAsk string
@@ -150,16 +130,6 @@ func (e *Engine) Compose(key string, withReceipt bool) (*Draft, error) {
 			continue
 		}
 		c := DraftComment{Decision: dec.ID, Label: label, Path: dec.Anchor.Path, Line: dec.Anchor.Line, Body: body}
-		switch {
-		case dec.Rule == "repo":
-			c.Standard = "repo convention"
-		case dec.Rule != "":
-			if rule, ok := e.Rules.Get(dec.Rule); ok && rule.Severity == "note" {
-				c.Standard = "my preference"
-			} else {
-				c.Standard = "my standard"
-			}
-		}
 		if f, ok := diff.Find(files, c.Path); ok && diff.HasNewLine(f, c.Line) {
 			c.Inline = true
 		}
@@ -197,24 +167,8 @@ func (e *Engine) Compose(key string, withReceipt bool) (*Draft, error) {
 	if open > 0 {
 		d.Locks = append(d.Locks, Reason{Text: fmt.Sprintf("%d question%s waiting on the author", open, plural(open)), Decision: firstAsk})
 	}
-	mech, audited, firstMech := 0, 0, ""
-	for _, s := range b.Sections {
-		if s.Kind == model.Mechanical {
-			mech++
-			mark(&firstMech, s.ID)
-			if r.Audited[s.ID] {
-				audited++
-			}
-		}
-	}
-	if mech > 0 && audited == 0 {
-		d.Warnings = append(d.Warnings, Reason{Text: fmt.Sprintf("%d mechanical section%s taken on the agent's proof alone: spot-check one hunk to keep the proof honest", mech, plural(mech)), Section: firstMech})
-	}
 	if r.PR.HeadSHA != r.ReadSHA {
 		d.Warnings = append(d.Warnings, Reason{Text: "The author has pushed since this was read. The review would attach to the commit that was read."})
-	}
-	if len(b.Uncovered) > 0 {
-		d.Warnings = append(d.Warnings, Reason{Text: "Nothing looked at: " + strings.Join(b.Uncovered, "; ")})
 	}
 
 	switch {
@@ -226,49 +180,8 @@ func (e *Engine) Compose(key string, withReceipt bool) (*Draft, error) {
 		d.Event = "APPROVE"
 	}
 
-	// The attention receipt: what was read by a person, and what was taken
-	// on proof.
-	for _, s := range b.Sections {
-		sec := r.Seconds[s.ID]
-		for _, dec := range b.Decisions {
-			if dec.Section == s.ID {
-				sec += r.Seconds[dec.ID]
-			}
-		}
-		line := ReceiptLine{Section: s.ID, Title: s.Title, Kind: s.Kind, Lines: s.Lines, Seconds: sec}
-		switch {
-		case s.Kind == model.Judgment && sec > 0:
-			line.Covered = "read by me"
-		case s.Kind == model.Judgment:
-			line.Covered = "not opened"
-		case r.Audited[s.ID]:
-			line.Covered = "agent's proof, spot-checked by me"
-		case sec > 0:
-			line.Covered = "agent's proof, skimmed by me"
-		default:
-			line.Covered = "agent's proof, not read by me"
-		}
-		d.Receipt = append(d.Receipt, line)
-		d.Total += sec
-	}
-	d.Total += r.Seconds["context"] + r.Seconds["brief"]
-
 	// The summary starts empty: it is for the reviewer's own words. Comments
 	// that cannot sit on a line are folded in when the review posts.
-	if len(d.Receipt) > 0 {
-		var body strings.Builder
-		body.WriteString("<details><summary>How this was reviewed</summary>\n\n")
-		body.WriteString("| Part | Changed lines | Covered by | My time |\n|---|---:|---|---:|\n")
-		for _, l := range d.Receipt {
-			fmt.Fprintf(&body, "| %s | %d | %s | %s |\n", strings.ReplaceAll(l.Title, "|", "/"), l.Lines, l.Covered, clock(l.Seconds))
-		}
-		agent := r.Agent
-		if r.Model != "" && r.Model != r.Agent {
-			agent += " (" + r.Model + ")"
-		}
-		fmt.Fprintf(&body, "\nPrepared with %s through [Docket](https://github.com/devenjarvis/docket). Claims checked: %s.\n</details>\n", agent, claimCounts(b))
-		d.ReceiptMarkdown = strings.TrimSpace(body.String())
-	}
 	return d, nil
 }
 
@@ -276,7 +189,7 @@ func (e *Engine) Compose(key string, withReceipt bool) (*Draft, error) {
 // with the author's notes for reviewers, and nothing locks it. What is
 // unsettled or still to fix is said as a warning.
 func (e *Engine) composeSelf(r *model.Review, d *Draft, unanswered int, firstOpen string, fixes int, firstFix string) *Draft {
-	d.Event, d.IncludeReceipt = "COMMENT", false
+	d.Event = "COMMENT"
 	if unanswered > 0 {
 		d.Warnings = append(d.Warnings, Reason{Text: fmt.Sprintf("%d finding%s not settled yet", unanswered, plural(unanswered)), Decision: firstOpen})
 	}
@@ -296,38 +209,11 @@ func them(n int) string {
 	return "them"
 }
 
-func standardSuffix(s string) string {
-	if s == "" {
-		return ""
-	}
-	return " · " + s
-}
-
-func claimCounts(b *model.Brief) string {
-	n := map[string]int{}
-	for _, c := range b.Claims {
-		n[c.Status]++
-	}
-	var parts []string
-	for _, k := range []string{model.Proved, model.Contradicted, model.Unproven, model.Unstated} {
-		if n[k] > 0 {
-			parts = append(parts, fmt.Sprintf("%d %s", n[k], k))
-		}
-	}
-	if len(parts) == 0 {
-		return "none stated"
-	}
-	return strings.Join(parts, ", ")
-}
-
 // PostInput is what the reviewer signed: the verdict and the final text.
 type PostInput struct {
 	Event    string         `json:"event"`
 	Body     string         `json:"body"`
 	Comments []DraftComment `json:"comments"`
-	// Receipt puts the attention receipt at the end of the review body,
-	// composed from the time and spot-checks as they stand at posting.
-	Receipt bool `json:"receipt"`
 }
 
 // Post submits the review to GitHub. Approve is refused while anything
@@ -337,7 +223,7 @@ func (e *Engine) Post(ctx context.Context, key string, in PostInput) (string, er
 	if !ok || r.Brief == nil {
 		return "", errors.New("this review is not ready yet")
 	}
-	draft, err := e.Compose(key, false)
+	draft, err := e.Compose(key)
 	if err != nil {
 		return "", err
 	}
@@ -360,7 +246,7 @@ func (e *Engine) Post(ctx context.Context, key string, in PostInput) (string, er
 		if body == "" {
 			continue
 		}
-		text := "**" + c.Label + standardSuffix(c.Standard) + ".** " + body
+		text := "**" + c.Label + ".** " + body
 		if r.Self {
 			// The author's own note reads as theirs, with no label.
 			text = body
@@ -373,9 +259,6 @@ func (e *Engine) Post(ctx context.Context, key string, in PostInput) (string, er
 	}
 	if rv.Event != "APPROVE" && rv.Body == "" && len(rv.Comments) == 0 {
 		return "", errors.New("there is nothing to post: add a comment or answer a decision")
-	}
-	if in.Receipt && draft.ReceiptMarkdown != "" && !r.Self {
-		rv.Body = strings.TrimSpace(rv.Body + "\n\n" + draft.ReceiptMarkdown)
 	}
 	url, err := e.GH.PostReview(ctx, r.PR, rv)
 	if err != nil {

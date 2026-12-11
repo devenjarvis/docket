@@ -12,10 +12,8 @@ import (
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/gh"
-	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/internal/server"
 )
 
@@ -85,14 +83,7 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		}
 		ghc, prep = demo.GitHub{Home: home}, demo.Checkout{Home: home}
 	}
-	rs, err := rules.Open(home)
-	if err != nil {
-		return nil, err
-	}
-	if opts.Demo {
-		demo.Seed(home, rs)
-	}
-	eng := review.New(home, ghc, prep, rs)
+	eng := review.New(home, ghc, prep)
 	if in, ok := ghc.(gh.Inbox); ok {
 		eng.Inbox = in
 	}
@@ -116,7 +107,7 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		return c.Notifies(kind)
 	}
 	eng.Logf = logf
-	srv := server.New(eng, rs, home)
+	srv := server.New(eng, home)
 	if opts.Demo {
 		self, err := os.Executable()
 		if err != nil {
@@ -128,10 +119,6 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 	eng.RunCode = func(repo string) bool {
 		c, _ := config.Read()
 		return c.RunsIn(repo)
-	}
-	eng.Floors = func(repo string) []model.FloorRule {
-		c, _ := config.Read()
-		return c.FloorRules(repo)
 	}
 	eng.Instructions = func() string {
 		c, _ := config.Read()

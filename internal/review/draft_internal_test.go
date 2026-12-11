@@ -29,7 +29,7 @@ func TestDraftHeld(t *testing.T) {
 // A sync replaces how a pull request reached the user, but keeps that the
 // user added it by hand, so a draft they asked for stays theirs to read.
 func TestUpsertKeepsAddedByHand(t *testing.T) {
-	e := New(t.TempDir(), nil, nil, nil)
+	e := New(t.TempDir(), nil, nil)
 	pr := model.PR{Owner: "o", Repo: "r", Number: 1, Author: "ana", HeadSHA: "a", Why: []string{"added by hand"}}
 	e.upsert(pr)
 	found := []string{"review requested"}
@@ -50,7 +50,7 @@ func TestUpsertKeepsAddedByHand(t *testing.T) {
 // Someone else's draft is recorded but not queued for a read; once marked
 // ready, it is.
 func TestUpsertHoldsDraftUntilReady(t *testing.T) {
-	e := New(t.TempDir(), nil, nil, nil)
+	e := New(t.TempDir(), nil, nil)
 	pr := model.PR{Owner: "o", Repo: "r", Number: 1, Author: "ana", HeadSHA: "a", Draft: true, Why: []string{"review requested"}}
 	e.upsert(pr)
 	if e.queued[pr.Key()] {

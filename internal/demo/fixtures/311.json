@@ -1,57 +1,95 @@
 {
   "summary": "Settlement amounts are now rounded to the currency's minor unit instead of truncated. The rounding is Math.round, which rounds halves up.",
-  "claims": [
-    {"id": "c1", "text": "Fractions of a minor unit are no longer dropped.", "status": "proved", "evidence": "toMinor(10.019, \"USD\") returns 1001 on base and 1002 on head. The new test passes on head and fails on base."},
-    {"id": "c2", "text": "Rounding uses banker's rounding, as the settlement spec requires.", "status": "contradicted", "evidence": "Math.round rounds halves up. toMinor(0.125, \"USD\") returns 13; banker's rounding gives 12. docs/settlement.md section 3 says \"round half to even\".", "decision": "d1"}
+  "minutes": 5,
+  "call": "needs-you",
+  "callWhy": "One question for you: whether halves should round up or to even.",
+  "risk": {
+    "level": "high",
+    "why": "Rounding changes what merchants are paid, and a wrong cent multiplies across every payout."
+  },
+  "files": [
+    {
+      "path": "src/settlement/round.ts",
+      "look": "read",
+      "why": "One line that changes every settlement amount with a fractional minor unit."
+    },
+    {
+      "path": "src/settlement/round.test.ts",
+      "look": "vouched",
+      "why": "Passes on head, fails on base. It does not cover an exact half."
+    }
   ],
-  "sections": [
-    {"id": "s1", "title": "The rounding change", "kind": "judgment", "why": "One line that changes every settlement amount with a fractional minor unit.", "minutes": 4,
-     "files": [{"path": "src/settlement/round.ts"}]},
-    {"id": "s2", "title": "Tests", "kind": "skim", "why": "One new test.", "proof": "Passes on head, fails on base. It does not cover an exact half.", "minutes": 1,
-     "files": [{"path": "src/settlement/round.test.ts"}]}
+  "claims": [
+    {
+      "id": "c1",
+      "text": "Fractions of a minor unit are no longer dropped.",
+      "status": "proved",
+      "evidence": "toMinor(10.019, \"USD\") returns 1001 on base and 1002 on head. The new test passes on head and fails on base."
+    },
+    {
+      "id": "c2",
+      "text": "Rounding uses banker's rounding, as the settlement spec requires.",
+      "status": "contradicted",
+      "evidence": "Math.round rounds halves up. toMinor(0.125, \"USD\") returns 13; banker's rounding gives 12. docs/settlement.md section 3 says \"round half to even\".",
+      "decision": "d1"
+    }
   ],
   "decisions": [
     {
-      "id": "d1", "section": "s1",
-      "title": "Halves round up, not to even.", "headline": "Halves round up now.",
+      "id": "d1",
+      "title": "Halves round up, not to even.",
+      "headline": "Halves round up now.",
       "detail": "The description and docs/settlement.md both say banker's rounding. Math.round rounds 0.5 up, so amounts ending in exactly half a minor unit come out one unit high about half the time.",
       "question": "Should this hold to banker's rounding before it merges?",
       "options": [
-        {"id": "block", "label": "Yes, block", "detail": "The spec says round half to even.", "effect": "blocking",
-         "comment": "`Math.round` rounds halves up; docs/settlement.md section 3 requires round half to even. `toMinor(0.125, \"USD\")` returns 13 and should return 12. Please use a half-even rounding and add a test for an exact half."},
-        {"id": "accept", "label": "Half up is fine", "detail": "Then the spec and description should change.", "effect": "accept",
-         "comment": "Accepting half-up rounding. Please update docs/settlement.md and the description, which both say banker's rounding."},
-        {"id": "ask", "label": "I do not know", "detail": "Ask which is intended.", "effect": "ask",
-         "comment": "Is half-up rounding intended? The description says banker's rounding, but `Math.round` rounds halves up: `toMinor(0.125, \"USD\")` is 13, not 12."}
+        {
+          "id": "block",
+          "label": "Yes, block",
+          "detail": "The spec says round half to even.",
+          "effect": "blocking",
+          "comment": "`Math.round` rounds halves up; docs/settlement.md section 3 requires round half to even. `toMinor(0.125, \"USD\")` returns 13 and should return 12. Please use a half-even rounding and add a test for an exact half."
+        },
+        {
+          "id": "accept",
+          "label": "Half up is fine",
+          "detail": "Then the spec and description should change.",
+          "effect": "accept",
+          "comment": "Accepting half-up rounding. Please update docs/settlement.md and the description, which both say banker's rounding."
+        },
+        {
+          "id": "ask",
+          "label": "I do not know",
+          "detail": "Ask which is intended.",
+          "effect": "ask",
+          "comment": "Is half-up rounding intended? The description says banker's rounding, but `Math.round` rounds halves up: `toMinor(0.125, \"USD\")` is 13, not 12."
+        }
       ],
-      "anchor": {"path": "src/settlement/round.ts", "line": 6},
-      "hot": [{"path": "src/settlement/round.ts", "ranges": [[6, 6]]}],
+      "anchor": {
+        "path": "src/settlement/round.ts",
+        "line": 6
+      },
+      "hot": [
+        {
+          "path": "src/settlement/round.ts",
+          "ranges": [
+            [
+              6,
+              6
+            ]
+          ]
+        }
+      ],
       "evidence": [
-        {"kind": "probe", "title": "Exact halves", "command": "npx vitest run scratch/half-even.test.ts", "file": "half-even.test.ts",
-         "code": "expect(toMinor(0.125, \"USD\")).toBe(12);\nexpect(toMinor(0.135, \"USD\")).toBe(14);\nexpect(toMinor(2.5, \"JPY\")).toBe(2);",
-         "output": "FAIL  scratch/half-even.test.ts\n  expected 13 to be 12\n  expected 3 to be 2\n  (0.135 passes: 14)",
-         "passed": false}
-      ],
-      "rule": "R09"
+        {
+          "kind": "probe",
+          "title": "Exact halves",
+          "command": "npx vitest run scratch/half-even.test.ts",
+          "file": "half-even.test.ts",
+          "code": "expect(toMinor(0.125, \"USD\")).toBe(12);\nexpect(toMinor(0.135, \"USD\")).toBe(14);\nexpect(toMinor(2.5, \"JPY\")).toBe(2);",
+          "output": "FAIL  scratch/half-even.test.ts\n  expected 13 to be 12\n  expected 3 to be 2\n  (0.135 passes: 14)",
+          "passed": false
+        }
+      ]
     }
-  ],
-  "ruleHits": [
-    {"rule": "R09", "result": "violated", "note": "Money is rounded half up.", "decision": "d1"}
-  ],
-  "risk": {
-    "reach": {"level": "medium", "word": "Every payout", "why": "Every settlement in a currency with a minor unit other than 2 goes through the new rounding.", "files": ["src/settlement/round.ts"]},
-    "severity": {"level": "high", "word": "Money", "why": "Rounding changes what merchants are paid, and a wrong cent multiplies across every payout.", "files": ["src/settlement/round.ts"]},
-    "reversibility": {"level": "low", "word": "Rolls back", "why": "No stored data changes shape; reverting the code restores the old rounding.", "files": ["src/settlement/round.ts"]},
-    "detectability": {"level": "medium", "word": "Partly tested", "why": "The tests cover JPY and USD but not the three-decimal currencies, where a mistake would pass silently.", "files": ["src/settlement/round.test.ts"]},
-    "ways": [
-      {"change": "Add test cases for KWD and BHD, the three-decimal currencies.", "axis": "detectability", "level": "low"},
-      {"change": "Ship the new rounding behind a per-currency flag, starting with JPY.", "axis": "severity", "level": "medium"}
-    ]
-  },
-  "uncovered": ["floating-point error in amount * scale before rounding (for example 1.005 * 100)"],
-  "work": [
-    {"did": "Ran the settlement tests on base and head", "result": "base: 1 pass. head: 2 pass"},
-    {"did": "Wrote and ran 1 probe for exact halves", "result": "fails"},
-    {"did": "Read docs/settlement.md", "result": "section 3 requires round half to even"}
   ]
 }

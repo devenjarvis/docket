@@ -17,7 +17,6 @@ import (
 
 	"github.com/devenjarvis/docket/internal/acp"
 	"github.com/devenjarvis/docket/internal/config"
-	"github.com/devenjarvis/docket/internal/model"
 )
 
 // The Settings page's routes: the per-repository policy, what is on disk,
@@ -38,9 +37,7 @@ type RepoRow struct {
 	RunCode string `json:"runCode"` // default, on or off
 	Tend    string `json:"tend"`    // default, auto, ask or off
 	Self    string `json:"self"`    // default, auto, ask or off
-	// Floors are the repository's own floor rules.
-	Floors []model.FloorRule `json:"floors"`
-	Open   int               `json:"open"` // in the queue or among yours now
+	Open    int    `json:"open"`    // in the queue or among yours now
 }
 
 // knownRepos lists every repository Docket has met: in the queue, among the
@@ -54,7 +51,7 @@ func (s *Server) knownRepos() []RepoRow {
 		}
 		r := rows[repo]
 		if r == nil {
-			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default", Floors: []model.FloorRule{}}
+			r = &RepoRow{Repo: repo, RunCode: "default", Tend: "default", Self: "default"}
 			rows[repo] = r
 		}
 		return r
@@ -76,9 +73,6 @@ func (s *Server) knownRepos() []RepoRow {
 		}
 		if rc.SelfReview != "" {
 			r.Self = rc.SelfReview
-		}
-		if len(rc.Floors) > 0 {
-			r.Floors = rc.Floors
 		}
 	}
 	out := make([]RepoRow, 0, len(rows))
@@ -107,9 +101,6 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 		RunCode *string `json:"runCode"`
 		Tend    *string `json:"tend"`
 		Self    *string `json:"self"`
-		// Floors replaces the repository's own floor rules; an empty list
-		// clears them.
-		Floors *[]model.FloorRule `json:"floors"`
 	}](w, r)
 	if !ok {
 		return
@@ -157,13 +148,6 @@ func (s *Server) setRepo(w http.ResponseWriter, r *http.Request) {
 			default:
 				return badRequest{errors.New("self must be default, auto, ask or off")}
 			}
-		}
-		if in.Floors != nil {
-			floors, err := config.CleanFloors(*in.Floors)
-			if err != nil {
-				return badRequest{err}
-			}
-			rc.Floors = floors
 		}
 		if reflect.DeepEqual(rc, config.Repo{}) {
 			delete(c.Repos, repo)
@@ -219,7 +203,6 @@ func (s *Server) data(w http.ResponseWriter, _ *http.Request) {
 		{"tend", "Checkouts of your branches", 0},
 		{"repos", "Bare clones", 0},
 		{"state", "Reviews and your pull requests in progress", 0},
-		{"rules", "Rulebook, with its history", 0},
 		{"config.json", "Settings", 0},
 		{"docket.log", "Log", 0},
 	}

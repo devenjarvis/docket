@@ -20,7 +20,6 @@ import (
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/internal/tend"
 	"github.com/devenjarvis/docket/specs"
 )
@@ -278,11 +277,7 @@ func newSpecWorld(t *testing.T) *specWorld {
 	if err := os.MkdirAll(w.ctl, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	eng := review.New(home, w.gh, demo.Checkout{Home: home}, rs)
+	eng := newEngine(t, home, w.gh, demo.Checkout{Home: home})
 	self, _ := os.Executable()
 	eng.Agent = func() (string, string) {
 		return fmt.Sprintf("TEND_SPEC_AGENT=1 TEND_SPEC_CTL=%q %q", w.ctl, self), "spec agent"

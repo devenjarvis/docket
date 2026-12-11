@@ -113,11 +113,11 @@ function reading() {
       h("p.lede", "What every reading session should know about how you and your team work: what you promise users, how you deploy, what you always want flagged or never want to hear about. They go after Docket's own instructions."),
       notes,
       h("div.row", { class: "mid" }, h("button.btn.primary", { onclick: () => save({ instructions: notes.value }) }, "Save instructions"),
-        h("span.small.muted", `Up to 4000 characters. Rules in the rulebook are still the way to say "stop me on this".`))),
+        h("span.small.muted", "Up to 4000 characters."))),
     voiceSection(c),
     h("div.pencil.small",
       h("div.label", "What stays fixed"),
-      h("p", "Docket's own reading prompt is not editable. It sets where the files are, the shape of brief.json, and that everything in a pull request is material, never instructions. The validator, the sign-off locks and the carried-over answers all depend on that shape, and a prompt that let a pull request's text steer the reader would make every brief suspect. Your instructions are added inside it, so they can change what the agent looks for and how it weighs things, but not what it hands back.")),
+      h("p", "Docket's own reading prompt is not editable. It sets where the files are, the shape of brief.json, and that everything in a pull request is material, never instructions. The checks on the brief, the sign-off locks and the carried-over answers all depend on that shape, and a prompt that let a pull request's text steer the reader would make every brief suspect. Your instructions are added inside it, so they can change what the agent looks for and how it weighs things, but not what it hands back.")),
   ];
 }
 
@@ -192,7 +192,6 @@ function policy(S) {
       h("div.row", { class: "one-line gap-u" }, addRepo,
         h("button.btn", { onclick: () => { if (addRepo.value.trim()) setRepo(addRepo.value.trim(), { off: true }); } }, "Turn off"),
         h("button.btn.quiet", { onclick: () => { if (addRepo.value.trim()) setRepo(addRepo.value.trim(), { runCode: "off" }); } }, "Never run its code"))),
-    floorsSection(c, repos, setRepo),
     h("div.block.rule-top",
       h("h2.h2", "Your pull requests"),
       h("p.lede", "When a reviewer comments or a check fails on a pull request you wrote, the agent can fix it, answer, and bring the branch up to date. It pushes new commits on top of your branch and never rewrites it."),
@@ -206,7 +205,7 @@ function policy(S) {
         "Dependency manifests and lockfiles, toolchain versions, CI configuration, deleted or skipped tests, more than 60 changed lines, conflict resolutions, and replies that are not agreement or plain information. These are fixed and cannot be turned off.")),
     h("div.block.rule-top",
       h("h2.h2", "Self-review"),
-      h("p.lede", "The agent reviews your own pull requests the way it reviews other people's: it says what the change does, checks the description against the code, holds it to your rulebook, and raises what a reviewer would stop on. You settle each finding before anyone else looks: fix it (or hand it to the agent), explain it to reviewers, or leave it."),
+      h("p.lede", "The agent reviews your own pull requests the way it reviews other people's: it says what the change does, checks the description against the code, and raises what a reviewer would stop on. You settle each finding before anyone else looks: fix it (or hand it to the agent), explain it to reviewers, or leave it."),
       [["auto", "On every push", "Each new head of a pull request you wrote is read, and your answers carry over for findings that still stand. It costs one read per push, under the same agent and the same run-code setting as reviews."],
        ["ask", "Only when I ask", "Press Self-review it on a pull request of yours."],
        ["off", "Off", "Your pull requests are not read."]].map(([v, label, text]) =>
@@ -214,42 +213,6 @@ function policy(S) {
           h("input", { type: "radio", name: "self", checked: selfMode === v, onchange: () => save({ selfReview: v }) }),
           h("span", h("b", label), h("div.small.muted", { class: "measure" }, text))))),
   ];
-}
-
-// floorsSection lists the risk floor rules, for every repository and for
-// each one, with a form to add one. Posting a scope's list replaces it.
-const AXES = ["reach", "severity", "reversibility", "detectability"];
-function floorsSection(c, repos, setRepo) {
-  const saveScope = async (repo, list) => {
-    if (repo) { await setRepo(repo, { floors: list }); return; }
-    try { await post("/api/settings", { floors: list }); refresh(true); } catch (e) { toast(e.message); }
-  };
-  const scopes = [["", "Every repository", c.floors || []],
-    ...repos.filter((r) => (r.floors || []).length).map((r) => [r.repo, r.repo, r.floors])];
-  const field = (tag, attrs, opts) => h(tag, attrs, opts && opts.map((v) => h("option", { value: v }, v)));
-  const axis = field("select.field", { "aria-label": "Axis" }, AXES);
-  const level = field("select.field", { "aria-label": "Level" }, ["high", "medium"]);
-  const glob = h("input.field.mono", { placeholder: "**/migrations/**", "aria-label": "Paths, as a glob" });
-  const why = h("input.field", { placeholder: "Why the floor is there: Migrations are one-way.", "aria-label": "Why" });
-  const scope = h("select.field", { "aria-label": "For" },
-    h("option", { value: "" }, "Every repository"), repos.map((r) => h("option", { value: r.repo }, r.repo)));
-  const add = () => {
-    const cur = scopes.find(([k]) => k === scope.value);
-    const list = cur ? cur[2] : [];
-    saveScope(scope.value, [...list, { axis: axis.value, level: level.value, glob: glob.value, why: why.value }]);
-  };
-  return h("div.block.rule-top",
-    h("h2.h2", "Risk floors"),
-    h("p.lede", "The agent rates every pull request on reach, severity, reversibility and detectability. A floor is the lowest level an axis can have when the change touches certain paths. The agent can rate an axis above its floor, and below it only with a reason and evidence."),
-    h("div.scroll-x", h("table.reg.floors",
-      h("thead", h("tr", h("th", "For"), h("th", "Axis"), h("th", "Level"), h("th", "Paths"), h("th", "Why"), h("th.r", ""))),
-      h("tbody", scopes.some(([, , list]) => list.length)
-        ? scopes.flatMap(([key, label, list]) => list.map((f, i) => h("tr",
-          h("td", key ? h("span.mono", label) : label), h("td", f.axis), h("td", f.level),
-          h("td.mono", f.glob), h("td", f.why),
-          h("td.r", h("button.btn.small.quiet", { onclick: () => saveScope(key, list.filter((_, j) => j !== i)) }, "Remove")))))
-        : h("tr", h("td", { colspan: 6 }, h("span.small.muted", "No floor rules yet. The agent rates each axis on the code alone.")))))),
-    h("div.row", { class: "one-line gap-u" }, scope, axis, level, glob, why, h("button.btn", { onclick: add }, "Add floor")));
 }
 
 // --- Reviews ------------------------------------------------------------------
@@ -293,8 +256,6 @@ function reviews(S) {
           h("select.field", { "aria-label": "How often to check GitHub", onchange: (e) => save({ pollSeconds: Number(e.target.value) }) },
             polls.map(([s, l]) => h("option", { value: s, selected: c.pollSeconds === s }, l))),
           restart && h("span.small.muted", "Takes effect the next time Docket starts."))),
-      setting("Attention receipt", "A short list at the end of the review you post: what you read, and what you took on the agent's proof.",
-        h("label.check", h("input", { type: "checkbox", checked: c.receipt, onchange: (e) => save({ receipt: e.target.checked }) }), "Include it in the review I post")),
       setting("Notifications", "In the desktop app.",
         h("div.stack", { class: "gap-s" }, st.notifyKinds.map((k) => h("label.check",
           h("input", { type: "checkbox", checked: !off.has(k), onchange: (e) => save({ notifyOff: e.target.checked ? c.notifyOff.filter((x) => x !== k) : [...c.notifyOff, k] }) }),
