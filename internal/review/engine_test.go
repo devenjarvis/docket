@@ -17,7 +17,6 @@ import (
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 )
 
 // The test binary doubles as the scripted ACP agent, so the whole loop runs
@@ -36,12 +35,7 @@ func start(t *testing.T, setup ...func(*review.Engine, string)) (*review.Engine,
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
 	t.Setenv("DOCKET_DEMO_STEP_MS", "1")
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	demo.Seed(home, rs)
-	eng := review.New(home, demo.GitHub{Home: home}, demo.Checkout{Home: home}, rs)
+	eng := review.New(home, demo.GitHub{Home: home}, demo.Checkout{Home: home})
 	self, _ := os.Executable()
 	eng.Agent = func() (string, string) { return fmt.Sprintf("DOCKET_TEST_AGENT=1 %q", self), "test agent" }
 	eng.Inbox = demo.GitHub{Home: home}
@@ -82,12 +76,14 @@ func TestAssignedPullRequestsAreReadWithoutBeingAsked(t *testing.T) {
 	if got := len(v.Brief.Decisions); got != 3 {
 		t.Fatalf("decisions = %d, want 3", got)
 	}
-	// Docket counts the lines itself rather than trusting the agent.
-	if v.Brief.Sections[0].Lines == 0 {
-		t.Error("section line counts were not filled in from the diff")
+	if len(v.Hot["d1"]) == 0 {
+		t.Error("the hot lines of d1 were not cut from the diff")
 	}
-	if len(v.Hot["d1"]) == 0 || len(v.Sections["s1"]) != 2 {
-		t.Errorf("diffs were not cut to the brief: hot=%d s1=%d", len(v.Hot["d1"]), len(v.Sections["s1"]))
+	if len(v.Files) != 9 || v.Files[0].Hunks != nil {
+		t.Errorf("the view should list the 9 changed files without their hunks, got %d", len(v.Files))
+	}
+	if s := v.Summary; s.Minutes != v.Brief.Minutes || s.Lane != "judgment" || s.Read != 4 {
+		t.Errorf("summary = %+v, want the brief's minutes, lane judgment and 4 files to read", s)
 	}
 	hot := 0
 	for _, h := range v.Hot["d1"][0].Hunks {
@@ -128,7 +124,7 @@ func TestApproveStaysLockedUntilEveryDecisionIsSettled(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	draft, err := eng.Compose(key, true)
+	draft, err := eng.Compose(key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,14 +137,11 @@ func TestApproveStaysLockedUntilEveryDecisionIsSettled(t *testing.T) {
 	if draft.Body != "" {
 		t.Errorf("the summary should start empty, for the reviewer's own words; got %q", draft.Body)
 	}
-	if !draft.IncludeReceipt || !strings.Contains(draft.ReceiptMarkdown, "How this was reviewed") {
-		t.Error("the attention receipt is missing from the draft")
-	}
 	if l := draft.Locks[0]; l.Decision != "d1" {
 		t.Errorf("the blocking lock should lead to d1, got %+v", l)
 	}
 
-	if _, err := eng.Post(ctx, key, review.PostInput{Event: draft.Event, Body: "Looks close.", Comments: draft.Comments, Receipt: true}); err != nil {
+	if _, err := eng.Post(ctx, key, review.PostInput{Event: draft.Event, Body: "Looks close.", Comments: draft.Comments}); err != nil {
 		t.Fatal(err)
 	}
 	var posted gh.ReviewInput
@@ -165,47 +158,12 @@ func TestApproveStaysLockedUntilEveryDecisionIsSettled(t *testing.T) {
 	if c := posted.Comments[0]; c.Path != "src/delivery/deliver.ts" || c.Line != 20 || !strings.Contains(c.Body, "Failing probe") {
 		t.Errorf("blocking comment should sit on the anchor and carry its probe: %+v", c)
 	}
-	if !strings.Contains(posted.Body, "Looks close.") || !strings.HasSuffix(posted.Body, "</details>") {
-		t.Errorf("the body should carry the summary and end with the receipt, got %q", posted.Body)
+	if posted.Body != "Looks close." || strings.Contains(posted.Body, "How this was reviewed") {
+		t.Errorf("the body should be the summary alone, got %q", posted.Body)
 	}
-}
-
-func TestAnsweringTeachesTheRulebook(t *testing.T) {
-	eng, _ := start(t)
-	const key = "acme/payments-api#4127"
-	waitReady(t, eng, key)
-	before, _ := eng.Rules.Get("R07")
-
-	if err := eng.SetAnswer(key, "d1", model.Answer{Option: "block"}); err != nil {
-		t.Fatal(err)
+	if c := posted.Comments[0]; !strings.HasPrefix(c.Body, "**Blocking.** ") {
+		t.Errorf("a blocking comment is labelled with its effect alone: %q", c.Body)
 	}
-	after, _ := eng.Rules.Get("R07")
-	if after.Stats.Agreed != before.Stats.Agreed+1 {
-		t.Errorf("acting on a rule's finding should count as agreeing: %d → %d", before.Stats.Agreed, after.Stats.Agreed)
-	}
-	// Changing the verdict moves the count rather than adding to it.
-	if err := eng.SetAnswer(key, "d1", model.Answer{Option: "accept", Feedback: "not-here"}); err != nil {
-		t.Fatal(err)
-	}
-	moved, _ := eng.Rules.Get("R07")
-	if moved.Stats.Fired != after.Stats.Fired || moved.Stats.Overrode != before.Stats.Overrode+1 || moved.Stats.Agreed != before.Stats.Agreed {
-		t.Errorf("stats after changing the verdict: %+v", moved.Stats)
-	}
-	if len(moved.Except) != 1 || moved.Except[0] != "acme/payments-api" {
-		t.Errorf("\"not in this repo\" should exempt the repository: %v", moved.Except)
-	}
-	if rs, _ := eng.Rules.ForRepo("acme/payments-api"); containsRule(rs, "R07") {
-		t.Error("an exempted rule was still handed to the agent for that repository")
-	}
-}
-
-func containsRule(rs []model.Rule, id string) bool {
-	for _, r := range rs {
-		if r.ID == id {
-			return true
-		}
-	}
-	return false
 }
 
 // closingGitHub is the demo GitHub, except that the PRs in merged have left
@@ -334,51 +292,5 @@ func TestFileServesOnlyChangedFilesInFull(t *testing.T) {
 		if _, err := eng.File(context.Background(), key, p); err == nil {
 			t.Errorf("File served %q, which is not in the diff", p)
 		}
-	}
-}
-
-// A changed line no part of the brief prints is gathered, so it cannot
-// appear nowhere. The demo's rename part covers only the top of pool.ts and
-// misses the call on line 20.
-func TestLinesNoPartPrintsAreGathered(t *testing.T) {
-	eng, _ := start(t)
-	v := waitReady(t, eng, "acme/payments-api#4127")
-	if len(v.Loose) != 1 || v.Loose[0].Path != "src/worker/pool.ts" {
-		t.Fatalf("loose = %+v, want only pool.ts", v.Loose)
-	}
-	var changed []string
-	for _, h := range v.Loose[0].Hunks {
-		for _, l := range h.Lines {
-			if l.Kind != " " {
-				changed = append(changed, l.Kind+l.Text)
-			}
-		}
-	}
-	if len(changed) != 2 || changed[0] != "-    await send(event, endpoint);" || changed[1] != "+    await deliver(event, endpoint);" {
-		t.Errorf("loose lines = %q, want the call on line 20", changed)
-	}
-	v = waitReady(t, eng, "acme/ledger#311")
-	if len(v.Loose) != 0 {
-		t.Errorf("every line of #311 is in a part, got %+v", v.Loose)
-	}
-}
-
-// The brief Docket keeps is the one it filled in: the context's code copied
-// out of the checkouts.
-func TestTheStoredBriefHasItsExcerptsFilledIn(t *testing.T) {
-	eng, _ := start(t)
-	v := waitReady(t, eng, "acme/payments-api#4127")
-	c := v.Brief.Context
-	if c == nil || len(c.Path) < 4 || len(c.Facts) < 4 {
-		t.Fatalf("the context = %+v", c)
-	}
-	if ex := c.Path[3].Excerpt; ex == nil || ex.Path != "src/delivery/deliver.ts" || ex.Start != 13 || !strings.Contains(ex.Lines[0], "export async function deliver(") {
-		t.Errorf("the deliver() step quotes %+v", ex)
-	}
-	if ex := c.Facts[0].Excerpt; ex == nil || ex.Side != "head" || !strings.Contains(strings.Join(ex.Lines, "\n"), "await deliver(event, endpoint);") {
-		t.Errorf("fact 1 quotes %+v", ex)
-	}
-	if ex := c.Facts[3].Excerpt; ex == nil || ex.Side != "base" || !strings.Contains(ex.Lines[0], "export async function send(") {
-		t.Errorf("fact 4 quotes %+v", ex)
 	}
 }

@@ -44,7 +44,7 @@ func TestSnoozeKeepsAndWakes(t *testing.T) {
 	}
 
 	// A fresh engine on the same home still has it snoozed.
-	again := review.New(home, demo.GitHub{Home: home}, demo.Checkout{Home: home}, eng.Rules)
+	again := review.New(home, demo.GitHub{Home: home}, demo.Checkout{Home: home})
 	if it, _ := findItem(again.Unified(now), key); it.Snoozed == "" {
 		t.Fatalf("the snooze did not survive a restart: %+v", it)
 	}

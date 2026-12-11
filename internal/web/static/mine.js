@@ -127,7 +127,7 @@ function nextMove(S, m, key) {
   if (!it) return null;
   const why = h("p", { class: "strong" }, it.why);
   if (!["quick", "closer", "skim"].includes(it.band)) return [why, h("p.small.muted", "Nothing is on you right now.")];
-  if (it.action === "Self-review") return [why, h("div", h("a.btn.red", { href: href(key, "cover") }, "Settle the findings \u2192"))];
+  if (it.action === "Self-review") return [why, h("div", h("a.btn.red", { href: href(key) }, "Settle the findings \u2192"))];
   if (it.action === "Wrap up") return [why, h("div", h("a.btn.red", { href: href(key, "signoff") }, "Wrap up \u2192"))];
   // Merge and the agent's held steps have their own controls in this panel.
   if (it.action === "Merge" || it.action === "Check fix" || it.action === "Check reply") return why;
@@ -215,24 +215,24 @@ function selfBlock(S) {
   const claims = b.claims || [];
   const said = claims.filter((c) => c.status !== "unstated");
   const tally = ["proved", "contradicted", "unproven"].map((k) => [k, said.filter((c) => c.status === k).length]).filter(([, n]) => n);
-  const word = { proved: "true", contradicted: "false", unproven: "can't tell" };
-  const total = b.sections.reduce((n, x) => n + x.lines, 0);
-  const need = b.sections.filter((x) => x.kind === "judgment").reduce((n, x) => n + x.lines, 0);
+  const word = { proved: "proved", contradicted: "contradicted", unproven: "unproven" };
+  const files = b.files || [];
+  const toRead = files.filter((f) => f.look === "read").length;
   const pushed = s.pushed && !busy;
   // When settling or wrapping up is the move, Your move has its button: it is not repeated here.
   const it = (S.st.inbox || []).find((x) => x.key === key);
   const inPanel = it && ["quick", "closer", "skim"].includes(it.band) && (it.action === "Self-review" || it.action === "Wrap up");
   return h("div.block", head(
-    inPanel ? h("a.btn.small", { href: href(key, "cover") }, "Read the self-review")
+    inPanel ? h("a.btn.small", { href: href(key) }, "Read the self-review")
       : open.length ? h("a.btn.small.primary", { href: href(key, "d", open[0].d.id) }, `Settle ${plural(open.length, "finding")}`)
         : wrap ? h("a.btn.small.primary", { href: href(key, "signoff") }, "Wrap up")
-          : h("a.btn.small", { href: href(key, "cover") }, "Read the self-review")),
+          : h("a.btn.small", { href: href(key) }, "Read the self-review")),
     live,
     pushed && h("div.banner", "You pushed since this was read. ", mode === "auto" ? "" : ask("Read it again")),
     b.since && h("div.banner", h("b", "Since your last push: "), prose(b.since.summary)),
     h("p.lede", prose(b.summary)),
     h("div.small.text-2", [
-      total > 0 && `${plural(total, "changed line")}, ${need} needing a reviewer's eye`,
+      files.length > 0 && `${plural(files.length, "file")}, ${toRead} for a reviewer to read`,
       said.length > 0 && `the description: ${tally.map(([k, n]) => `${n} ${word[k]}`).join(", ")}`,
       claims.some((c) => c.status === "unstated") && `${plural(claims.filter((c) => c.status === "unstated").length, "thing")} it doesn't say`,
     ].filter(Boolean).join(" · ")),
@@ -247,13 +247,13 @@ function selfBlock(S) {
 export function renderMine(S) {
   const m = S.mine, p = m.pr, key = p.owner + "/" + p.repo + "#" + p.number;
   const [lane, laneCls] = LANE_STAMP[m.lane] || [m.lane, ""];
-  // The same strip that heads a review: a pull request of yours is an issue too.
-  const top = h("header.issue-top",
-    h("a.brand", { href: "#/", title: "Back to today's issue, your inbox" }, "Docket"),
-    h("a.back", { href: "#/", title: "Back to your inbox" }, "\u2190 Today's issue"),
+  // The same strip that heads a review.
+  const top = h("header.pr-top",
+    h("a.brand", { href: "#/", title: "Back to your inbox" }, "Docket"),
+    h("a.back", { href: "#/" }, "\u2190 Inbox"),
     h("span.ref.narrow-hide", `${p.owner}/${p.repo} #${p.number}`),
     h("span.grow"),
-    S.self && S.self.brief && h("a.top-link", { href: href(key, "cover") }, "The self-review"),
+    S.self && S.self.brief && h("a.top-link", { href: href(key) }, "The self-review"),
     h("a.top-link", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "On GitHub"));
   const blockers = (m.blockers || []).length
     ? h("div.scroll-x", h("table.reg", h("tbody", m.blockers.map((b) => h("tr",

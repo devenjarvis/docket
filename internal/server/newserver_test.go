@@ -6,7 +6,6 @@ import (
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/internal/server"
 )
 
@@ -19,19 +18,11 @@ import (
 // newEngine is review.New over home, g and prep.
 func newEngine(t *testing.T, home string, g gh.Client, prep repo.Preparer) *review.Engine {
 	t.Helper()
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return review.New(home, g, prep, rs)
+	return review.New(home, g, prep)
 }
 
 // newServer is server.New over eng and home.
 func newServer(t *testing.T, eng *review.Engine, home string) *server.Server {
 	t.Helper()
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return server.New(eng, rs, home)
+	return server.New(eng, home)
 }

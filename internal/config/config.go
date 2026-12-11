@@ -13,7 +13,6 @@ import (
 	"sync"
 
 	"github.com/devenjarvis/docket/internal/loginenv"
-	"github.com/devenjarvis/docket/internal/model"
 )
 
 // Config is ~/.docket/config.json.
@@ -31,8 +30,6 @@ type Config struct {
 	// Theme is light, dark or auto. The app keeps its own copy in the
 	// webview's storage, with the colourway.
 	Theme string `json:"theme,omitempty"`
-	// ReceiptInReview adds the attention receipt to the posted review body.
-	ReceiptInReview *bool `json:"receipt_in_review,omitempty"`
 	// RunCode lets the agent execute the pull request's code in its
 	// throwaway checkouts. On unless set to false.
 	RunCode *bool `json:"run_code,omitempty"`
@@ -52,10 +49,6 @@ type Config struct {
 	// NotifyOff lists the kinds of desktop notification the user turned
 	// off (see the Notify* constants).
 	NotifyOff []string `json:"notify_off,omitempty"`
-	// Floors are the floor rules for every repository. The API takes and
-	// shows them as "floors", a list of {axis, level, glob, why}, in POST
-	// /api/settings and in the state's config; posting a list replaces it.
-	Floors []model.FloorRule `json:"floors,omitempty"`
 }
 
 // Repo is the user's settings for one repository.
@@ -69,44 +62,6 @@ type Repo struct {
 	Tend string `json:"tend,omitempty"`
 	// SelfReview, when set (auto, ask or off), overrides Config.SelfReview.
 	SelfReview string `json:"self_review,omitempty"`
-	// Floors are this repository's own floor rules, on top of
-	// Config.Floors. The API takes them as "floors" in POST /api/repo and
-	// shows them as "floors" in each row of GET /api/repos; posting a list
-	// replaces it, so an empty list clears it.
-	Floors []model.FloorRule `json:"floors,omitempty"`
-}
-
-// FloorRules returns the floor rules for a repository (owner/name): the
-// rules for every repository, then the repository's own.
-func (c Config) FloorRules(repo string) []model.FloorRule {
-	out := slices.Clone(c.Floors)
-	return append(out, c.Repos[repo].Floors...)
-}
-
-// CleanFloors checks a list of floor rules as Settings posts it and returns
-// it with its glob and why trimmed. The error names the first rule that is
-// refused by its place in the list, from 0.
-func CleanFloors(rules []model.FloorRule) ([]model.FloorRule, error) {
-	out := make([]model.FloorRule, 0, len(rules))
-	for i, r := range rules {
-		r.Axis, r.Level = strings.TrimSpace(r.Axis), strings.TrimSpace(r.Level)
-		r.Glob, r.Why = strings.TrimSpace(r.Glob), strings.TrimSpace(r.Why)
-		switch {
-		case !slices.Contains(model.Axes, r.Axis):
-			return nil, fmt.Errorf("floors[%d]: axis must be reach, severity, reversibility or detectability", i)
-		case r.Level != model.RiskMedium && r.Level != model.RiskHigh:
-			return nil, fmt.Errorf("floors[%d]: level must be medium or high", i)
-		case r.Glob == "":
-			return nil, fmt.Errorf("floors[%d]: the glob is empty", i)
-		case r.Why == "":
-			return nil, fmt.Errorf("floors[%d]: say why the floor is there", i)
-		}
-		out = append(out, r)
-	}
-	if len(out) == 0 {
-		return nil, nil
-	}
-	return out, nil
 }
 
 // Kinds of desktop notification the user can turn off.
@@ -273,8 +228,6 @@ func (c Config) Workers() int {
 
 // Runs reports whether the agent may execute code from the pull request.
 func (c Config) Runs() bool { return c.RunCode == nil || *c.RunCode }
-
-func (c Config) Receipt() bool { return c.ReceiptInReview == nil || *c.ReceiptInReview }
 
 // Home is Docket's data directory: $DOCKET_HOME, else ~/.docket.
 func Home() (string, error) {

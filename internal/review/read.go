@@ -140,19 +140,12 @@ func (e *Engine) read(parent context.Context, key string) {
 		return
 	}
 
-	floors := e.floorsFor(repoName, files)
-	ruleList, _ := e.Rules.ForRepo(pr.Owner + "/" + pr.Repo)
-	ruleIDs := map[string]bool{}
-	for _, rl := range ruleList {
-		ruleIDs[rl.ID] = true
-	}
 	inputs := map[string]any{
 		"diff.patch": diffText,
 		"pr.json": map[string]any{
 			"repository": pr.Owner + "/" + pr.Repo, "number": pr.Number, "title": pr.Title,
 			"description": pr.Body, "author": pr.Author, "base": pr.BaseRef, "head": pr.HeadRef, "headSha": pr.HeadSHA,
 		},
-		"rules.json":    ruleList,
 		"reviewer.json": map[string]any{"login": e.Viewer(), "askedBecause": pr.Why},
 	}
 	if self {
@@ -161,8 +154,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 	inputs["conversation.json"] = e.conversationFor(ctx, pr)
 	if previous != nil {
-		pb, pa := withoutRiskFindings(previous.Brief, previous.Answers)
-		inputs["previous.json"] = map[string]any{"brief": pb, "answers": pa}
+		inputs["previous.json"] = map[string]any{"brief": previous.Brief, "answers": previous.Answers}
 	}
 	for name, v := range inputs {
 		p := filepath.Join(ws.Dir, name)
@@ -198,7 +190,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	e.setActivity(key, "Reading the change")
 
 	prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Previous: previous != nil, Self: self,
-		Instructions: e.instructions(), Voice: e.voice(), Floors: floors})
+		Instructions: e.instructions(), Voice: e.voice()})
 	var b *model.Brief
 	for attempt := 0; ; attempt++ {
 		stop, err := client.Prompt(ctx, session, prompt, h)
@@ -219,9 +211,7 @@ func (e *Engine) read(parent context.Context, key string) {
 			if err != nil {
 				problems = []string{err.Error()}
 			} else {
-				found := ground(b, ws, files)
-				problems = append(brief.Validate(b, files, ruleIDs), brief.CheckRisk(b, files, floors)...)
-				problems = append(problems, found...)
+				problems = append(brief.Validate(b, files), brief.CheckRisk(b)...)
 			}
 		}
 		if len(problems) == 0 {
@@ -234,8 +224,6 @@ func (e *Engine) read(parent context.Context, key string) {
 		e.setActivity(key, "Asking the agent to fix its brief")
 		prompt = brief.RetryPrompt(ws.Out, problems)
 	}
-	brief.Fill(b, files)
-	addRiskFindings(b, self)
 
 	e.mu.Lock()
 	r = e.reviews[key]
@@ -289,47 +277,6 @@ func (e *Engine) read(parent context.Context, key string) {
 		old.HeadSHA = previous.ReadSHA
 		e.Prep.Release(context.Background(), old, repo.Layout(e.Home, old))
 	}
-}
-
-// addRiskFindings adds a self-review's risk findings to its final brief,
-// once every check has passed: they are Docket's, so they are never sent
-// back to the agent. Only Docket marks a finding as a risk finding.
-func addRiskFindings(b *model.Brief, self bool) {
-	for i := range b.Decisions {
-		b.Decisions[i].Risk = ""
-	}
-	if self {
-		b.Decisions = append(b.Decisions, brief.RiskFindings(b)...)
-	}
-}
-
-// withoutRiskFindings is an earlier brief and its answers as the agent sees
-// them on a re-read: without the findings Docket added, which it adds again
-// from the new brief's risk.
-func withoutRiskFindings(b *model.Brief, answers map[string]model.Answer) (*model.Brief, map[string]model.Answer) {
-	if b == nil {
-		return b, answers
-	}
-	cp := *b
-	cp.Decisions = nil
-	risk := map[string]bool{}
-	for _, d := range b.Decisions {
-		if d.Risk != "" {
-			risk[d.ID] = true
-			continue
-		}
-		cp.Decisions = append(cp.Decisions, d)
-	}
-	if len(risk) == 0 {
-		return b, answers
-	}
-	kept := map[string]model.Answer{}
-	for id, a := range answers {
-		if !risk[id] {
-			kept[id] = a
-		}
-	}
-	return &cp, kept
 }
 
 // conversationFor reads what others have said on a pull request for the
@@ -551,14 +498,6 @@ func (e *Engine) askAgent(ctx context.Context, command string, ws repo.Workspace
 		return a, nil
 	}
 	return "", errors.New("it sent no reply")
-}
-
-// floorsFor returns the floor rules that apply to a change in repo.
-func (e *Engine) floorsFor(repo string, files []diff.File) []model.FloorRule {
-	if e.Floors == nil {
-		return nil
-	}
-	return brief.Floors(files, e.Floors(repo))
 }
 
 func (e *Engine) instructions() string {

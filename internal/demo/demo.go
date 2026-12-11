@@ -1,6 +1,6 @@
 // Package demo runs Docket with no GitHub account and no real agent: three
-// sample pull requests, a scripted agent that speaks ACP, and a seeded
-// rulebook. It exists so the whole loop can be seen and tested end to end.
+// sample pull requests and a scripted agent that speaks ACP. It exists so
+// the whole loop can be seen and tested end to end.
 package demo
 
 import (
@@ -16,7 +16,6 @@ import (
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
-	"github.com/devenjarvis/docket/internal/rules"
 )
 
 //go:embed fixtures
@@ -141,32 +140,6 @@ func fixedFixture(number int, head, ext string) string {
 		return ""
 	}
 	return fixture(fmt.Sprintf("%d-fixed.%s", number, ext))
-}
-
-// Seed fills an empty rulebook with believable history, so the rulebook
-// screen has something to show.
-func Seed(home string, rs *rules.Store) {
-	if all, _ := rs.List(); len(all) > 0 {
-		return
-	}
-	day := func(months int) time.Time { return now.AddDate(0, -months, 0) }
-	seed := []model.Rule{
-		{ID: "R03", Text: "New exported functions have a doc comment.", Applies: "Go and TypeScript", Scope: "everywhere", Severity: "note", Status: "active", Origin: "Written by you", Created: day(11)},
-		{ID: "R07", Text: "Retries of non-idempotent requests must carry an idempotency key.", Applies: "HTTP clients", Scope: "everywhere", Severity: "blocking", Status: "active", Origin: "Started in acme/ledger, widened after you said it in acme/billing-sync", Created: day(8)},
-		{ID: "R09", Text: "Money is rounded with banker's rounding.", Applies: "amounts and currency", Scope: "acme/ledger", Severity: "blocking", Status: "active", Origin: "Written by you", Created: day(7)},
-		{ID: "R12", Text: "A NOT NULL column added without a default needs a stated deploy order.", Applies: "SQL migrations", Scope: "everywhere", Severity: "question", Status: "active", Origin: "Written by you", Created: day(6)},
-		{ID: "R15", Text: "Outbound HTTP calls set an explicit timeout.", Applies: "HTTP clients", Scope: "acme/payments-api", Severity: "note", Status: "trial", Origin: "Drafted from a decision on acme/payments-api #4098", Created: day(1)},
-	}
-	for _, r := range seed {
-		_, _ = rs.Save(r, "seeded for the demo")
-	}
-	_ = config.WriteJSON(filepath.Join(rs.Dir(), "stats.json"), map[string]model.RuleStats{
-		"R03": {Fired: 41, Agreed: 9, Overrode: 32},
-		"R07": {Fired: 14, Agreed: 11, Overrode: 3},
-		"R09": {Fired: 4, Agreed: 4},
-		"R12": {Fired: 6, Agreed: 6},
-		"R15": {Fired: 1, Agreed: 1},
-	})
 }
 
 // IsDemoPrompt reports whether an agent prompt came from Docket's reading or

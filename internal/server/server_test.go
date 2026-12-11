@@ -14,7 +14,6 @@ import (
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/review"
-	"github.com/devenjarvis/docket/internal/rules"
 	"github.com/devenjarvis/docket/internal/server"
 )
 
@@ -22,17 +21,13 @@ func serve(t *testing.T) *httptest.Server {
 	t.Helper()
 	home := t.TempDir()
 	t.Setenv("DOCKET_HOME", home)
-	rs, err := rules.Open(home)
-	if err != nil {
-		t.Fatal(err)
-	}
 	g := demo.GitHub{Home: home}
-	eng := review.New(home, g, demo.Checkout{Home: home}, rs)
+	eng := review.New(home, g, demo.Checkout{Home: home})
 	eng.Inbox = g
 	if err := eng.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	srv := server.New(eng, rs, home)
+	srv := server.New(eng, home)
 	ts := httptest.NewServer(srv.Handler())
 	// Cleanups run last-in first-out: close the server, then let any
 	// resync a settings change started finish before the home is removed.
