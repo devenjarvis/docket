@@ -2,9 +2,11 @@ package review_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -28,7 +30,6 @@ const viewer = "me"
 type inbox struct {
 	reviews []*review.Summary
 	mine    []*model.Mine
-	selfs   map[string]*review.Summary
 	snoozes map[string]review.Snooze
 	subject string // the key "its row" means
 	items   []review.Item
@@ -36,7 +37,67 @@ type inbox struct {
 }
 
 func newInbox() *inbox {
-	return &inbox{selfs: map[string]*review.Summary{}, snoozes: map[string]review.Snooze{}}
+	return &inbox{snoozes: map[string]review.Snooze{}}
+}
+
+// inboxOf is review.BuildInbox over the reviews, my pull requests and the
+// snoozes. It hands BuildInbox each input by its type and leaves any other
+// parameter at its zero value, so it holds whatever else BuildInbox takes
+// (it once took the self-reviews of my own pull requests).
+func inboxOf(viewer string, reviews []review.Summary, mine []model.Mine, snoozes map[string]review.Snooze, now time.Time) []review.Item {
+	fn := reflect.ValueOf(review.BuildInbox)
+	ft := fn.Type()
+	args := make([]reflect.Value, ft.NumIn())
+	for i := range args {
+		switch in := ft.In(i); in {
+		case reflect.TypeOf(viewer):
+			args[i] = reflect.ValueOf(viewer)
+		case reflect.TypeOf(reviews):
+			args[i] = reflect.ValueOf(reviews)
+		case reflect.TypeOf(mine):
+			args[i] = reflect.ValueOf(mine)
+		case reflect.TypeOf(snoozes):
+			args[i] = reflect.ValueOf(snoozes)
+		case reflect.TypeOf(now):
+			args[i] = reflect.ValueOf(now)
+		default:
+			args[i] = reflect.Zero(in)
+		}
+	}
+	items, _ := fn.Call(args)[0].Interface().([]review.Item)
+	return items
+}
+
+// rewriteJSON lays fields over v's JSON and reads it back into v, so a test
+// can set what a row says the way Docket writes it, whatever Go fields hold
+// it. A field v's type does not have is dropped on the way back.
+func rewriteJSON(v any, fields map[string]any) {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		panic(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		panic(err)
+	}
+	for k, x := range fields {
+		doc[k] = x
+	}
+	raw, _ = json.Marshal(doc)
+	if err := json.Unmarshal(raw, v); err != nil {
+		panic(err)
+	}
+}
+
+// withCall gives a review the agent's call and its call why, as the queue
+// row carries them from the brief: "call" and "callWhy" in its JSON, the
+// names the brief uses. An empty call leaves the call unset.
+func withCall(r *review.Summary, call, why string) {
+	fields := map[string]any{"callWhy": why}
+	if call != "" {
+		fields["call"] = call
+	}
+	rewriteJSON(r, fields)
 }
 
 func prFor(key string) model.PR {
@@ -100,10 +161,6 @@ func readyToMerge(m *model.Mine) {
 	block(m)
 }
 
-func waitingForReview(m *model.Mine) {
-	block(m, model.Blocker{Kind: model.BlockReviewRequired, Text: "It needs an approving review.", OnYou: false})
-}
-
 // stateFor makes the merge state agree with a pull request's first blocker.
 func stateFor(m *model.Mine, kind string) {
 	switch kind {
@@ -120,22 +177,6 @@ func stateFor(m *model.Mine, kind string) {
 	}
 }
 
-func (b *inbox) selfReview(key string, status string) *review.Summary {
-	var pr model.PR
-	for _, m := range b.mine {
-		if m.PR.Key() == key {
-			pr = m.PR
-		}
-	}
-	lane := "judgment"
-	if status == "reading" {
-		lane = "reading"
-	}
-	s := &review.Summary{Key: key, PR: pr, Status: status, Lane: lane, Self: true, Minutes: 3, Found: inboxNow.Add(-time.Hour)}
-	b.selfs[key] = s
-	return s
-}
-
 func (b *inbox) build() {
 	var rs []review.Summary
 	for _, r := range b.reviews {
@@ -145,12 +186,18 @@ func (b *inbox) build() {
 	for _, m := range b.mine {
 		ms = append(ms, *m)
 	}
-	selfs := map[string]review.Summary{}
-	for k, s := range b.selfs {
-		selfs[k] = *s
-	}
-	b.items = review.BuildInbox(viewer, rs, ms, selfs, b.snoozes, inboxNow)
+	b.items = inboxOf(viewer, rs, ms, b.snoozes, inboxNow)
 	b.focus = b.row(b.subject)
+}
+
+// inboxRow is the row of key among items.
+func inboxRow(items []review.Item, key string) (review.Item, bool) {
+	for _, it := range items {
+		if it.Key == key {
+			return it, true
+		}
+	}
+	return review.Item{}, false
 }
 
 func (b *inbox) row(key string) review.Item {
@@ -236,12 +283,13 @@ func built(b *inbox) func(s *brine.Step) { return func(*brine.Step) { b.build() 
 
 // INBOX-001: Questions left on a review
 func TestINBOX_001(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_001, "b2e9", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_001, "2a2e", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
-			Given("a review by {who} in lane {lane} with {decisions} questions, {answered} of them answered, and an estimate of {minutes} minutes", func(s *brine.Step) {
+			Given("a review by {who} in lane {lane} with {decisions} questions, {answered} of them answered, an estimate of {minutes} minutes and the call why {callwhy}", func(s *brine.Step) {
 				r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
 				r.Decisions, r.Answered, r.Minutes = s.Int("decisions"), s.Int("answered"), s.Int("minutes")
+				withCall(r, "", s.Str("callwhy"))
 			}).
 			When("the inbox is built", built(b)).
 			Then("its row is in {group}", thenBand(b)).
@@ -254,7 +302,7 @@ func TestINBOX_001(t *testing.T) {
 // INBOX-003: Every question answered
 func TestINBOX_003(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_003, "a221", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_003, "8d9c", brine.NewSteps().
 		Given("a review by {who} in lane {lane} with {questions} questions, both answered, and an estimate of {minutes} minutes", func(s *brine.Step) {
 			r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
 			r.Decisions, r.Answered, r.Minutes = s.Int("questions"), s.Int("questions"), s.Int("minutes")
@@ -268,7 +316,7 @@ func TestINBOX_003(t *testing.T) {
 
 // INBOX-004: A re-read after the author pushed, with the answers carried over
 func TestINBOX_004(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_004, "6d9d", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_004, "ac7e", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		var r *review.Summary
 		return brine.NewSteps().
@@ -290,12 +338,13 @@ func TestINBOX_004(t *testing.T) {
 
 // INBOX-005: Nothing to decide
 func TestINBOX_005(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_005, "f865", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_005, "c197", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
-			Given("a review by {who} in lane {lane} with no questions and an estimate of {minutes} minutes", func(s *brine.Step) {
+			Given("a review by {who} in lane {lane} with no questions, an estimate of {minutes} minutes, the call {call} and the call why {why}", func(s *brine.Step) {
 				r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
 				r.Minutes = s.Int("minutes")
+				withCall(r, s.Str("call"), s.Str("why"))
 			}).
 			When("the inbox is built", built(b)).
 			Then("its row is in {group}", thenBand(b)).
@@ -307,12 +356,13 @@ func TestINBOX_005(t *testing.T) {
 
 // INBOX-006: Contradicted claims
 func TestINBOX_006(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_006, "60f8", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_006, "974f", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
-			Given("a review by {who} in lane {lane} with no questions and {contradicted} contradicted claims", func(s *brine.Step) {
+			Given("a review by {who} in lane {lane} with no questions, {contradicted} contradicted claims and the call why {callwhy}", func(s *brine.Step) {
 				r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
 				r.Contra = s.Int("contradicted")
+				withCall(r, "", s.Str("callwhy"))
 			}).
 			When("the inbox is built", built(b)).
 			Then("its why line is {why}", thenWhy(b))
@@ -322,7 +372,7 @@ func TestINBOX_006(t *testing.T) {
 // INBOX-007: Being read
 func TestINBOX_007(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_007, "9069", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_007, "4742", brine.NewSteps().
 		Given("a review by {who} in lane {lane}", func(s *brine.Step) {
 			b.review("o/r#1", s.Str("who"), s.Str("lane"))
 		}).
@@ -337,7 +387,7 @@ func TestINBOX_007(t *testing.T) {
 // INBOX-008: Being read again after the author pushed
 func TestINBOX_008(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_008, "0fa5", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_008, "e0b5", brine.NewSteps().
 		Given("a review by {who} in lane {lane} whose author pushed since the last read", func(s *brine.Step) {
 			r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
 			r.Pushed = true
@@ -349,7 +399,7 @@ func TestINBOX_008(t *testing.T) {
 // INBOX-009: The agent failed to read it
 func TestINBOX_009(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_009, "e085", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_009, "535a", brine.NewSteps().
 		Given("a review by {who} in lane {lane} whose error has the line {first} and then the line {second}", func(s *brine.Step) {
 			r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
 			r.Error = s.Str("first") + "\n" + s.Str("second")
@@ -363,7 +413,7 @@ func TestINBOX_009(t *testing.T) {
 // INBOX-010: The agent failed to read it, and said nothing
 func TestINBOX_010(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_010, "3003", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_010, "b9d1", brine.NewSteps().
 		Given("a review by {who} in lane {lane} with no error text", func(s *brine.Step) {
 			b.review("o/r#1", s.Str("who"), s.Str("lane"))
 		}).
@@ -374,7 +424,7 @@ func TestINBOX_010(t *testing.T) {
 // INBOX-011: A review you posted
 func TestINBOX_011(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_011, "b0db", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_011, "22d8", brine.NewSteps().
 		Given("a review by {who} in lane {lane}", func(s *brine.Step) {
 			b.review("o/r#1", s.Str("who"), s.Str("lane"))
 		}).
@@ -387,7 +437,7 @@ func TestINBOX_011(t *testing.T) {
 // INBOX-012: Ready to merge
 func TestINBOX_012(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_012, "c5e0", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_012, "2d56", brine.NewSteps().
 		Given("a pull request of mine that is ready to merge", func(s *brine.Step) { readyToMerge(b.mineAt(me)) }).
 		When("the inbox is built", built(b)).
 		Then("its row is in {group}", thenBand(b)).
@@ -399,7 +449,7 @@ func TestINBOX_012(t *testing.T) {
 // INBOX-013: Ready, with auto-merge on
 func TestINBOX_013(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_013, "fe0f", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_013, "e4ad", brine.NewSteps().
 		Given("a pull request of mine that is ready to merge with auto-merge set to {method}", func(s *brine.Step) {
 			m := b.mineAt(me)
 			readyToMerge(m)
@@ -431,66 +481,9 @@ func blockerOnMe(b *inbox, kind, text string) *model.Mine {
 	return m
 }
 
-func tendReady(m *model.Mine, actions ...model.TendAction) {
-	m.Tend = &model.Tend{Status: "ready", Head: m.PR.HeadSHA, Run: 1, At: inboxNow.Add(-10 * time.Minute), Actions: actions}
-}
-
-// INBOX-014: A held fix
-func TestINBOX_014(t *testing.T) {
-	b := newInbox()
-	var m *model.Mine
-	var held []model.TendAction
-	brine.Scenario(t, specs.INBOX_014, "9406", brine.NewSteps().
-		Given("a pull request of mine with a blocker on me {kind}", func(s *brine.Step) {
-			m = blockerOnMe(b, s.Str("kind"), "")
-		}).
-		And("the agent holds a fix for my OK because {because}", func(s *brine.Step) {
-			held = append(held, model.TendAction{ID: "a1", Kind: model.ActFix, Commit: "f1x", Why: "Fixes the thread.",
-				State: model.StateWaiting, Verdict: &model.Verdict{Decision: model.GateAsk, Reason: s.Str("because")}})
-		}).
-		And("the agent has a reply already done", func(s *brine.Step) {
-			held = append(held, model.TendAction{ID: "a2", Kind: model.ActReply, Thread: "t1", Body: "Done.", Why: "Answers the thread.",
-				State: model.StateDone, Verdict: &model.Verdict{Decision: model.GateAuto, Reason: "A plain reply."}})
-			tendReady(m, held...)
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("it takes {minutes} minutes", thenMinutes(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-015: Only replies held
-func TestINBOX_015(t *testing.T) {
-	b := newInbox()
-	var m *model.Mine
-	brine.Scenario(t, specs.INBOX_015, "12f3", brine.NewSteps().
-		Given("a pull request of mine with a blocker on me {kind}", func(s *brine.Step) {
-			m = blockerOnMe(b, s.Str("kind"), "")
-		}).
-		And("the agent holds {replies} replies for my OK, the second because {because}", func(s *brine.Step) {
-			var acts []model.TendAction
-			for i := 0; i < s.Int("replies"); i++ {
-				reason := ""
-				if i == 1 {
-					reason = s.Str("because")
-				}
-				acts = append(acts, model.TendAction{ID: fmt.Sprintf("a%d", i+1), Kind: model.ActReply, Thread: fmt.Sprintf("t%d", i+1),
-					Body: "A reply.", Why: "Answers the thread.", State: model.StateWaiting,
-					Verdict: &model.Verdict{Decision: model.GateAsk, Reason: reason}})
-			}
-			tendReady(m, acts...)
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("it takes {minutes} minutes", thenMinutes(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
 // INBOX-016: The first blocker on me
 func TestINBOX_016(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_016, "3ab6", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_016, "6415", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
 			Given("a pull request of mine against {base} whose first blocker on me is {kind} with text {text}", func(s *brine.Step) {
@@ -509,7 +502,7 @@ func TestINBOX_016(t *testing.T) {
 func TestINBOX_017(t *testing.T) {
 	b := newInbox()
 	var m *model.Mine
-	brine.Scenario(t, specs.INBOX_017, "967a", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_017, "60f9", brine.NewSteps().
 		Given("a pull request of mine whose first blocker on me is {kind}", func(s *brine.Step) {
 			m = blockerOnMe(b, s.Str("kind"), "")
 		}).
@@ -532,7 +525,7 @@ func TestINBOX_017(t *testing.T) {
 func TestINBOX_018(t *testing.T) {
 	b := newInbox()
 	var m *model.Mine
-	brine.Scenario(t, specs.INBOX_018, "9d3c", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_018, "9eda", brine.NewSteps().
 		Given("a pull request of mine whose first blocker on me is {kind}", func(s *brine.Step) {
 			m = blockerOnMe(b, s.Str("kind"), "")
 		}).
@@ -602,199 +595,34 @@ func TestINBOX_021(t *testing.T) {
 			m = blockerOnMe(b, s.Str("kind"), "")
 		}).
 		And("the agent is running on it, started by {trigger}", func(s *brine.Step) {
-			m.Tend = &model.Tend{Status: "running", Head: m.PR.HeadSHA, Run: 1, Trigger: s.Str("trigger"), At: inboxNow.Add(-time.Minute)}
+			// The run is written the way the pull request's JSON carries it,
+			// under "tend" as it was and "run" as it is to be, so this holds
+			// whichever Go field keeps it.
+			run := map[string]any{"status": "running", "head": m.PR.HeadSHA, "run": 1,
+				"trigger": s.Str("trigger"), "at": inboxNow.Add(-time.Minute)}
+			rewriteJSON(m, map[string]any{"tend": run, "run": run})
 		}).
 		When("the inbox is built", built(b)).
 		Then("its row is in {group}", thenBand(b)).
 		And("its status is {status}", thenStatus(b)).
 		And("it is live {live}", thenLive(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// waitingOn is a pull request of mine updated hours ago whose only
-// blocker is kind, not on me.
-func waitingOn(b *inbox, hours int, kind string) *model.Mine {
-	m := b.mineAt(me)
-	m.PR.UpdatedAt = hoursAgo(hours)
-	text := "It needs an approving review."
-	if kind != model.BlockReviewRequired {
-		text = "1 check still running."
-	}
-	block(m, model.Blocker{Kind: kind, Text: text, OnYou: false})
-	return m
-}
-
-// INBOX-022: Two days without activity
-func TestINBOX_022(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_022, "9574", func(row *brine.RowSpec) *brine.Steps {
-		b := newInbox()
-		var m *model.Mine
-		return brine.NewSteps().
-			Given("a pull request of mine updated {hours} hours ago whose only blocker is {kind}, not on me", func(s *brine.Step) {
-				m = waitingOn(b, s.Int("hours"), s.Str("kind"))
-			}).
-			And("its requested reviewers are {asked}", func(s *brine.Step) {
-				m.State.RequestedReviewers = logins(s.Str("asked"))
-			}).
-			When("the inbox is built", built(b)).
-			Then("its row is in {group}", thenBand(b)).
-			And("its button is {action}", thenButton(b))
-	})
-}
-
-// INBOX-023: The nudge's why line
-func TestINBOX_023(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_023, "685b", func(row *brine.RowSpec) *brine.Steps {
-		b := newInbox()
-		var m *model.Mine
-		return brine.NewSteps().
-			Given("a pull request of mine updated {hours} hours ago whose only blocker is {kind}, not on me", func(s *brine.Step) {
-				m = waitingOn(b, s.Int("hours"), s.Str("kind"))
-			}).
-			And("its requested reviewers are {asked}", func(s *brine.Step) {
-				m.State.RequestedReviewers = logins(s.Str("asked"))
-			}).
-			When("the inbox is built", built(b)).
-			Then("it takes {minutes} minutes", thenMinutes(b)).
-			And("its why line is {why}", thenWhy(b))
-	})
-}
-
-// INBOX-024: Open findings
-func TestINBOX_024(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_024, "8221", brine.NewSteps().
-		Given("a pull request of mine with no blockers on me that is waiting for review", func(s *brine.Step) {
-			waitingForReview(b.mineAt(me))
-		}).
-		And("its self-review is read with {findings} findings, {settled} of them settled, and an estimate of {minutes} minutes", func(s *brine.Step) {
-			r := b.selfReview(me, "ready")
-			r.Decisions, r.Answered, r.Minutes = s.Int("findings"), s.Int("settled"), s.Int("minutes")
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("it takes {minutes} minutes", thenMinutes(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-025: Open findings on a draft
-func TestINBOX_025(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_025, "cd2c", brine.NewSteps().
-		Given("a draft pull request of mine whose first blocker on me is {kind}", func(s *brine.Step) {
-			m := blockerOnMe(b, s.Str("kind"), "")
-			m.PR.Draft = true
-		}).
-		And("its self-review is read with {findings} findings, none settled", func(s *brine.Step) {
-			r := b.selfReview(me, "ready")
-			r.Decisions = s.Int("findings")
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-026: A failing check comes before the self-review
-func TestINBOX_026(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_026, "4680", brine.NewSteps().
-		Given("a pull request of mine whose first blocker on me is {kind} with text {text}", func(s *brine.Step) {
-			blockerOnMe(b, s.Str("kind"), s.Str("text"))
-		}).
-		And("its self-review is read with {findings} findings, none settled", func(s *brine.Step) {
-			r := b.selfReview(me, "ready")
-			r.Decisions = s.Int("findings")
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-027: Ready to merge with the self-review still open
-func TestINBOX_027(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_027, "35f2", brine.NewSteps().
-		Given("a pull request of mine that is ready to merge", func(s *brine.Step) { readyToMerge(b.mineAt(me)) }).
-		And("its self-review is read with {findings} findings, none settled", func(s *brine.Step) {
-			r := b.selfReview(me, "ready")
-			r.Decisions = s.Int("findings")
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-028: Settled, not wrapped up
-func TestINBOX_028(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_028, "0214", brine.NewSteps().
-		Given("a pull request of mine with no blockers on me that is waiting for review", func(s *brine.Step) {
-			waitingForReview(b.mineAt(me))
-		}).
-		And("its self-review is read with {findings} findings, all settled: {fixes} to fix and {notes} to note for reviewers", func(s *brine.Step) {
-			r := b.selfReview(me, "ready")
-			r.Decisions, r.Answered = s.Int("findings"), s.Int("findings")
-			r.Fixes, r.Notes = s.Int("fixes"), s.Int("notes")
-		}).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its button is {action}", thenButton(b)).
-		And("it takes {minutes} minutes", thenMinutes(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-029: A draft being self-reviewed
-func TestINBOX_029(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_029, "4245", brine.NewSteps().
-		Given("a draft pull request of mine whose first blocker on me is {kind}", func(s *brine.Step) {
-			m := blockerOnMe(b, s.Str("kind"), "")
-			m.PR.Draft = true
-		}).
-		And("its self-review is being read", func(s *brine.Step) { b.selfReview(me, "reading") }).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its status is {status}", thenStatus(b)).
-		And("it is live {live}", thenLive(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-030: Waiting for review while being self-reviewed
-func TestINBOX_030(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_030, "19bb", brine.NewSteps().
-		Given("a pull request of mine whose only blocker is {kind}, not on me", func(s *brine.Step) {
-			waitingOn(b, 1, s.Str("kind"))
-		}).
-		And("its self-review is being read", func(s *brine.Step) { b.selfReview(me, "reading") }).
-		When("the inbox is built", built(b)).
-		Then("its row is in {group}", thenBand(b)).
-		And("its status is {status}", thenStatus(b)).
 		And("its why line is {why}", thenWhy(b)))
 }
 
 // INBOX-031: One row in each group
 func TestINBOX_031(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_031, "6c27", brine.NewSteps().
-		Given("a review by {who} in lane {lane} with no questions", func(s *brine.Step) {
+	brine.Scenario(t, specs.INBOX_031, "a5a3", brine.NewSteps().
+		Given("a review by {who} in lane {lane}", func(s *brine.Step) {
 			b.review("o/r#1", s.Str("who"), s.Str("lane"))
 		}).
 		And("a review by {who} in lane {lane}", func(s *brine.Step) {
 			b.review("o/r#2", s.Str("who"), s.Str("lane"))
 		}).
-		And("a review by {who} in lane {lane}", func(s *brine.Step) {
-			b.review("o/r#3", s.Str("who"), s.Str("lane"))
-		}).
 		And("a review by {who} in lane {lane} with {questions} question, none answered", func(s *brine.Step) {
-			r := b.review("o/r#4", s.Str("who"), s.Str("lane"))
+			r := b.review("o/r#3", s.Str("who"), s.Str("lane"))
 			r.Decisions = s.Int("questions")
 		}).
-		And("a pull request of mine that is ready to merge", func(s *brine.Step) { readyToMerge(b.mineAt(me)) }).
 		When("the inbox is built", built(b)).
 		Then("the groups of the rows, in order, are {groups}", func(s *brine.Step) {
 			s.Equal(b.bands(), s.Str("groups"))
@@ -804,7 +632,7 @@ func TestINBOX_031(t *testing.T) {
 // INBOX-032: The mixed order of a busy inbox
 func TestINBOX_032(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_032, "b27b", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_032, "5d53", brine.NewSteps().
 		Given("a review {key} by {who} in lane {lane} with {questions} questions, none answered, {minutes} minutes, found {hours} hours ago", func(s *brine.Step) {
 			r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
 			r.Decisions, r.Minutes, r.Found = s.Int("questions"), s.Int("minutes"), hoursAgo(s.Int("hours"))
@@ -836,71 +664,6 @@ func TestINBOX_032(t *testing.T) {
 		Then("the rows, in order, are {keys}", thenOrder(b)))
 }
 
-// INBOX-033: A reviewer of yours goes ahead of a shorter review
-func TestINBOX_033(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_033, "3dc7", brine.NewSteps().
-		Given("a pull request of mine {key} with {who} requested as reviewer", func(s *brine.Step) {
-			m := b.mineAt(s.Str("key"))
-			waitingForReview(m)
-			m.State.RequestedReviewers = []string{s.Str("who")}
-		}).
-		And("a review {key} by {who} in lane {lane} with {questions} question, none answered, {minutes} minutes, found {hours} hours ago", func(s *brine.Step) {
-			r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
-			r.Decisions, r.Minutes, r.Found = s.Int("questions"), s.Int("minutes"), hoursAgo(s.Int("hours"))
-		}).
-		And("a review {key} by {who} in lane {lane} with {questions} question, none answered, {minutes} minutes, found {hours} hour ago", func(s *brine.Step) {
-			r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
-			r.Decisions, r.Minutes, r.Found = s.Int("questions"), s.Int("minutes"), hoursAgo(s.Int("hours"))
-		}).
-		When("the inbox is built", built(b)).
-		Then("the first row is {key}", thenFirst(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-034: Someone who already reviewed one of yours counts as reviewing it
-func TestINBOX_034(t *testing.T) {
-	b := newInbox()
-	brine.Scenario(t, specs.INBOX_034, "c873", brine.NewSteps().
-		Given("a pull request of mine {key} on which {who} left a review", func(s *brine.Step) {
-			m := b.mineAt(s.Str("key"))
-			waitingForReview(m)
-			m.Conversation.Reviews = []model.ReviewEvent{{ID: "r1", Author: s.Str("who"), State: "COMMENTED", Body: "Looks fine so far.", At: hoursAgo(3)}}
-		}).
-		And("a review {key} by {who} in lane {lane} with no questions, {minutes} minutes", func(s *brine.Step) {
-			r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
-			r.Minutes = s.Int("minutes")
-		}).
-		And("a review {key} by {who} in lane {lane} with no questions, {minutes} minutes", func(s *brine.Step) {
-			r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
-			r.Minutes = s.Int("minutes")
-		}).
-		When("the inbox is built", built(b)).
-		Then("the first row is {key}", thenFirst(b)).
-		And("its why line is {why}", thenWhy(b)))
-}
-
-// INBOX-035: Waiting over a day moves a review up
-func TestINBOX_035(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_035, "b926", func(row *brine.RowSpec) *brine.Steps {
-		b := newInbox()
-		return brine.NewSteps().
-			Given("a review {key} by {who} in lane {lane} with no questions, {minutes} minutes, found {hours} hours ago", func(s *brine.Step) {
-				r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
-				r.Minutes, r.Found = s.Int("minutes"), hoursAgo(s.Int("hours"))
-			}).
-			And("a review {key} by {who} in lane {lane} with no questions, {minutes} minutes, found {hours} hours ago", func(s *brine.Step) {
-				r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
-				r.Minutes, r.Found = s.Int("minutes"), hoursAgo(s.Int("hours"))
-			}).
-			When("the inbox is built", built(b)).
-			Then("the first row is {key}", thenFirst(b)).
-			And("the why line of {key} is {why}", func(s *brine.Step) {
-				s.Equal(b.row(s.Str("key")).Why, s.Str("why"))
-			})
-	})
-}
-
 // INBOX-036: The same estimate, the oldest first
 func TestINBOX_036(t *testing.T) {
 	b := newInbox()
@@ -908,7 +671,7 @@ func TestINBOX_036(t *testing.T) {
 		r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
 		r.Minutes, r.Found = s.Int("minutes"), hoursAgo(s.Int("hours"))
 	}
-	brine.Scenario(t, specs.INBOX_036, "779e", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_036, "2326", brine.NewSteps().
 		Given("a review {key} by {who} in lane {lane} with no questions, {minutes} minutes, found {hours} hours ago", add).
 		And("a review {key} by {who} in lane {lane} with no questions, {minutes} minutes, found {hours} hours ago", add).
 		When("the inbox is built", built(b)).
@@ -922,7 +685,7 @@ func TestINBOX_037(t *testing.T) {
 		r := b.review(s.Str("key"), s.Str("who"), s.Str("lane"))
 		r.Found = hoursAgo(s.Int("hours"))
 	}
-	brine.Scenario(t, specs.INBOX_037, "175c", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_037, "5e8f", brine.NewSteps().
 		Given("a review {key} by {who} in lane {lane}, found {hours} hours ago", add).
 		And("a review {key} by {who} in lane {lane}, found {hours} hour ago", add).
 		When("the inbox is built", built(b)).
@@ -943,10 +706,7 @@ func (b *inbox) snooze(kind string) {
 		}
 	}
 	sn := review.Snooze{Kind: kind, At: inboxNow.Add(-time.Minute)}
-	switch kind {
-	case review.SnoozeTomorrow:
-		sn.Until = inboxNow.Add(20 * time.Hour)
-	case review.SnoozeChange:
+	if kind == review.SnoozeChange {
 		sn.Head, sn.Updated = pr.HeadSHA, pr.UpdatedAt
 	}
 	b.snoozes[b.subject] = sn
@@ -954,26 +714,24 @@ func (b *inbox) snooze(kind string) {
 
 // INBOX-038: A snoozed row
 func TestINBOX_038(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_038, "d74e", func(row *brine.RowSpec) *brine.Steps {
-		b := newInbox()
-		return brine.NewSteps().
-			Given("a review by {who} in lane {lane} with {questions} question, none answered", func(s *brine.Step) {
-				r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
-				r.Decisions = s.Int("questions")
-			}).
-			And("it is snoozed {kind}", func(s *brine.Step) { b.snooze(s.Str("kind")) }).
-			When("the inbox is built", built(b)).
-			Then("its row is in {group}", thenBand(b)).
-			And("its status is {status}", thenStatus(b)).
-			And("its snooze is {kind}", thenSnooze(b)).
-			And("its why line is {why}", thenWhy(b))
-	})
+	b := newInbox()
+	brine.Scenario(t, specs.INBOX_038, "a76b", brine.NewSteps().
+		Given("a review by {who} in lane {lane} with {questions} question, none answered", func(s *brine.Step) {
+			r := b.review("o/r#1", s.Str("who"), s.Str("lane"))
+			r.Decisions = s.Int("questions")
+		}).
+		And("it is snoozed {kind}", func(s *brine.Step) { b.snooze(s.Str("kind")) }).
+		When("the inbox is built", built(b)).
+		Then("its row is in {group}", thenBand(b)).
+		And("its status is {status}", thenStatus(b)).
+		And("its snooze is {kind}", thenSnooze(b)).
+		And("its why line is {why}", thenWhy(b)))
 }
 
 // INBOX-039: A snoozed pull request of mine that was ready to merge
 func TestINBOX_039(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_039, "cd9a", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_039, "44eb", brine.NewSteps().
 		Given("a pull request of mine that is ready to merge", func(s *brine.Step) { readyToMerge(b.mineAt(me)) }).
 		And("it is snoozed {kind} with nothing changed since", func(s *brine.Step) { b.snooze(s.Str("kind")) }).
 		When("the inbox is built", built(b)).
@@ -981,10 +739,10 @@ func TestINBOX_039(t *testing.T) {
 		And("its status is {status}", thenStatus(b)))
 }
 
-// INBOX-040: A posted review stays under Reviewed
+// INBOX-040: A posted review stays under Posted
 func TestINBOX_040(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_040, "4b6b", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_040, "218b", brine.NewSteps().
 		Given("a review by {who} in lane {lane}", func(s *brine.Step) {
 			b.review("o/r#1", s.Str("who"), s.Str("lane"))
 		}).
@@ -1026,8 +784,7 @@ func TestINBOX_041(t *testing.T) {
 // The engine-backed examples: a review in the demo inbox, snoozed through
 // Engine.SnoozeKey and seen through Engine.Unified.
 
-// snoozerZone is the snoozer's time zone: away from UTC, so a "tomorrow" read
-// in another zone would show.
+// snoozerZone is the snoozer's time zone, away from UTC.
 var snoozerZone = time.FixedZone("UTC-5", -5*60*60)
 
 type snoozeWorld struct {
@@ -1052,43 +809,16 @@ func inboxWithReview(t *testing.T) *snoozeWorld {
 	return w
 }
 
-func at(date, hhmm string) time.Time {
-	t, err := time.ParseInLocation("2006-01-02 15:04", date+" "+hhmm, snoozerZone)
-	if err != nil {
-		panic(err)
-	}
-	return t
-}
-
 func (w *snoozeWorld) snoozed(eng *review.Engine, now time.Time) bool {
-	it, _ := findItem(eng.Unified(now), w.key)
+	it, _ := inboxRow(eng.Unified(now), w.key)
 	return it.Snoozed != ""
-}
-
-// INBOX-042: Tomorrow morning
-func TestINBOX_042(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_042, "4c3a", func(row *brine.RowSpec) *brine.Steps {
-		var w *snoozeWorld
-		var now time.Time
-		return brine.NewSteps().
-			Given("a review in the inbox snoozed {kind} on {date} at {time}", func(s *brine.Step) {
-				w = inboxWithReview(t)
-				s.NoError(w.eng.SnoozeKey(w.key, s.Str("kind"), at(s.Date("date"), s.Time("time"))))
-			}).
-			When("the inbox is built on {date} at {time}", func(s *brine.Step) {
-				now = at(s.Date("date"), s.Time("time"))
-			}).
-			Then("the row is snoozed {still}", func(s *brine.Step) {
-				s.Equal(yesno(w.snoozed(w.eng, now)), s.Str("still"))
-			})
-	})
 }
 
 // INBOX-044: Waking by hand
 func TestINBOX_044(t *testing.T) {
 	var w *snoozeWorld
 	now := time.Now().In(snoozerZone)
-	brine.Scenario(t, specs.INBOX_044, "8140", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_044, "aa98", brine.NewSteps().
 		Given("a review in the inbox snoozed {kind}", func(s *brine.Step) {
 			w = inboxWithReview(t)
 			s.NoError(w.eng.SnoozeKey(w.key, s.Str("kind"), now))
@@ -1104,7 +834,7 @@ func TestINBOX_045(t *testing.T) {
 	var w *snoozeWorld
 	var again *review.Engine
 	now := time.Now().In(snoozerZone)
-	brine.Scenario(t, specs.INBOX_045, "9ad1", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_045, "9fbf", brine.NewSteps().
 		Given("a review in the inbox snoozed {kind}", func(s *brine.Step) {
 			w = inboxWithReview(t)
 			s.NoError(w.eng.SnoozeKey(w.key, s.Str("kind"), now))
@@ -1117,29 +847,55 @@ func TestINBOX_045(t *testing.T) {
 		}))
 }
 
-// INBOX-046: An ended snooze is forgotten
+// INBOX-046: An ended snooze is forgotten. It runs on the SIGN harness,
+// whose GitHub lets a test move a pull request's head. The move to the new
+// head is a push, so the pull request's update time moves too. The move back
+// puts the update time back where it was when the review was snoozed as
+// well: were the ended snooze still kept, the pull request would then look
+// as it did when it was snoozed, and the row would be asleep again.
 func TestINBOX_046(t *testing.T) {
-	var w *snoozeWorld
-	var again time.Time
-	brine.Scenario(t, specs.INBOX_046, "4184", brine.NewSteps().
-		Given("a review in the inbox snoozed {kind} on {date} at {time}", func(s *brine.Step) {
-			w = inboxWithReview(t)
-			s.NoError(w.eng.SnoozeKey(w.key, s.Str("kind"), at(s.Date("date"), s.Time("time"))))
+	const key = "acme/api#46"
+	var w *signWorld
+	var snoozedAt time.Time
+	now := time.Now()
+	moveTo := func(head string, updated time.Time) {
+		w.gh.mu.Lock()
+		p := w.gh.prs[key]
+		p.HeadSHA, p.UpdatedAt = head, updated
+		w.gh.prs[key] = p
+		w.gh.mu.Unlock()
+		w.sync()
+		w.engine().Unified(now)
+	}
+	brine.Scenario(t, specs.INBOX_046, "074f", brine.NewSteps().
+		Given("a review in the inbox at head {head} snoozed {kind}", func(s *brine.Step) {
+			w = newSign(t)
+			b, p := twoQuestions()
+			w.add(key, s.Str("head"), b, p)
+			w.gh.mu.Lock()
+			snoozedAt = w.gh.prs[key].UpdatedAt
+			w.gh.mu.Unlock()
+			w.start()
+			w.waitReady(key, s.Str("head"))
+			s.NoError(w.engine().SnoozeKey(key, s.Str("kind"), now))
 		}).
-		When("the inbox is built on {date} at {time}", func(s *brine.Step) {
-			w.eng.Unified(at(s.Date("date"), s.Time("time")))
+		When("it moves to head {head} and the inbox is built", func(s *brine.Step) {
+			b, p := twoQuestions()
+			w.stage(key, s.Str("head"), b, p)
+			moveTo(s.Str("head"), snoozedAt.Add(time.Minute))
 		}).
-		And("the inbox is built again on {date} at {time}", func(s *brine.Step) {
-			again = at(s.Date("date"), s.Time("time"))
+		And("it moves back to head {head} and the inbox is built again", func(s *brine.Step) {
+			moveTo(s.Str("head"), snoozedAt)
 		}).
 		Then("the row is snoozed {snoozed}", func(s *brine.Step) {
-			s.Equal(yesno(w.snoozed(w.eng, again)), s.Str("snoozed"))
+			it, _ := inboxRow(w.engine().Unified(now), key)
+			s.Equal(yesno(it.Snoozed != ""), s.Str("snoozed"))
 		}))
 }
 
 // INBOX-047: Snoozes that are refused
 func TestINBOX_047(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_047, "662a", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_047, "0a26", func(row *brine.RowSpec) *brine.Steps {
 		var w *snoozeWorld
 		var err error
 		return brine.NewSteps().
@@ -1156,7 +912,7 @@ func TestINBOX_047(t *testing.T) {
 				if err != nil {
 					msg = err.Error()
 				}
-				s.Contains(msg, s.Str("error"))
+				s.Equal(msg, s.Str("error"))
 			})
 	})
 }
@@ -1223,7 +979,7 @@ func (b *inbox) draftReview(who, lane string) *review.Summary {
 
 // INBOX-051: A draft waits, wherever its read stands
 func TestINBOX_051(t *testing.T) {
-	brine.ScenarioRows(t, specs.INBOX_051, "780d", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.INBOX_051, "a3be", func(row *brine.RowSpec) *brine.Steps {
 		b := newInbox()
 		return brine.NewSteps().
 			Given("a review by {who} in lane {lane} of a pull request that is a draft", func(s *brine.Step) {
@@ -1238,10 +994,10 @@ func TestINBOX_051(t *testing.T) {
 	})
 }
 
-// INBOX-052: A review you posted stays under Reviewed
+// INBOX-052: A review you posted stays under Posted
 func TestINBOX_052(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_052, "9852", brine.NewSteps().
+	brine.Scenario(t, specs.INBOX_052, "5906", brine.NewSteps().
 		Given("a review by {who} in lane {lane} of a pull request that is a draft", func(s *brine.Step) {
 			b.draftReview(s.Str("who"), s.Str("lane"))
 		}).
@@ -1253,11 +1009,12 @@ func TestINBOX_052(t *testing.T) {
 // INBOX-053: A draft you added by hand is placed like any review
 func TestINBOX_053(t *testing.T) {
 	b := newInbox()
-	brine.Scenario(t, specs.INBOX_053, "f4e6", brine.NewSteps().
-		Given("a review by {who} in lane {lane} with {questions} questions, {answered} of them answered, of a pull request that is a draft I added by hand", func(s *brine.Step) {
+	brine.Scenario(t, specs.INBOX_053, "799e", brine.NewSteps().
+		Given("a review by {who} in lane {lane} with {questions} questions, {answered} of them answered and the call why {callwhy}, of a pull request that is a draft I added by hand", func(s *brine.Step) {
 			r := b.draftReview(s.Str("who"), s.Str("lane"))
 			r.PR.Why = []string{"added by hand"}
 			r.Decisions, r.Answered = s.Int("questions"), s.Int("answered")
+			withCall(r, "", s.Str("callwhy"))
 		}).
 		When("the inbox is built", built(b)).
 		Then("its row is in {group}", thenBand(b)).

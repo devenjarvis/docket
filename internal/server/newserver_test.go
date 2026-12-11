@@ -3,6 +3,7 @@ package server_test
 import (
 	"testing"
 
+	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/gh"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
@@ -25,4 +26,12 @@ func newEngine(t *testing.T, home string, g gh.Client, prep repo.Preparer) *revi
 func newServer(t *testing.T, eng *review.Engine, home string) *server.Server {
 	t.Helper()
 	return server.New(eng, home)
+}
+
+// ownWorkFromSettings has the engine read, from the saved settings, how it
+// works on the user's own pull requests on its own, while it still has such
+// settings (tend and self-review modes).
+func ownWorkFromSettings(eng *review.Engine, cfg func() config.Config) {
+	eng.TendMode = func(r string) string { return cfg().TendIn(r) }
+	eng.SelfMode = func(r string) string { return cfg().SelfIn(r) }
 }
