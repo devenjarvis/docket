@@ -86,7 +86,6 @@ func (e *Engine) read(parent context.Context, key string) {
 	seq := e.readSeq[key]
 	r.Status, r.Error = "reading", ""
 	pr := r.PR
-	self := r.Self
 	var previous *model.Review
 	if r.Brief != nil && r.ReadSHA != "" && r.ReadSHA != pr.HeadSHA {
 		cp := *r
@@ -148,10 +147,6 @@ func (e *Engine) read(parent context.Context, key string) {
 		},
 		"reviewer.json": map[string]any{"login": e.Viewer(), "askedBecause": pr.Why},
 	}
-	if self {
-		inputs["reviewer.json"] = map[string]any{"login": e.Viewer(), "role": "author",
-			"note": "This is the author's own pull request. They read this brief before anyone reviews it."}
-	}
 	inputs["conversation.json"] = e.conversationFor(ctx, pr)
 	if previous != nil {
 		inputs["previous.json"] = map[string]any{"brief": previous.Brief, "answers": previous.Answers}
@@ -189,7 +184,7 @@ func (e *Engine) read(parent context.Context, key string) {
 
 	e.setActivity(key, "Reading the change")
 
-	prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Previous: previous != nil, Self: self,
+	prompt := brief.Prompt(brief.PromptData{Workspace: ws, RunCode: runCode, Previous: previous != nil,
 		Instructions: e.instructions(), Voice: e.voice()})
 	var b *model.Brief
 	for attempt := 0; ; attempt++ {
@@ -258,19 +253,11 @@ func (e *Engine) read(parent context.Context, key string) {
 	e.save(r)
 	e.mu.Unlock()
 
-	if self {
-		body := "Nothing a reviewer would stop on."
-		if sum.Decisions > 0 {
-			body = fmt.Sprintf("%d finding%s to settle before review.", sum.Decisions, plural(sum.Decisions))
-		}
-		e.notify(config.NotifyRead, fmt.Sprintf("Self-review of %s/%s #%d", pr.Owner, pr.Repo, pr.Number), body, key)
-	} else {
-		body := "Nothing needs your judgment."
-		if sum.Decisions > 0 {
-			body = fmt.Sprintf("%d decision%s for you, about %d min.", sum.Decisions, plural(sum.Decisions), max(sum.Minutes, 1))
-		}
-		e.notify(config.NotifyRead, fmt.Sprintf("%s/%s #%d is ready", pr.Owner, pr.Repo, pr.Number), body, key)
+	body := "Nothing needs your judgment."
+	if sum.Decisions > 0 {
+		body = fmt.Sprintf("%d decision%s for you, about %d min.", sum.Decisions, plural(sum.Decisions), max(sum.Minutes, 1))
 	}
+	e.notify(config.NotifyRead, fmt.Sprintf("%s/%s #%d is ready", pr.Owner, pr.Repo, pr.Number), body, key)
 	// Earlier heads of this PR are no longer needed.
 	if previous != nil {
 		old := previous.PR

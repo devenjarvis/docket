@@ -16,12 +16,12 @@ import (
 )
 
 // The demo's own pull requests: one ready, one blocked by CI and a reviewer,
-// one in conflict.
+// one in conflict and one still a draft.
 const (
 	ReadyKey    = "acme/payments-api#4133"
 	BlockedKey  = "acme/ledger#318"
 	ConflictKey = "acme/web-app#2230"
-	// DraftKey is a draft nobody has reviewed yet: what a self-review is for.
+	// DraftKey is a draft nobody has reviewed yet.
 	DraftKey = "acme/payments-api#4140"
 	viewer   = "devenjarvis"
 )

@@ -30,12 +30,9 @@ func newSeededEngine(t *testing.T, home string, g gh.Client, prep repo.Preparer)
 // ownWork sets up the engine's work on the user's own pull requests:
 // branches, when not nil, is where the agent gets a writable checkout of a
 // pull request's branch when the user hands it over. Nothing else works on
-// them on its own: while the engine still has its tend and self-review modes,
-// both are off.
+// them on its own.
 func ownWork(eng *review.Engine, branches repo.Brancher) {
 	if branches != nil {
 		eng.Branches = branches
 	}
-	eng.TendMode = func(string) string { return review.TendOff }
-	eng.SelfMode = func(string) string { return review.SelfOff }
 }

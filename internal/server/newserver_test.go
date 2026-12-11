@@ -29,9 +29,6 @@ func newServer(t *testing.T, eng *review.Engine, home string) *server.Server {
 }
 
 // ownWorkFromSettings has the engine read, from the saved settings, how it
-// works on the user's own pull requests on its own, while it still has such
-// settings (tend and self-review modes).
-func ownWorkFromSettings(eng *review.Engine, cfg func() config.Config) {
-	eng.TendMode = func(r string) string { return cfg().TendIn(r) }
-	eng.SelfMode = func(r string) string { return cfg().SelfIn(r) }
-}
+// works on the user's own pull requests on its own. Nothing does now: the
+// agent works on one only when the user hands it over.
+func ownWorkFromSettings(eng *review.Engine, cfg func() config.Config) {}

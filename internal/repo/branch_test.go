@@ -148,23 +148,40 @@ func TestOnTop(t *testing.T) {
 	}
 }
 
-func TestRevertUndoesACommit(t *testing.T) {
+func TestHeadLogAndUncommitted(t *testing.T) {
 	f := newBranch(t)
 	ctx := context.Background()
+	if head, err := f.g.Head(ctx, f.b); err != nil || head != f.b.Start {
+		t.Fatalf("head = %s, %v; want the start %s", head, err, f.b.Start)
+	}
 	first := f.commit(t, "b.txt", "fixed\n")
-	second := f.commit(t, "a.txt", "one\ntwo\nthree\n")
-	r, err := f.g.Revert(ctx, f.b, second, second)
+	second := f.commit(t, "c.txt", "more\n")
+	if head, _ := f.g.Head(ctx, f.b); head != second {
+		t.Errorf("head = %s, want %s", head, second)
+	}
+	log, err := f.g.Log(ctx, f.b, f.b.Start, second)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if r == second || !f.g.OnTop(ctx, f.b, r) {
-		t.Fatalf("revert %s is not a new commit on top", r)
+	if len(log) != 2 || log[0].SHA != first || log[1].SHA != second || log[1].Subject != "fix c.txt" {
+		t.Errorf("log = %+v", log)
 	}
-	if got, want := run(t, f.b.Work, "rev-parse", r+"^{tree}"), run(t, f.b.Work, "rev-parse", first+"^{tree}"); got != want {
-		t.Errorf("revert tree = %s, want the tree before the commit %s", got, want)
+	if dirty, err := f.g.Uncommitted(ctx, f.b); err != nil || dirty {
+		t.Errorf("uncommitted = %v, %v on a clean worktree", dirty, err)
 	}
-	if parent := run(t, f.b.Work, "rev-parse", r+"^"); parent != second {
-		t.Errorf("revert parent = %s, want the tip %s", parent, second)
+	writeFile(t, f.b.Work, "d.txt", "left over\n")
+	if dirty, _ := f.g.Uncommitted(ctx, f.b); !dirty {
+		t.Error("an untracked file is not reported")
+	}
+	third, err := f.g.CommitAll(ctx, f.b, "the rest")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if third == second || !f.g.OnTop(ctx, f.b, third) {
+		t.Errorf("commit %s is not a new commit on top", third)
+	}
+	if dirty, _ := f.g.Uncommitted(ctx, f.b); dirty {
+		t.Error("CommitAll left changes behind")
 	}
 }
 
@@ -236,18 +253,6 @@ func TestPatchShowsARenameAsADeleteAndAnAdd(t *testing.T) {
 	}
 }
 
-func TestResolveGivesAFullSHA(t *testing.T) {
-	f := newBranch(t)
-	fix := f.commit(t, "b.txt", "fixed\n")
-	got, err := f.g.Resolve(context.Background(), f.b, "HEAD")
-	if err != nil || got != fix {
-		t.Errorf("Resolve(HEAD) = %q, %v; want %s", got, err, fix)
-	}
-	if _, err := f.g.Resolve(context.Background(), f.b, "no-such-ref"); err == nil {
-		t.Error("a missing ref resolved")
-	}
-}
-
 func TestPushErrorTellsAMovedBranchFromARefusal(t *testing.T) {
 	moved := errors.New("git push: ! [rejected] x -> feature (fetch first)")
 	if !errors.Is(pushError(moved), ErrMoved) {
@@ -256,28 +261,6 @@ func TestPushErrorTellsAMovedBranchFromARefusal(t *testing.T) {
 	refused := errors.New("git push: ! [remote rejected] x -> feature (protected branch hook declined)")
 	if errors.Is(pushError(refused), ErrMoved) {
 		t.Error("a protected branch was reported as moved")
-	}
-}
-
-func TestRevertOfAMerge(t *testing.T) {
-	f := newBranch(t)
-	writeFile(t, f.b.Work, "m.txt", "side\n")
-	run(t, f.b.Work, "checkout", "-q", "-b", "side", f.b.Start)
-	run(t, f.b.Work, "add", "-A")
-	run(t, f.b.Work, "commit", "-q", "-m", "side")
-	side := run(t, f.b.Work, "rev-parse", "HEAD")
-	run(t, f.b.Work, "checkout", "-q", "-B", "docket/tend/3", f.b.Start)
-	writeFile(t, f.b.Work, "n.txt", "main side\n")
-	run(t, f.b.Work, "add", "-A")
-	run(t, f.b.Work, "commit", "-q", "-m", "ours")
-	run(t, f.b.Work, "merge", "-q", "--no-ff", "-m", "merge side", side)
-	merge := run(t, f.b.Work, "rev-parse", "HEAD")
-	rev, err := f.g.Revert(context.Background(), f.b, merge, merge)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(f.b.Work, "m.txt")); err == nil {
-		t.Errorf("the revert %s kept the merged file", rev)
 	}
 }
 

@@ -12,14 +12,14 @@ func TestRepoSettings(t *testing.T) {
 	if code, body := postJSON(t, ts, "/api/repo", map[string]any{"repo": "not a repo", "off": true}); code != 400 {
 		t.Fatalf("a bad name: %d %s", code, body)
 	}
-	if code, body := postJSON(t, ts, "/api/repo", map[string]any{"repo": "acme/ledger", "tend": "sometimes"}); code != 400 {
-		t.Fatalf("a bad tend mode: %d %s", code, body)
+	if code, body := postJSON(t, ts, "/api/repo", map[string]any{"repo": "acme/ledger", "runCode": "sometimes"}); code != 400 {
+		t.Fatalf("a bad run-code setting: %d %s", code, body)
 	}
-	if code, body := postJSON(t, ts, "/api/repo", map[string]any{"repo": "https://github.com/acme/ledger", "off": true, "runCode": "off", "tend": "ask"}); code != 200 {
+	if code, body := postJSON(t, ts, "/api/repo", map[string]any{"repo": "https://github.com/acme/ledger", "off": true, "runCode": "off"}); code != 200 {
 		t.Fatalf("set: %d %s", code, body)
 	}
 	c, _ := config.Read()
-	if !c.RepoOff("acme/ledger") || c.RunsIn("acme/ledger") || c.TendIn("acme/ledger") != "ask" || !c.RunsIn("acme/web-app") {
+	if !c.RepoOff("acme/ledger") || c.RunsIn("acme/ledger") || !c.RunsIn("acme/web-app") {
 		t.Fatalf("config after set: %+v", c.Repos)
 	}
 	var out struct{ Repos []server.RepoRow }
@@ -27,14 +27,14 @@ func TestRepoSettings(t *testing.T) {
 	found := false
 	for _, r := range out.Repos {
 		if r.Repo == "acme/ledger" {
-			found = r.Off && r.RunCode == "off" && r.Tend == "ask"
+			found = r.Off && r.RunCode == "off"
 		}
 	}
 	if !found {
 		t.Fatalf("repos = %+v", out.Repos)
 	}
 	// Back to the defaults leaves nothing behind.
-	postJSON(t, ts, "/api/repo", map[string]any{"repo": "acme/ledger", "off": false, "runCode": "default", "tend": "default"})
+	postJSON(t, ts, "/api/repo", map[string]any{"repo": "acme/ledger", "off": false, "runCode": "default"})
 	if c, _ := config.Read(); len(c.Repos) != 0 {
 		t.Fatalf("defaults should clear the entry: %+v", c.Repos)
 	}

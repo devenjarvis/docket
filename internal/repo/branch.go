@@ -36,34 +36,39 @@ var ErrRewrite = errors.New("the checkout's git configuration rewrites URLs, so 
 // ErrNotOnTop means a commit does not descend from the checkout's start.
 var ErrNotOnTop = errors.New("the commit does not build on the branch's head")
 
-// Brancher is what the tend job needs from git. Git implements it; the demo
-// implements a fake.
+// Brancher is what a run of the user's agent on one of their own pull
+// requests needs from git. Git implements it; the demo implements a fake.
 type Brancher interface {
 	PrepareBranch(ctx context.Context, pr model.PR, st model.MergeState) (Branch, error)
+	// Head is the commit the checkout's branch is at now.
+	Head(ctx context.Context, b Branch) (string, error)
 	// OnTop reports whether sha is Start or descends from it.
 	OnTop(ctx context.Context, b Branch, sha string) bool
-	// Patch is the diff from..to, for showing and judging a fix.
+	// Log lists the commits after from up to to, oldest first.
+	Log(ctx context.Context, b Branch, from, to string) ([]model.RunCommit, error)
+	// Uncommitted reports whether the worktree holds changes no commit has.
+	Uncommitted(ctx context.Context, b Branch) (bool, error)
+	// CommitAll commits every change in the worktree with message and
+	// returns the new head.
+	CommitAll(ctx context.Context, b Branch, message string) (string, error)
+	// Patch is the diff from..to, for showing what a run changed.
 	Patch(ctx context.Context, b Branch, from, to string) (string, error)
 	// Push makes the head branch on GitHub point at to. It is only ever a
 	// fast-forward from from: never a force push.
 	Push(ctx context.Context, b Branch, pr model.PR, from, to string) error
-	// Revert commits the revert of sha on top of tip and returns the new commit.
-	Revert(ctx context.Context, b Branch, tip, sha string) (string, error)
-	// Resolve turns what the agent named a commit into its full SHA.
-	Resolve(ctx context.Context, b Branch, ref string) (string, error)
 	ReleaseBranch(ctx context.Context, pr model.PR, b Branch)
 }
 
 var _ Brancher = Git{}
 
-// BranchLayout returns the directories for tending a PR at a head commit,
+// BranchLayout returns the directories for a run on a PR at a head commit,
 // without creating them.
 func BranchLayout(home string, pr model.PR) Branch {
 	sha := pr.HeadSHA
 	if len(sha) > 10 {
 		sha = sha[:10]
 	}
-	dir := filepath.Join(home, "tend", pr.Owner, pr.Repo, fmt.Sprint(pr.Number), sha)
+	dir := filepath.Join(home, "branches", pr.Owner, pr.Repo, fmt.Sprint(pr.Number), sha)
 	return Branch{
 		Dir: dir, Work: filepath.Join(dir, "work"),
 		Scratch: filepath.Join(dir, "scratch"), Out: filepath.Join(dir, "out"),
@@ -71,7 +76,7 @@ func BranchLayout(home string, pr model.PR) Branch {
 	}
 }
 
-func localBranch(pr model.PR) string { return fmt.Sprintf("docket/tend/%d", pr.Number) }
+func localBranch(pr model.PR) string { return fmt.Sprintf("docket/agent/%d", pr.Number) }
 
 // PrepareBranch checks out the PR's head on a local branch that fixes are
 // committed to. Each call starts from a clean checkout of the head, so a run
@@ -154,15 +159,45 @@ func (g Git) Patch(ctx context.Context, b Branch, from, to string) (string, erro
 	return b.git(ctx, "diff", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", from, to)
 }
 
-func (g Git) Resolve(ctx context.Context, b Branch, ref string) (string, error) {
-	if strings.HasPrefix(ref, "-") {
-		return "", fmt.Errorf("%q is not a commit", ref)
-	}
-	out, err := b.git(ctx, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+func (g Git) Head(ctx context.Context, b Branch) (string, error) {
+	out, err := b.git(ctx, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
 	if err != nil {
-		return "", fmt.Errorf("%q is not a commit in the checkout", ref)
+		return "", fmt.Errorf("the checkout has no head commit: %w", err)
 	}
 	return strings.TrimSpace(out), nil
+}
+
+func (g Git) Log(ctx context.Context, b Branch, from, to string) ([]model.RunCommit, error) {
+	out, err := b.git(ctx, "log", "--reverse", "--format=%H%x09%s", from+".."+to)
+	if err != nil {
+		return nil, err
+	}
+	var cs []model.RunCommit
+	for _, ln := range strings.Split(strings.TrimSpace(out), "\n") {
+		sha, subject, ok := strings.Cut(ln, "\t")
+		if ok {
+			cs = append(cs, model.RunCommit{SHA: sha, Subject: subject})
+		}
+	}
+	return cs, nil
+}
+
+func (g Git) Uncommitted(ctx context.Context, b Branch) (bool, error) {
+	out, err := b.git(ctx, "status", "--porcelain", "--untracked-files=normal")
+	if err != nil {
+		return false, err
+	}
+	return strings.TrimSpace(out) != "", nil
+}
+
+func (g Git) CommitAll(ctx context.Context, b Branch, message string) (string, error) {
+	if _, err := b.git(ctx, "add", "-A"); err != nil {
+		return "", err
+	}
+	if _, err := b.git(ctx, "commit", "-q", "--no-verify", "-m", message); err != nil {
+		return "", err
+	}
+	return g.Head(ctx, b)
 }
 
 func (g Git) Push(ctx context.Context, b Branch, pr model.PR, from, to string) error {
@@ -212,23 +247,6 @@ func pushError(err error) error {
 		}
 	}
 	return err
-}
-
-func (g Git) Revert(ctx context.Context, b Branch, tip, sha string) (string, error) {
-	if _, err := b.git(ctx, "reset", "-q", "--hard", tip); err != nil {
-		return "", err
-	}
-	args := []string{"revert", "--no-edit"}
-	if _, err := b.git(ctx, "rev-parse", "--verify", "--quiet", sha+"^2"); err == nil {
-		// A merge: keep the branch's side.
-		args = append(args, "-m", "1")
-	}
-	if _, err := b.git(ctx, append(args, sha)...); err != nil {
-		_, _ = b.git(ctx, "revert", "--abort")
-		return "", err
-	}
-	out, err := b.git(ctx, "rev-parse", "HEAD")
-	return strings.TrimSpace(out), err
 }
 
 func (g Git) ReleaseBranch(ctx context.Context, pr model.PR, b Branch) {

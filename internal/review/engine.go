@@ -33,16 +33,9 @@ type Engine struct {
 	// pull request's conversation. Set it before Start.
 	Inbox gh.Inbox
 	// Branches, when set, gives the agent writable checkouts of the user's
-	// own branches, so it can fix their pull requests. Set it before Start.
+	// own branches, so it can work on a pull request the user hands it. Set
+	// it before Start.
 	Branches repo.Brancher
-	// TendMode returns auto, ask or off for a repository (owner/name):
-	// whether the agent acts on the user's pull requests there on its own
-	// when that is safe.
-	TendMode func(repo string) string
-	// SelfMode returns auto, ask or off for a repository: whether the agent
-	// self-reviews the user's own pull requests there on every new head,
-	// when the user asks, or never.
-	SelfMode func(repo string) string
 	Hub      *Hub
 	// Agent returns the command that starts the user's ACP agent and its
 	// display name; an empty command means none is set up.
@@ -50,7 +43,7 @@ type Engine struct {
 	// RunCode reports whether the agent may execute a repository's code.
 	RunCode func(repo string) bool
 	// Instructions, when set, returns the user's standing instructions for
-	// every reading session.
+	// every session of the agent.
 	Instructions func() string
 	// Voice, when set, returns the user's writing voice (config.Voice) for
 	// anything the agent drafts that the user posts under their own name.
@@ -82,8 +75,9 @@ type Engine struct {
 	mine     map[string]*model.Mine
 	mineSeen bool
 	mineErr  string
-	tending  map[string]bool
-	runCtx   context.Context
+	// running holds the user's own pull requests their agent is working on.
+	running map[string]bool
+	runCtx  context.Context
 	// snoozes is what the user put aside, by key; nil until first loaded.
 	snoozes map[string]Snooze
 }
@@ -94,7 +88,7 @@ func New(home string, ghc gh.Client, prep repo.Preparer) *Engine {
 		Home: home, GH: ghc, Prep: prep, Hub: NewHub(),
 		reviews: map[string]*model.Review{}, diffs: map[string][]diff.File{},
 		queue: make(chan string, 256), queued: map[string]bool{}, sweeping: map[string]bool{},
-		cancels: map[string]context.CancelFunc{}, tending: map[string]bool{},
+		cancels: map[string]context.CancelFunc{}, running: map[string]bool{},
 		RunCode: func(string) bool { return true },
 		Logf:    func(string, ...any) {},
 	}
@@ -111,6 +105,12 @@ func New(home string, ghc gh.Client, prep repo.Preparer) *Engine {
 		if json.Unmarshal(b, &r) != nil || r.PR.Number == 0 {
 			continue
 		}
+		if selfReview(b) {
+			// A self-review of the user's own pull request, from a Docket
+			// that had them. Their own pull requests are not read now.
+			_ = os.Remove(filepath.Join(e.stateDir(), en.Name()))
+			continue
+		}
 		fix(&r)
 		// A read that was under way when the app last quit starts over.
 		if r.Status == "reading" || r.Status == "queued" {
@@ -120,6 +120,15 @@ func New(home string, ghc gh.Client, prep repo.Preparer) *Engine {
 		e.reviews[r.PR.Key()] = &r
 	}
 	return e
+}
+
+// selfReview reports whether a saved review was a self-review, which an
+// earlier Docket kept for the user's own pull requests.
+func selfReview(b []byte) bool {
+	var old struct {
+		Self bool `json:"self"`
+	}
+	return json.Unmarshal(b, &old) == nil && old.Self
 }
 
 // repoOf is the owner/name part of a pull request key.
@@ -302,10 +311,6 @@ func (e *Engine) sync(ctx context.Context) error {
 		waiting[key] = true
 		e.mu.Lock()
 		cur := e.reviews[key]
-		if cur != nil && cur.Self {
-			e.mu.Unlock()
-			continue
-		}
 		// Skip the detail call when nothing has changed since the last look,
 		// unless the first reading failed: that one is tried again.
 		retry := cur != nil && cur.Status == "failed" && cur.ReadSHA == ""
@@ -327,10 +332,6 @@ func (e *Engine) sync(ctx context.Context) error {
 	var held []model.PR
 	e.mu.Lock()
 	for key, r := range e.reviews {
-		if r.Self {
-			// The user's own pull requests come and go with syncMine.
-			continue
-		}
 		off := e.off(r.PR.Owner + "/" + r.PR.Repo)
 		if !off && waiting[key] {
 			continue
@@ -390,11 +391,11 @@ func (e *Engine) dropClosed(ctx context.Context, held []model.PR, waiting map[st
 }
 
 // heldDraft reports whether r is someone else's draft the agent leaves alone
-// until it is marked ready: not the user's own and not added by hand.
-func heldDraft(r *model.Review) bool { return draftHeld(r.PR, r.Self) }
+// until it is marked ready: one not added by hand.
+func heldDraft(r *model.Review) bool { return draftHeld(r.PR) }
 
-func draftHeld(pr model.PR, self bool) bool {
-	return pr.Draft && !self && !contains(pr.Why, "added by hand")
+func draftHeld(pr model.PR) bool {
+	return pr.Draft && !contains(pr.Why, "added by hand")
 }
 
 func contains(list []string, s string) bool {
@@ -466,8 +467,8 @@ func (e *Engine) Add(ctx context.Context, ref string) (string, error) {
 		return "", err
 	}
 	if v := e.Viewer(); v != "" && pr.Author == v {
-		// One of the user's own: what they can ask for is a self-review.
-		return pr.Key(), e.selfReview(pr)
+		// One of the user's own: it is listed with the others, not read.
+		return pr.Key(), e.addMine(ctx, pr)
 	}
 	e.mu.Lock()
 	if cur := e.reviews[pr.Key()]; cur != nil {
@@ -545,16 +546,13 @@ type Summary struct {
 	// Found is when the author's wait on the reviewer began, as near as
 	// Docket knows: when it first saw the request.
 	Found time.Time `json:"found"`
-	// For a self-review: Fixes and Notes count the findings the author chose
-	// to fix and to explain to reviewers; Handed says the fixes went to the
-	// agent or the author for this read, and Posted that the notes went up.
 	// Risk is the read's risk, nil when the brief gives none.
-	Risk   *model.Risk `json:"risk,omitempty"`
-	Self   bool        `json:"self,omitempty"`
-	Fixes  int         `json:"fixes,omitempty"`
-	Notes  int         `json:"notes,omitempty"`
-	Handed bool        `json:"handed,omitempty"`
-	Posted bool        `json:"posted,omitempty"`
+	Risk *model.Risk `json:"risk,omitempty"`
+	// Call is the agent's suggested verdict (model.CallApprove, ...) and
+	// CallWhy its sentence on what the reviewer needs to do and why, as the
+	// brief gives them.
+	Call    string `json:"call,omitempty"`
+	CallWhy string `json:"callWhy,omitempty"`
 }
 
 // Status is everything the queue screen shows.
@@ -579,22 +577,13 @@ func summarize(r *model.Review) Summary {
 	if s.Found.IsZero() {
 		s.Found = r.PR.UpdatedAt
 	}
-	s.Self = r.Self
-	s.Handed = r.Handed != nil && r.Handed.SHA == r.ReadSHA
-	s.Posted = r.Posted != nil && r.Posted.SHA == r.ReadSHA
 	if b := r.Brief; b != nil {
 		s.Risk = b.Risk
+		s.Call, s.CallWhy = b.Call, b.CallWhy
 		s.Decisions = len(b.Decisions)
 		for _, d := range b.Decisions {
 			if a, ok := r.Answers[d.ID]; ok && a.Option != "" {
 				s.Answered++
-				for _, o := range d.Options {
-					if o.ID == a.Option && o.Effect == model.Blocking {
-						s.Fixes++
-					} else if o.ID == a.Option && o.Effect == model.Ask {
-						s.Notes++
-					}
-				}
 			}
 		}
 		s.Minutes = b.Minutes
@@ -633,9 +622,6 @@ func (e *Engine) List() Status {
 	defer e.mu.Unlock()
 	st := Status{Viewer: e.viewer, SyncErr: e.syncErr, MineErr: e.mineErr, LastSync: e.lastSync}
 	for _, r := range e.reviews {
-		if r.Self {
-			continue
-		}
 		st.Reviews = append(st.Reviews, summarize(r))
 	}
 	rank := map[string]int{"judgment": 0, "skim": 1, "clear": 2, "reading": 3, "failed": 4, "done": 5}

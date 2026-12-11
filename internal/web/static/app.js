@@ -6,7 +6,7 @@ import { renderMine, mineHref } from "./mine.js";
 import { renderSettings, loadSettings, TABS } from "./settings.js";
 
 const app = document.getElementById("app");
-export const S = { st: null, review: null, draft: null, mine: null, self: null, settings: null, route: {}, stale: false };
+export const S = { st: null, review: null, draft: null, mine: null, settings: null, route: {}, stale: false };
 
 // --- routes: #/, #/waiting, #/reviewed, #/r/<owner>/<repo>/<n>[/signoff | /d/<id>], #/m/<owner>/<repo>/<n>, #/settings[/<tab>]
 // A review is one page; "signoff" and "d/<id>" only say where on it to scroll.
@@ -38,8 +38,6 @@ async function load() {
       S.review = null;
     }
     S.mine = S.route.name === "minepr" ? await get("/api/mine/pr?key=" + encodeURIComponent(S.route.key)) : null;
-    // A pull request of yours may have a self-review; none is not an error.
-    S.self = S.route.name === "minepr" ? await get("/api/review?key=" + encodeURIComponent(S.route.key)).catch(() => null) : null;
     if (S.route.name === "settings") await loadSettings(S);
   } catch (e) {
     if (S.route.name === "review") { toast(e.message); go("#/"); return; }
@@ -134,7 +132,7 @@ function masthead() {
         h("span", q.viewer || "not signed in"),
         h("span", S.st.agent.name || "no agent set up"),
         h("span", q.syncError ? "GitHub sync failed" : "GitHub checked " + ago(q.lastSync)),
-        live && h("span.agent-now", h("span.live"), `${live.status === "Self-reviewing" ? "Self-reviewing" : "Reading"} #${live.pr.number}: `, h("span", { "data-activity": live.key }, live.activity || "starting"))),
+        live && h("span.agent-now", h("span.live"), `${live.mine ? "Working on" : "Reading"} #${live.pr.number}: `, h("span", { "data-activity": live.key }, live.activity || "starting"))),
       h("nav.mast-nav", { "aria-label": "Docket" },
         link("queue", "#/", "Inbox", "What waits on you", todo().length),
         link("waiting", "#/waiting", "Waiting on others", "With your agent, CI or a reviewer, or snoozed", n("waiting")),
@@ -144,20 +142,16 @@ function masthead() {
 
 // --- inbox: reviews and the user's own pull requests, in one list ---------------
 const BANDS = {
-  quick: ["Quick", "A minute or two each. Clearing these gets things merged."],
-  closer: ["Needs a closer look", "Reviews with questions for you, and fixes only you can make."],
-  skim: ["Skim and approve", "Nothing to decide, and nobody is blocked on these."],
+  "needs-you": ["Needs you", "What finishes on your move first, then the shortest, then the oldest."],
   waiting: ["Waiting on others", "Your agent, CI or a reviewer has these, or you snoozed them. They come back up when they need you."],
   done: ["Posted", "Reviews you posted. They leave once the pull request closes."],
 };
-const TODO = ["quick", "closer", "skim"];
+const TODO = ["needs-you"];
 const BUDGETS = [[15, "15 min"], [30, "30 min"], [60, "1 h"], [0, "All"]];
 
-// itemHref is where a row's move happens: the self-review page for settling or
-// wrapping it up, else the pull request.
+// itemHref is where a row's move happens: the review, or the pull request
+// of yours.
 export function itemHref(it) {
-  if (it.mine && it.action === "Self-review") return href(it.key);
-  if (it.mine && it.action === "Wrap up") return href(it.key, "signoff");
   return it.mine ? mineHref(it.key) : href(it.key);
 }
 const todo = () => (S.st.inbox || []).filter((it) => TODO.includes(it.band));
@@ -194,24 +188,21 @@ function item(it, no, past, open) {
       h("button.btn.red.small", {
         onclick: (e) => { e.stopPropagation(); it.action === "Merge" && it.mine ? open(it, "merge") : go2(); },
       }, it.action),
-      h("button.btn.quiet.small.item-snooze", { title: "Put it aside until it changes, or until tomorrow (s)", onclick: (e) => { e.stopPropagation(); open(it, "snooze"); } }, "Snooze")));
+      h("button.btn.quiet.small.item-snooze", { title: "Put it aside until it changes (s)", onclick: (e) => { e.stopPropagation(); open(it, "snooze"); } }, "Snooze")));
 }
 
-// snoozeRow opens under a row to put it aside until it changes or until
-// tomorrow morning.
+// snoozeRow opens under a row to put it aside until it changes.
 function snoozeRow(it, close) {
-  const snooze = (kind) => async (e) => {
+  const snooze = async (e) => {
     e.currentTarget.disabled = true;
-    try { await post("/api/snooze", { key: it.key, kind }); toast(kind === "tomorrow" ? "Snoozed until tomorrow morning." : "Snoozed until it changes."); close(); }
+    try { await post("/api/snooze", { key: it.key, kind: "change" }); toast("Snoozed until it changes."); close(); }
     catch (err) { toast(err.message); e.currentTarget.disabled = false; }
   };
   return h("div.item-expand",
     h("div.row", { class: "mid gap-u" },
-      h("span", "Snooze it"),
-      h("button.btn.small", { onclick: snooze("change") }, "Until it changes"),
-      h("button.btn.small", { onclick: snooze("tomorrow") }, "Until tomorrow"),
+      h("button.btn.small", { onclick: snooze }, "Snooze until it changes"),
       h("button.btn.quiet.small", { onclick: close }, "Cancel"),
-      h("span.small.muted", "It waits with the others, and comes back on its own.")));
+      h("span.small.muted", "It waits with the others, and comes back when it has new commits or comments.")));
 }
 
 // mergeRow is the confirm that opens under a Merge row, so a pull request
@@ -284,12 +275,11 @@ const word = (n) => WORDS[n] || String(n);
 
 // dek is the one-paragraph summary of what is in the inbox.
 function dek(list) {
-  const n = (band) => list.filter((it) => it.band === band).length;
   const out = [];
-  const q = n("quick"), c = n("closer"), k = n("skim");
-  if (q) out.push(`${word(q)} ${q === 1 ? "is" : "are"} quick.`);
-  if (c) out.push(`${word(c)} need${c === 1 ? "s" : ""} a proper read.`);
-  if (k) out.push(`${word(k)} you can skim.`);
+  const last = list.filter((it) => ["Merge", "Post", "Re-review"].includes(it.action)).length;
+  const q = list.filter((it) => !it.mine && it.action === "Review").length;
+  if (last) out.push(`${word(last)} finish${last === 1 ? "es" : ""} with one move.`);
+  if (q) out.push(`${word(q)} ${q === 1 ? "has questions" : "have questions"} only you can answer.`);
   return out.join(" ");
 }
 const tonight = () => { const hr = new Date().getHours(); return hr < 12 ? "this morning" : hr < 17 ? "this afternoon" : "tonight"; };
@@ -367,7 +357,7 @@ function queue(tab) {
     cover,
     h("div.body.contents",
       banners,
-      list.length > 0 ? [h("div.label.ink", "Waiting on you"), contents(list, { cut: b, opened, open, bands: TODO })]
+      list.length > 0 ? contents(list, { cut: b, opened, open, bands: TODO })
         : backCover(all),
       foot));
 }
@@ -398,11 +388,6 @@ function connect() {
     if (e.type === "mine") {
       const r = S.route.name;
       if (r === "queue" || r === "mine" || (r === "minepr" && (!e.key || e.key === S.route.key))) refresh();
-      return;
-    }
-    if (e.type === "tend") {
-      const el = document.querySelector(`[data-tend="${CSS.escape(e.key)}"]`);
-      if (el) el.textContent = e.text;
       return;
     }
     if (e.type === "conversation") return;

@@ -1,10 +1,10 @@
 // One of the user's own pull requests: what blocks it, its checks, its
 // conversation and the controls to move it along. The list is the inbox's.
 
-import { h, get, post, toast, ago, openExternal, prose, plural, ticket } from "./dom.js";
+import { h, get, post, toast, ago, openExternal, prose, plural } from "./dom.js";
 import { renderConversation, act } from "./conversation.js";
-import { refresh, href } from "./app.js";
-import { renderTend, heldCards, startTend } from "./tend.js";
+import { refresh } from "./app.js";
+import { diffBlock, parsePatch } from "./code.js";
 
 export function mineHref(key) {
   const m = key.match(/^(.+)\/(.+)#(\d+)$/);
@@ -92,7 +92,6 @@ function controls(S, m) {
     : h("button.btn", { onclick: () => doit({ kind: "auto-merge", on: true, method: pick.value }, "GitHub will merge it once nothing blocks it.")() }, "Merge when ready"));
   return h("div.yours",
     h("span.label", "Your move"),
-    heldCards(S),
     nextMove(S, m, key),
     (mergeBtn || autoBtn) ? h("div.row", { class: "mid gap-u" }, !st.autoMerge && pick, mergeBtn, autoBtn)
       : !ready && h("p.small.muted", "Merge opens once nothing blocks it."),
@@ -102,22 +101,13 @@ function controls(S, m) {
       h("button.btn", { onclick: () => doit({ kind: "request-review", logins: who.value.split(",").map((s) => s.trim()).filter(Boolean) }, "Review requested.")() }, "Ask for review")));
 }
 
-// canTend says whether the agent can be started on this pull request now.
-function canTend(S, m) {
-  const t = m.tend, mode = S.st.config.tend || "auto";
-  const held = t && (t.actions || []).some((a) => a.state === "waiting");
-  return mode !== "off" && !(t && t.status === "running") && !held;
-}
-// AGENT_CAN are the blockers the agent can work on.
-const AGENT_CAN = ["behind", "conflicts", "checks-failing", "changes-requested", "unresolved-threads"];
+// running says whether the user's agent is working on the pull request.
+const running = (m) => !!(m.run && m.run.status === "running");
 
-// agentInPanel says whether Your move offers the agent, so the page offers
-// it in one place only.
-function agentInPanel(S, m, key) {
-  const it = (S.st.inbox || []).find((x) => x.key === key);
-  if (!it || !["quick", "closer", "skim"].includes(it.band) || ["Merge", "Self-review", "Wrap up", "Check fix", "Check reply"].includes(it.action)) return false;
-  const first = (m.blockers || []).find((b) => b.onYou);
-  return !!first && AGENT_CAN.includes(first.kind) && canTend(S, m);
+// toAgent puts the keyboard in the hand-off note, further down the page.
+function toAgent() {
+  const el = document.getElementById("hand-note");
+  if (el) { el.scrollIntoView({ block: "center" }); el.focus({ preventScroll: true }); }
 }
 
 // nextMove is the one thing to do next, in the words the inbox row uses,
@@ -126,23 +116,20 @@ function nextMove(S, m, key) {
   const it = (S.st.inbox || []).find((x) => x.key === key);
   if (!it) return null;
   const why = h("p", { class: "strong" }, it.why);
-  if (!["quick", "closer", "skim"].includes(it.band)) return [why, h("p.small.muted", "Nothing is on you right now.")];
-  if (it.action === "Self-review") return [why, h("div", h("a.btn.red", { href: href(key) }, "Settle the findings \u2192"))];
-  if (it.action === "Wrap up") return [why, h("div", h("a.btn.red", { href: href(key, "signoff") }, "Wrap up \u2192"))];
-  // Merge and the agent's held steps have their own controls in this panel.
-  if (it.action === "Merge" || it.action === "Check fix" || it.action === "Check reply") return why;
+  if (it.band !== "needs-you") return [why, h("p.small.muted", "Nothing is on you right now.")];
+  // Merge has its own control in this panel.
+  if (it.action === "Merge") return why;
   const first = (m.blockers || []).find((b) => b.onYou);
   if (!first) return why;
   return [why, h("div.row", { class: "mid gap-u" },
-    agentInPanel(S, m, key) && h("button.btn.red", { onclick: (ev) => startTend(S, key, ev) }, "Let the agent work on it"),
-    blockerMoves(S, m, key, first))];
+    blockerMoves(S, m, key, first),
+    !running(m) && h("button.btn.small.quiet", { onclick: toAgent }, "Hand it to your agent \u2193"))];
 }
 
 // blockerMoves gives a blocker the action that clears it, where there is
-// one. The agent is offered once for the whole pull request, in Your move,
-// not once per blocker.
+// one. Handing the pull request to the agent is offered once, for all of
+// it, under Your agent.
 function blockerMoves(S, m, key, b) {
-  const agent = null;
   const doit = (action, msg, label) => h("button.btn.small", { onclick: async (ev) => {
     ev.currentTarget.disabled = true;
     if (await act(key, action)) { if (msg) toast(msg); refresh(true); } else ev.currentTarget.disabled = false;
@@ -153,8 +140,8 @@ function blockerMoves(S, m, key, b) {
   } }, label);
   switch (b.kind) {
   case "draft": return doit({ kind: "ready" }, "Marked ready for review.", "Mark ready");
-  case "behind": return [doit({ kind: "update-branch" }, "Branch updated from base.", "Update branch"), agent];
-  case "conflicts": return agent;
+  case "behind": return doit({ kind: "update-branch" }, "Branch updated from base.", "Update branch");
+  case "conflicts": return null;
   case "checks-failing": {
     const runs = [...new Set((m.checks || []).filter((c) => failed(c) && c.runId).map((c) => c.runId))];
     return [runs.length > 0 && h("button.btn.small", { onclick: async (ev) => {
@@ -162,86 +149,83 @@ function blockerMoves(S, m, key, b) {
       let ok = true;
       for (const run of runs) ok = (await act(key, { kind: "rerun", run })) && ok;
       if (ok) { toast("Re-running the failed jobs."); refresh(true); } else ev.currentTarget.disabled = false;
-    } }, "Re-run failed jobs"), agent];
+    } }, "Re-run failed jobs")];
   }
   case "changes-requested":
   case "unresolved-threads": {
-    return [b.onYou && jump(["[data-on-you]", "div[id^=thread-]"], "Go to the thread"), b.onYou && agent];
+    return b.onYou && jump(["[data-on-you]", "div[id^=thread-]"], "Go to the thread");
   }
   case "review-required": return jump("[aria-label='Reviewers to ask']", "Ask for review");
   default: return null;
   }
 }
 
-const EFFECT = { blocking: ["Fix first", ".contra"], ask: ["Note for reviewers", ".open"], accept: ["Fine as is", ""] };
+const RUN_STAMP = { running: ["Working", ".open"], done: ["Done", ""], failed: ["Failed", ".red"] };
 
-// selfBlock is what the change does and what a reviewer would stop on, from
-// the agent's self-review of it: the top of the page, since it is what the
-// author should see before anyone else does.
-function selfBlock(S) {
-  const m = S.mine, p = m.pr, key = p.owner + "/" + p.repo + "#" + p.number, v = S.self;
-  const mode = S.st.config.selfReview || "auto";
-  const ask = (label, primary) => h("button.btn.small" + (primary ? ".primary" : ""), { onclick: async (ev) => {
+// noteText keeps what the user is writing for the agent across redraws, by
+// pull request.
+const noteText = {};
+
+// patchView draws what a run changed the way a review draws code, one file
+// at a time.
+function patchView(text) {
+  if (!text) return null;
+  const files = parsePatch(text);
+  if (!files.length) return h("pre.code", text);
+  return h("div.block.patch-scroll", { class: "gap-u" }, files.map((f) => diffBlock(f)));
+}
+
+// handForm is the note box and the button that hands the pull request to
+// the user's agent.
+function handForm(S, m, key, again) {
+  const note = h("textarea.field", { id: "hand-note", rows: 3, "data-kept": "", value: noteText[key] || "",
+    "aria-label": "Note for your agent",
+    placeholder: "What should it do? Leave it empty and it works on the threads waiting on you and the failing checks.",
+    oninput: (e) => { noteText[key] = e.target.value; } });
+  const send = async (ev) => {
     const btn = ev.currentTarget;
     btn.disabled = true;
-    try { await post("/api/self", { key }); toast("Your agent is reviewing it."); refresh(true); } catch (e) { toast(e.message); btn.disabled = false; }
-  } }, label);
-  const head = (...right) => h("div.row", { class: "spread base" }, h("h2.h2", "What it changes"), h("div.row", { class: "mid gap-u" }, right));
+    try {
+      await post("/api/hand", { key, note: note.value });
+      delete noteText[key];
+      toast("Your agent is on it.");
+      refresh(true);
+    } catch (e) { toast(e.message); btn.disabled = false; }
+  };
+  const noAgent = !S.st.agent.command;
+  return h("div.block", { class: "gap-u" },
+    note,
+    h("div.row", { class: "mid gap-u" },
+      h("button.btn" + (again ? "" : ".red"), { disabled: noAgent || null, title: noAgent ? "Pick an agent in Settings first." : null, onclick: send },
+        again ? "Hand it over again" : "Hand to agent"),
+      h("span.small.muted", "It commits on your branch in its own checkout. Docket pushes its commits on top when it finishes, never with force.")));
+}
 
-  if (!v) {
-    if (mode === "off") {
-      return h("div.block", head(),
-        h("p.small.muted", "Self-review is off. Turned on, your agent reviews your pull requests the way it reviews other people's, before anyone else looks. ",
-          h("a", { href: "#/settings/policy" }, "Settings")));
-    }
-    return h("div.block", head(ask("Self-review it", true)),
-      h("p", "Your agent can review this the way it reviews other people's: what it changes, whether the description holds up, and what a reviewer would stop on, so you settle it before anyone else spends time on it."));
+// agentBlock is the user's agent on this pull request: the hand-off, the run
+// under way, or what the last run did.
+function agentBlock(S) {
+  const m = S.mine, p = m.pr, key = p.owner + "/" + p.repo + "#" + p.number, r = m.run;
+  const head = h("div.row", { class: "spread base" }, h("h2.h2", "Your agent"),
+    r && h("span.stamp" + (RUN_STAMP[r.status] || ["", ""])[1], (RUN_STAMP[r.status] || [r.status])[0]));
+  if (!r) {
+    return h("div.block", head,
+      h("p", "Hand it to your agent with a note, and it works on the branch: what you ask, the threads waiting on you, the failing checks. It runs once, and nothing starts it but you."),
+      handForm(S, m, key, false));
   }
-  const b = v.brief, busy = v.status === "queued" || v.status === "reading";
-  const live = busy && h("div.banner", h("span.live"), b ? "Reading it again: " : "Your agent is reviewing it: ", h("span", { "data-activity": key }, v.activity || "queued"));
-  if (!b) {
-    return h("div.block", head(v.status === "failed" && ask("Try again")),
-      live,
-      v.status === "failed" && h("div.banner.red", h("b", "The self-review failed: "), v.error));
-  }
-  const decs = b.decisions || [];
-  const rows = decs.map((d, i) => {
-    const a = v.answers[d.id] || {};
-    return { d, n: i + 1, o: d.options.find((x) => x.id === a.option) };
-  });
-  const open = rows.filter((r) => !r.o);
-  const s = v.summary;
-  const wrap = !open.length && ((s.fixes > 0 && !s.handed) || (s.notes > 0 && !s.posted));
-  const claims = b.claims || [];
-  const said = claims.filter((c) => c.status !== "unstated");
-  const tally = ["proved", "contradicted", "unproven"].map((k) => [k, said.filter((c) => c.status === k).length]).filter(([, n]) => n);
-  const word = { proved: "proved", contradicted: "contradicted", unproven: "unproven" };
-  const files = b.files || [];
-  const toRead = files.filter((f) => f.look === "read").length;
-  const pushed = s.pushed && !busy;
-  // When settling or wrapping up is the move, Your move has its button: it is not repeated here.
-  const it = (S.st.inbox || []).find((x) => x.key === key);
-  const inPanel = it && ["quick", "closer", "skim"].includes(it.band) && (it.action === "Self-review" || it.action === "Wrap up");
-  return h("div.block", head(
-    inPanel ? h("a.btn.small", { href: href(key) }, "Read the self-review")
-      : open.length ? h("a.btn.small.primary", { href: href(key, "d", open[0].d.id) }, `Settle ${plural(open.length, "finding")}`)
-        : wrap ? h("a.btn.small.primary", { href: href(key, "signoff") }, "Wrap up")
-          : h("a.btn.small", { href: href(key) }, "Read the self-review")),
-    live,
-    pushed && h("div.banner", "You pushed since this was read. ", mode === "auto" ? "" : ask("Read it again")),
-    b.since && h("div.banner", h("b", "Since your last push: "), prose(b.since.summary)),
-    h("p.lede", prose(b.summary)),
-    h("div.small.text-2", [
-      files.length > 0 && `${plural(files.length, "file")}, ${toRead} for a reviewer to read`,
-      said.length > 0 && `the description: ${tally.map(([k, n]) => `${n} ${word[k]}`).join(", ")}`,
-      claims.some((c) => c.status === "unstated") && `${plural(claims.filter((c) => c.status === "unstated").length, "thing")} it doesn't say`,
-    ].filter(Boolean).join(" · ")),
-    rows.length ? h("div.scroll-x", { class: "mt" }, h("table.reg", h("tbody", rows.map((r) => h("tr.go", { onclick: () => { location.hash = href(key, "d", r.d.id); } },
-      h("td", { class: "fit" }, ticket(r.n, !!r.o)),
-      h("td", h("div", { class: "strong" }, prose(r.d.headline || r.d.title)), r.d.headline && h("div.small.muted", prose(r.d.title))),
-      h("td.r", { class: "fit" }, r.o ? h("span.stamp" + (EFFECT[r.o.effect] || ["", ""])[1], (EFFECT[r.o.effect] || [r.o.effect])[0]) : h("span.stamp.open", "Open")))))))
-      : h("p.small", { class: "mt" }, "Nothing a reviewer would stop on."),
-    h("p.small.muted", { class: "mt-s" }, `Self-review by ${v.agent || "your agent"} at `, h("span.mono", (v.readSha || "").slice(0, 7)), ` · ${ago(v.readAt)}.`));
+  const by = `${r.agent || "Your agent"}${r.model && r.model !== r.agent ? ` on ${r.model}` : ""}`;
+  const commits = r.commits || [];
+  return h("div.block", head,
+    h("p.small.muted", `${by}, started ${ago(r.at)}`, r.trigger ? ": " : ".", r.trigger && h("span", r.note ? `\u201c${r.trigger}\u201d` : r.trigger)),
+    r.status === "running" && h("div.banner", h("span.live"), h("b", "Working: "), h("span", { "data-activity": key }, r.activity || "Starting")),
+    r.status === "failed" && h("div.banner.red", h("b", "The run failed: "), r.error),
+    r.status === "done" && r.error && h("div.banner", r.error),
+    r.summary && h("p.lede", prose(r.summary)),
+    commits.length > 0 && h("div", { class: "mt" },
+      h("div.label", r.pushed ? `Pushed ${ago(r.ended)} · ${plural(commits.length, "commit")}` : `Not pushed · ${plural(commits.length, "commit")}`),
+      h("ul.small", commits.map((c) => h("li", h("span.mono", c.sha.slice(0, 7)), " ", c.subject)))),
+    r.patch && h("details", { class: "mt" }, h("summary.small", "Show what it changed"), patchView(r.patch)),
+    r.status === "done" && !commits.length && !r.error && h("p.small", "It committed nothing."),
+    r.status !== "running" && h("div", { class: "mt-l" }, handForm(S, m, key, true)));
 }
 
 export function renderMine(S) {
@@ -253,7 +237,6 @@ export function renderMine(S) {
     h("a.back", { href: "#/" }, "\u2190 Inbox"),
     h("span.ref.narrow-hide", `${p.owner}/${p.repo} #${p.number}`),
     h("span.grow"),
-    S.self && S.self.brief && h("a.top-link", { href: href(key) }, "The self-review"),
     h("a.top-link", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "On GitHub"));
   const blockers = (m.blockers || []).length
     ? h("div.scroll-x", h("table.reg", h("tbody", m.blockers.map((b) => h("tr",
@@ -269,9 +252,8 @@ export function renderMine(S) {
             h("div.kick", "Your pull request", h("span.stamp" + laneCls, lane), p.draft && h("span.stamp.faint", "Draft")),
             h("h1.pg-title", p.title),
             h("div.small.mono.muted", `${p.headRef} \u2192 ${p.baseRef} \u00b7 head ${(p.headSha || "").slice(0, 7)} \u00b7 checked ${ago(m.fetchedAt)}`)),
-          selfBlock(S),
           h("div.block.rule-top", h("h2.h2", "What stands in the way"), blockers),
-          h("div.block.rule-top", renderTend(S, agentInPanel(S, m, key))),
+          h("div.block.rule-top", agentBlock(S)),
           h("div.block.rule-top", h("h2.h2", "Checks"), checks(m)),
           h("div.block.rule-top", renderConversation(key, m.conversation, S.st.queue.viewer, p.author, () => refresh(true)))),
         h("div.side.wide", { class: "sticky" }, controls(S, m)))))];

@@ -393,7 +393,7 @@ code, .mono { font-family: var(--mono); font-size: 0.86em; }
   background: var(--spot-wash); box-shadow: calc(var(--off) * 2) calc(var(--off) * 2) 0 var(--spot);
 }
 /* on a pass of the spot drum, quieter text keeps to --text-2, which reads there */
-.yours, .held, .banner.red { --text-3: var(--text-2); --pencil: var(--text-2); }
+.yours, .banner.red { --text-3: var(--text-2); --pencil: var(--text-2); }
 .yours > .label:first-child { font: 900 28px/1 var(--lettering); letter-spacing: 0.01em; color: var(--ink); }
 
 /* --- controls ------------------------------------------------------------- */
@@ -525,7 +525,6 @@ details[open] > summary::before { content: "\2212"; background: var(--ink); colo
 .tix-link { display: inline-flex; gap: calc(var(--u) * 0.75); align-items: center; }
 .question { font: 700 18px/1.3 var(--body); color: var(--text); }
 /* a step the agent holds for you: yours, so the spot drum is under it */
-.held { border: var(--line) solid var(--ink); background: var(--spot-wash); padding: calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 1.5); }
 .entry { border-left: var(--line) solid var(--hair); padding-left: calc(var(--u) * 2); }
 .entry.on-you { border-left: 6px solid var(--spot); }
 .well { padding: calc(var(--u) * 2); background: var(--sunk); }

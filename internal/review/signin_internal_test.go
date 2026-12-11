@@ -1,7 +1,7 @@
 package review
 
 // Internal: agentFailed is unexported, and reaching it through the engine
-// would need a whole read or tend run for one line of wording.
+// would need a whole read or hand-off run for one line of wording.
 
 import (
 	"errors"

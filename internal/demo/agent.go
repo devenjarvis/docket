@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/devenjarvis/docket/internal/tend"
+	"github.com/devenjarvis/docket/internal/handoff"
 )
 
 type frame struct {
@@ -26,7 +26,9 @@ type frame struct {
 // ServeAgent is the scripted agent: the agent half of ACP over r and w. For
 // a reading prompt it reports believable progress, then writes the sample
 // brief through the client's fs/write_text_file, so the same policy checks
-// run as with a real agent. For a question it streams a canned answer.
+// run as with a real agent. For a question it streams a canned answer. Handed
+// one of the user's pull requests, it "commits" a scripted fix and says what
+// it did.
 func ServeAgent(r io.Reader, w io.Writer) error {
 	step := 700 * time.Millisecond
 	if ms, err := strconv.Atoi(os.Getenv("DOCKET_DEMO_STEP_MS")); err == nil {
@@ -80,8 +82,7 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 	}
 	// finish ends a turn the way an agent that reports usage does: the
 	// session's running cost in a usage_update, and the turn's tokens on the
-	// prompt response (ACP's draft end-turn usage). The gate's small model
-	// reports tokens only.
+	// prompt response (ACP's draft end-turn usage).
 	costs := map[string]float64{}
 	finish := func(session string, id json.RawMessage, job string) {
 		u := demoUsage[job]
@@ -129,7 +130,7 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 			send(frame{ID: f.ID, Result: raw(map[string]any{
 				"sessionId": fmt.Sprintf("demo-%d", sessions),
 				"models": map[string]any{"currentModelId": "scripted", "availableModels": []map[string]string{
-					{"modelId": "scripted", "name": "Scripted demo agent"}, {"modelId": "scripted-small", "name": DemoSmallModel}}},
+					{"modelId": "scripted", "name": "Scripted demo agent"}}},
 			})})
 		case "session/set_model":
 			send(frame{ID: f.ID, Result: raw(map[string]any{})})
@@ -146,34 +147,28 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 				sb.WriteString(b.Text)
 			}
 			prompt := sb.String()
-			if strings.HasPrefix(prompt, tend.GatePrefix) {
-				say(p.SessionID, gateAnswer(prompt))
-				finish(p.SessionID, f.ID, "gate")
-				continue
-			}
-			if strings.HasPrefix(prompt, tend.PromptPrefix) {
-				dir, out := tendDirs(prompt)
+			if strings.HasPrefix(prompt, handoff.Prefix) {
+				dir := handDir(prompt)
 				var pr struct {
 					Number int `json:"number"`
 				}
 				if b, err := os.ReadFile(filepath.Join(dir, "pr.json")); err == nil {
 					_ = json.Unmarshal(b, &pr)
 				}
-				for i, s := range []struct{ title, kind string }{
-					{"Reading the threads and the failed log", "read"},
-					{"Running the failing test", "execute"},
-					{"Committing the fixes", "edit"},
-					{"Running the tests again", "execute"},
-					{"Writing the plan", "edit"},
-				} {
+				h := handWork(pr.Number)
+				for i, s := range h.steps {
 					tool(p.SessionID, i+1, s.title, s.kind)
 				}
-				if body := tendPlan(pr.Number); body == "" {
-					say(p.SessionID, "The demo agent has nothing to do on this pull request.")
-				} else if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "plan.json"), "content": body}); msg != "" {
-					say(p.SessionID, "Could not write the plan: "+msg)
+				if h.commit != "" {
+					if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(dir, "out", headFile), "content": h.commit}); msg != "" {
+						h.say = "I could not commit: " + msg
+					}
 				}
-				finish(p.SessionID, f.ID, "tend")
+				for _, part := range strings.SplitAfter(h.say, ". ") {
+					say(p.SessionID, part)
+					time.Sleep(step / 4)
+				}
+				finish(p.SessionID, f.ID, "hand-off")
 				continue
 			}
 			if strings.HasPrefix(prompt, "A reviewer is reading") {
@@ -214,9 +209,6 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 				}
 			}
 			body := fixture(fmt.Sprintf("%d.json", pr.Number))
-			if f := fixedFixture(pr.Number, pr.HeadSHA, "json"); f != "" {
-				body = f
-			}
 			if body == "" {
 				say(p.SessionID, "The demo agent has no brief for this pull request.")
 			} else if _, msg := call("fs/write_text_file", map[string]any{"sessionId": p.SessionID, "path": filepath.Join(out, "brief.json"), "content": body}); msg != "" {
@@ -232,76 +224,51 @@ func ServeAgent(r io.Reader, w io.Writer) error {
 	return sc.Err()
 }
 
-// tendDirs pulls the input and output directories out of a tend prompt.
-func tendDirs(prompt string) (dir, out string) {
+// handDir pulls the input directory out of a hand-off prompt.
+func handDir(prompt string) string {
 	for _, ln := range strings.Split(prompt, "\n") {
-		if i := strings.Index(ln, "/pr.json"); i >= 0 && dir == "" {
+		if i := strings.Index(ln, "/pr.json"); i >= 0 {
 			j := strings.LastIndexAny(ln[:i], "` ")
-			dir = ln[j+1 : i]
-		}
-		if i := strings.Index(ln, "/plan.json"); i >= 0 && out == "" {
-			j := strings.LastIndexAny(ln[:i], "` ")
-			out = ln[j+1 : i]
+			return ln[j+1 : i]
 		}
 	}
-	return dir, out
+	return ""
 }
 
-func tendPlan(number int) string {
-	var p map[string]any
+type step struct{ title, kind string }
+
+// handWork is what the scripted agent does with a pull request handed to
+// it: its progress, the commit it makes (none for most) and what it says.
+func handWork(number int) (h struct {
+	steps  []step
+	commit string
+	say    string
+}) {
 	switch number {
 	case 318:
-		p = map[string]any{
-			"summary": "Renamed curMeta as sam-t asked, and found the test failure: Refresh writes into a map that is nil until the first load. The fix for that is committed; the refresh interval question is yours.",
-			"actions": []map[string]any{
-				{"id": "a1", "kind": "fix", "commit": commitRename, "threads": []string{"T_318_1"}, "why": "Renames curMeta to currencyMeta in its two uses. go build and go vet pass."},
-				{"id": "a2", "kind": "reply", "thread": "T_318_1", "stance": "agrees", "body": "Renamed to `currencyMeta`.", "why": "Says the rename is done."},
-				{"id": "a3", "kind": "resolve", "thread": "T_318_1", "why": "The rename answers the thread fully."},
-				{"id": "a4", "kind": "fix", "commit": commitNilMap, "checks": []string{"CR_test"}, "why": "TestSettleUsesCachedMeta panics because Refresh writes into currencyMeta before Load has made it. Refresh now makes the map when it is nil. The test passes locally."},
-				{"id": "a5", "kind": "reply", "thread": "T_318_2", "stance": "asks", "body": "The interval is hourly for now. Making it configurable means a new setting in the ops config: in this PR, or a follow-up?", "why": "Making it configurable is a design choice, so this asks instead of changing code."},
-			},
+		h.steps = []step{
+			{"Reading the threads and the failed log", "read"},
+			{"Running TestSettleUsesCachedMeta", "execute"},
+			{"Renaming curMeta and making the map before Refresh fills it", "edit"},
+			{"Running the tests again", "execute"},
+			{"Committing", "execute"},
 		}
-	case 4140:
-		p = map[string]any{
-			"summary": "One commit answers both findings from your self-review: every attempt now sends an idempotency key made from the refund id, and the debug log is gone.",
-			"actions": []map[string]any{
-				{"id": "a1", "kind": "fix", "commit": commitRefundFix, "tasks": []string{"d1", "d2"}, "why": "Passes the idempotency key to gateway.post on every attempt and removes the console.log. The lost-reply probe now passes, and so do the refund tests."},
-			},
-		}
+		h.commit = commitFix
+		h.say = "I renamed `curMeta` to `currencyMeta` in its two uses, as sam-t asked. TestSettleUsesCachedMeta panicked because `Refresh` writes into the map before `Load` has made it, so `Refresh` now makes the map when it is nil, and the tests pass. I left the refresh interval alone: making it configurable means a new setting in the ops config, which is your call, so answer sam-t in that thread."
 	case 2230:
-		p = map[string]any{
-			"summary": "main renamed DatePicker's zone handling while this moved the helpers. I merged main into the branch and kept both changes.",
-			"actions": []map[string]any{
-				{"id": "a1", "kind": "merge-base", "commit": commitMerge, "why": "One conflict, in DatePicker.tsx: kept the new import path from this branch and the UTC default from main. The tests pass."},
-			},
+		h.steps = []step{
+			{"Merging main into the branch", "execute"},
+			{"Resolving the conflict in DatePicker.tsx", "edit"},
+			{"Running the tests", "execute"},
 		}
+		h.commit = commitMerge
+		h.say = "I merged main into the branch. The one conflict was in `DatePicker.tsx`: I kept the new import path from this branch and the UTC default from main, and the tests pass."
 	default:
-		return ""
+		h.steps = []step{{"Reading the pull request and its threads", "read"}}
+		h.say = "I read the pull request and found nothing I should change, so I committed nothing."
 	}
-	b, _ := json.MarshalIndent(p, "", "  ")
-	return string(b)
+	return h
 }
-
-// gateAnswer is the scripted classifier: a rename and the notes about it run
-// on their own; a change to how the cache starts goes to the author.
-func gateAnswer(prompt string) string {
-	switch {
-	case strings.Contains(prompt, "idempotencyKey"):
-		return `{"decision": "ask", "reason": "It changes what is sent to the payment gateway, not only a log line. Worth a look before it goes out."}`
-	case strings.Contains(prompt, "make(map"):
-		return `{"decision": "ask", "reason": "It changes how the cache starts up, not only something a reviewer named. Worth a look."}`
-	case strings.Contains(prompt, "kind: reply"):
-		return `{"decision": "auto", "reason": "A short note that the requested rename was made."}`
-	case strings.Contains(prompt, "kind: resolve"):
-		return `{"decision": "auto", "reason": "The rename answers the thread fully."}`
-	default:
-		return `{"decision": "auto", "reason": "A rename the reviewer asked for, and nothing else."}`
-	}
-}
-
-// DemoSmallModel is the scripted agent's small model, which the gate picks.
-// It reports tokens and no cost.
-const DemoSmallModel = "Scripted small model (mini)"
 
 type usage struct {
 	tokens map[string]int64
@@ -310,8 +277,7 @@ type usage struct {
 
 // demoUsage is what one turn of each job reports.
 var demoUsage = map[string]usage{
-	"read": {map[string]int64{"totalTokens": 61200, "inputTokens": 52000, "outputTokens": 9200, "cachedReadTokens": 148000}, 0.84},
-	"ask":  {map[string]int64{"totalTokens": 13400, "inputTokens": 12000, "outputTokens": 1400, "cachedReadTokens": 30000}, 0.16},
-	"tend": {map[string]int64{"totalTokens": 40500, "inputTokens": 34000, "outputTokens": 6500, "cachedReadTokens": 90000}, 0.52},
-	"gate": {map[string]int64{"totalTokens": 4300, "inputTokens": 4100, "outputTokens": 200}, 0},
+	"read":     {map[string]int64{"totalTokens": 61200, "inputTokens": 52000, "outputTokens": 9200, "cachedReadTokens": 148000}, 0.84},
+	"ask":      {map[string]int64{"totalTokens": 13400, "inputTokens": 12000, "outputTokens": 1400, "cachedReadTokens": 30000}, 0.16},
+	"hand-off": {map[string]int64{"totalTokens": 40500, "inputTokens": 34000, "outputTokens": 6500, "cachedReadTokens": 90000}, 0.52},
 }

@@ -10,7 +10,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode"
 )
 
 // ContentBlock is an ACP content block. Docket sends and reads text only; other
@@ -346,34 +345,6 @@ func (c *Client) SetModel(ctx context.Context, sessionID, modelID string) error 
 	c.usageFor(sessionID).model = c.model
 	c.mu.Unlock()
 	return nil
-}
-
-// Smallest picks the cheapest-looking model in ms for a quick job: the first
-// whose id or name contains "haiku" (case-insensitive), else the first
-// containing "mini", then "flash", "small" or "lite", in that order of
-// preference. It returns the model's id, or ok=false when none match.
-func Smallest(ms []ModelInfo) (id string, ok bool) {
-	for _, word := range []string{"haiku", "mini", "flash", "small", "lite"} {
-		for _, m := range ms {
-			if hasWord(m.ID, word) || hasWord(m.Name, word) {
-				return m.ID, true
-			}
-		}
-	}
-	return "", false
-}
-
-// hasWord reports whether word is one of s's words, split on anything that
-// is not a letter or digit, so "gemini-2.5-pro" does not count as "mini".
-func hasWord(s, word string) bool {
-	for _, w := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	}) {
-		if w == word {
-			return true
-		}
-	}
-	return false
 }
 
 // SessionModel is the model sessionID runs on, as the agent reported it at
