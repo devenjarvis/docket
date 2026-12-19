@@ -4,7 +4,6 @@ go 1.26.0
 
 require (
 	github.com/devenjarvis/brine/packages/brine v0.1.1
-	github.com/odvcencio/gotreesitter v0.59.0
 	github.com/scip-code/scip/bindings/go/scip v0.10.0
 	github.com/wailsapp/wails/v3 v3.1.0
 	google.golang.org/protobuf v1.36.12

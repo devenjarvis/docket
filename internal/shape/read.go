@@ -68,7 +68,8 @@ type source struct {
 }
 
 // Read reads the imports of every source file under dir. TypeScript,
-// JavaScript and Python are parsed with tree-sitter and Go with go/parser;
+// JavaScript and Python are read by a scanner that skips comments and
+// strings, and Go by go/parser;
 // when dir holds a SCIP index at "index.scip", the files it covers take
 // their imports from the index instead.
 func Read(dir string) (Graph, error) {
@@ -154,7 +155,7 @@ func Read(dir string) (Graph, error) {
 	if all[scipFile] {
 		index = readIndex(dir, fileMod)
 	}
-	r := resolver{all: all, fileMod: fileMod, goDirs: goDirs, goMods: goMods, ps: &parsers{}}
+	r := resolver{all: all, fileMod: fileMod, goDirs: goDirs, goMods: goMods}
 	for _, s := range sources {
 		m := g.Modules[fileMod[s.rel]]
 		var mods, outside []string
@@ -245,7 +246,6 @@ type resolver struct {
 	fileMod map[string]string // source file -> module
 	goDirs  map[string]bool   // folders that are Go modules
 	goMods  map[string]string // folder of a go.mod -> its module path
-	ps      *parsers          // tree-sitter parsers, one per grammar
 }
 
 // file resolves to a file that exists: its module, and whether the file
@@ -302,7 +302,7 @@ func (r resolver) goFolder(p string) (string, bool) {
 // index file in that folder; anything else is an outside package.
 func (r resolver) jsImports(s source) (mods, outside []string) {
 	// A file that does not parse at all imports nothing.
-	for _, spec := range r.ps.jsSpecifiers(s.rel, s.text) {
+	for _, spec := range jsSpecifiers(string(s.text)) {
 		mod, found := r.jsResolve(s.rel, spec)
 		switch {
 		case mod != "":
@@ -347,7 +347,7 @@ func (r resolver) jsResolve(from, spec string) (string, bool) {
 // checkout's root, leading dots from the importing file's folder.
 func (r resolver) pyImports(s source) (mods, outside []string) {
 	// A file that does not parse at all imports nothing.
-	for _, im := range r.ps.pyStatements(s.rel, s.text) {
+	for _, im := range pyStatements(string(s.text)) {
 		if im.from == "" {
 			for _, name := range im.names {
 				if mod, found := r.pyResolve(".", name); found {
