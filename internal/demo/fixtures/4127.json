@@ -287,6 +287,17 @@
     "inferred": [
       {"from": "src/delivery/store.ts", "to": "webhook_events", "kind": "writes", "at": "src/delivery/store.ts:5"},
       {"from": "src/lib/http.ts", "to": "customer endpoints", "kind": "calls", "at": "src/lib/http.ts:6"}
+    ],
+    "patterns": [
+      {"verdict": "diverges", "title": "Backoff written by hand",
+       "detail": "backoff.ts works out its own delays and deliver() sleeps between tries while holding a worker slot. The rest of the service re-enqueues through lib/retry instead.",
+       "where": ["src/delivery/backoff.ts", "src/delivery/deliver.ts"], "precedent": ["src/lib/retry.ts"], "decision": "d3"},
+      {"verdict": "new", "title": "Retry state kept on the event row",
+       "detail": "The attempt count lives in a new webhook_events column. Nothing else in the repo keeps retry state in a table.",
+       "where": ["src/delivery/store.ts", "db/migrations/0142_attempts.sql"], "looked": ["src/", "db/migrations/"]},
+      {"verdict": "follows", "title": "Replay goes through deliver(), like the CLI",
+       "detail": "The admin replay route calls deliver() the same way the redeliver command does.",
+       "where": ["src/api/admin/replay.ts"], "precedent": ["src/cli/redeliver.ts"]}
     ]
   }
 }
