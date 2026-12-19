@@ -172,6 +172,7 @@ func (s *Server) data(w http.ResponseWriter, _ *http.Request) {
 		{"reviews", "Review checkouts and the agent's probes", 0},
 		{"branches", "Checkouts of your branches, while your agent works on one", 0},
 		{"repos", "Bare clones", 0},
+		{"scip", "Code indexes for the map of a change, by commit", 0},
 		{"state", "Reviews and your pull requests in progress", 0},
 		{"config.json", "Settings", 0},
 		{"docket.log", "Log", 0},

@@ -16,6 +16,7 @@ import (
 	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/diff"
+	"github.com/devenjarvis/docket/internal/index"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/shape"
@@ -140,9 +141,15 @@ func (e *Engine) read(parent context.Context, key string) {
 		return
 	}
 	// The map is drawn from the checkouts as they are before the agent
-	// works in them. A checkout Docket cannot read gets no map, and the
-	// agent's shape goes unchecked; the review goes on.
-	baseGraph, headGraph, graphs := readGraphs(ws)
+	// works in them, with the SCIP indexes Docket makes of both commits. A
+	// checkout Docket cannot read gets no map, and the agent's shape goes
+	// unchecked; the review goes on.
+	var baseIdx, headIdx []string
+	if e.Indexer != nil {
+		e.setActivity(key, "Indexing the code")
+		baseIdx, headIdx = e.indexes(ctx, repoName, ws, pr.HeadSHA)
+	}
+	baseGraph, headGraph, graphs := readGraphs(ws, baseIdx, headIdx)
 	if !graphs {
 		e.Logf("%s: could not read the imports for its map", key)
 	}
@@ -282,16 +289,43 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 }
 
-// readGraphs reads the imports of a workspace's base and head checkouts;
-// false when either cannot be read. A base that cannot be read comes back
-// as the zero Graph, so nothing is looked up in it.
-func readGraphs(ws repo.Workspace) (base, head shape.Graph, ok bool) {
-	base, err := shape.Read(ws.Base)
+// readGraphs reads the imports of a workspace's base and head checkouts,
+// each with its SCIP indexes; false when either cannot be read. A base that
+// cannot be read comes back as the zero Graph, so nothing is looked up in
+// it.
+func readGraphs(ws repo.Workspace, baseIdx, headIdx []string) (base, head shape.Graph, ok bool) {
+	base, err := shape.Read(ws.Base, baseIdx...)
 	if err != nil {
 		return shape.Graph{}, head, false
 	}
-	head, err = shape.Read(ws.Head)
+	head, err = shape.Read(ws.Head, headIdx...)
 	return base, head, err == nil
+}
+
+// indexes has e.Indexer index a workspace's base, at its merge base, and
+// its head, at headSHA, at the same time, and gives the paths of each
+// side's indexes. A side with no commit to name it by is not indexed.
+func (e *Engine) indexes(ctx context.Context, repoName string, ws repo.Workspace, headSHA string) (base, head []string) {
+	paths := func(files []index.File) []string {
+		var out []string
+		for _, f := range files {
+			out = append(out, f.Path)
+		}
+		return out
+	}
+	var wg sync.WaitGroup
+	if ws.MergeBase != "" {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			base = paths(e.Indexer.Index(ctx, repoName, ws.MergeBase, ws.Base))
+		}()
+	}
+	if headSHA != "" {
+		head = paths(e.Indexer.Index(ctx, repoName, headSHA, ws.Head))
+	}
+	wg.Wait()
+	return base, head
 }
 
 // changedPaths are the paths a diff changes, adds or deletes, with both
