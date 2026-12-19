@@ -151,32 +151,31 @@ func Read(dir string, indexes ...string) (Graph, error) {
 		}
 		m.Files = append(m.Files, s.rel)
 	}
-	// Files a SCIP index covers take their imports from it.
-	var index map[string]indexed
-	if all[scipFile] {
-		index = readIndex(dir, fileMod)
+	// Files a SCIP index covers take imports from it as well as from their
+	// import statements: an indexer run without the repository's
+	// dependencies installed cannot see a package's symbols, but the
+	// statement that imports it is still there.
+	if len(indexes) == 0 && all[scipFile] {
+		indexes = []string{filepath.Join(dir, scipFile)}
 	}
+	index := readIndexes(indexes, fileMod)
 	r := resolver{all: all, fileMod: fileMod, goDirs: goDirs, goMods: goMods}
 	for _, s := range sources {
 		m := g.Modules[fileMod[s.rel]]
 		var mods, outside []string
-		im, covered := index[s.rel]
 		switch s.lang {
 		case langGo:
 			var main bool
 			mods, outside, main = r.goImports(s)
 			m.Main = m.Main || main
 		case langJS:
-			if !covered {
-				mods, outside = r.jsImports(s)
-			}
+			mods, outside = r.jsImports(s)
 		case langPy:
-			if !covered {
-				mods, outside = r.pyImports(s)
-			}
+			mods, outside = r.pyImports(s)
 		}
-		if covered {
-			mods, outside = im.mods, im.outside
+		if im, covered := index[s.rel]; covered {
+			mods = append(mods, im.mods...)
+			outside = append(outside, im.outside...)
 		}
 		for _, to := range mods {
 			if to != m.Name {

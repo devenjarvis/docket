@@ -199,7 +199,7 @@ func TestReadIndexLeavesOutDocumentsNotInTheCheckout(t *testing.T) {
 		t.Fatal(err)
 	}
 	g, err := Read(writeTree(t, map[string]string{
-		// The index covers a, so its import statement does not count.
+		// The index covers a; its import statement still counts.
 		"src/a.ts":   "import { b } from './b';\n",
 		"src/b.ts":   "export const b = 1;\n",
 		"index.scip": string(b),
@@ -210,7 +210,7 @@ func TestReadIndexLeavesOutDocumentsNotInTheCheckout(t *testing.T) {
 	if _, ok := g.Modules["src/gone"]; ok {
 		t.Error("a document whose file is not in the checkout is a module")
 	}
-	if a := g.Modules["src/a"]; len(a.Imports) != 0 || len(a.Outside) != 0 {
-		t.Errorf("src/a imports %q, uses %q", a.Imports, a.Outside)
+	if a := g.Modules["src/a"]; !slices.Equal(a.Imports, []string{"src/b"}) || len(a.Outside) != 0 {
+		t.Errorf("src/a imports %q, uses %q; want only src/b from its import statement", a.Imports, a.Outside)
 	}
 }

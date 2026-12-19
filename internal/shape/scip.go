@@ -3,7 +3,7 @@ package shape
 import (
 	"os"
 	"path"
-	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/scip-code/scip/bindings/go/scip"
@@ -22,40 +22,34 @@ type indexed struct {
 	mods, outside []string
 }
 
-// readIndex reads the checkout's SCIP index, when it has a readable one,
-// into the imports of each source file it covers, by slash path. A file
-// imports the module of every other source file that defines a symbol it
-// references; a referenced symbol no document defines names an outside
-// package. Read takes imports for these files from here and parses none
-// of them.
-func readIndex(dir string, fileMod map[string]string) map[string]indexed {
-	p := filepath.Join(dir, scipFile)
-	info, err := os.Stat(p)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxIndexSize {
+// readIndexes reads SCIP indexes together, each that is readable, into the
+// imports of each source file they cover, by slash path. A file imports
+// the module of every other source file that defines a symbol it
+// references, in any of the indexes; a referenced symbol no document
+// defines names an outside package. Read adds these to the imports of the
+// file's own import statements.
+func readIndexes(paths []string, fileMod map[string]string) map[string]indexed {
+	var all []*scip.Document
+	for _, p := range paths {
+		all = append(all, readIndex(p)...)
+	}
+	if len(all) == 0 {
 		return nil
 	}
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return nil
-	}
-	var idx scip.Index
-	if err := proto.Unmarshal(b, &idx); err != nil {
-		return nil
-	}
-	b = nil
 
 	// The documents, by slash path, and every file defining each symbol.
-	docs := map[string]*scip.Document{}
+	// A file in two indexes takes the occurrences of both.
+	docs := map[string][]*scip.Occurrence{}
 	defs := map[string][]string{}
-	for _, d := range idx.Documents {
+	for _, d := range all {
 		rel, ok := cleanRel(d.RelativePath)
 		if !ok {
 			continue
 		}
-		docs[rel] = d
+		docs[rel] = append(docs[rel], d.Occurrences...)
 		for _, o := range d.Occurrences {
 			if o.SymbolRoles&int32(scip.SymbolRole_Definition) != 0 && !isLocal(o.Symbol) {
-				if list := defs[o.Symbol]; len(list) == 0 || list[len(list)-1] != rel {
+				if list := defs[o.Symbol]; !slices.Contains(list, rel) {
 					defs[o.Symbol] = append(list, rel)
 				}
 			}
@@ -63,19 +57,19 @@ func readIndex(dir string, fileMod map[string]string) map[string]indexed {
 	}
 
 	out := map[string]indexed{}
-	for rel, d := range docs {
+	for rel, occs := range docs {
 		if _, ok := fileMod[rel]; !ok {
 			continue // not a source file of the checkout
 		}
 		own := map[string]bool{}
-		for _, o := range d.Occurrences {
+		for _, o := range occs {
 			if o.SymbolRoles&int32(scip.SymbolRole_Definition) != 0 {
 				own[o.Symbol] = true
 			}
 		}
 		var im indexed
 		seen := map[string]bool{}
-		for _, o := range d.Occurrences {
+		for _, o := range occs {
 			sym := o.Symbol
 			if own[sym] || seen[sym] || isLocal(sym) {
 				continue
@@ -97,6 +91,24 @@ func readIndex(dir string, fileMod map[string]string) map[string]indexed {
 		out[rel] = im
 	}
 	return out
+}
+
+// readIndex reads one SCIP index's documents; none when it is missing,
+// too big or not an index.
+func readIndex(p string) []*scip.Document {
+	info, err := os.Stat(p)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxIndexSize {
+		return nil
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return nil
+	}
+	var idx scip.Index
+	if err := proto.Unmarshal(b, &idx); err != nil {
+		return nil
+	}
+	return idx.Documents
 }
 
 // cleanRel is a document's path as a clean slash path inside the
