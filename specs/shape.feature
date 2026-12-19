@@ -148,6 +148,7 @@ Feature: The shape of a change, drawn from its imports
   Rule: R6 The agent can name a group of files, which becomes one box named by the agent; Docket still sets its lane, status and lines
     Always: a group's paths are globs; "**" matches any number of folders
     Always: a group's kind is "entry point", "module" or "worker process", and "module" when it gives none
+    Always: a group with paths counts as one module for R2: a module one import from any of its files is on the map when the group is touched
     Not: the lane the agent gives a group with paths is used
 
     @SHAPE-011 @unit

@@ -452,7 +452,7 @@ var SHAPE_010 = &brine.ExampleSpec{
 // SHAPE_011 is SHAPE-011: A group of files becomes one named box
 var SHAPE_011 = &brine.ExampleSpec{
 	ID:      "SHAPE-011",
-	Hash:    "c690",
+	Hash:    "9c8d",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R6", Text: "The agent can name a group of files, which becomes one box named by the agent; Docket still sets its lane, status and lines"},
