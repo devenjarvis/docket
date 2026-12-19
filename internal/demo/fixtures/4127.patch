@@ -18,9 +18,9 @@ index ff97b21..c4b99f4 100644
 --- a/src/api/admin/replay.ts
 +++ b/src/api/admin/replay.ts
 @@ -1,10 +1,10 @@
--import { send } from "../delivery/deliver";
-+import { deliver } from "../delivery/deliver";
- import { loadEvent, loadEndpoint } from "../delivery/store";
+-import { send } from "../../delivery/deliver";
++import { deliver } from "../../delivery/deliver";
+ import { loadEvent, loadEndpoint } from "../../delivery/store";
  
  export async function replay(eventId: string) {
    const event = await loadEvent(eventId);

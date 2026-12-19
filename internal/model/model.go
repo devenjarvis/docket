@@ -61,6 +61,9 @@ type Brief struct {
 	// Since describes what changed after an earlier reading, when the author
 	// pushed again.
 	Since *Since `json:"since,omitempty"`
+	// Shape is the agent's names and inferred lines for the map; nil when
+	// the brief gives none.
+	Shape *Shape `json:"shape,omitempty"`
 }
 
 // The agent's call.
@@ -185,6 +188,9 @@ type Review struct {
 	// ReadSHA is the head the brief was written against.
 	ReadSHA string `json:"readSha,omitempty"`
 	Brief   *Brief `json:"brief,omitempty"`
+	// Map is the shape of the change Docket drew when it read it; nil when
+	// it found no source file to draw.
+	Map *Map `json:"map,omitempty"`
 	// Answers holds the reviewer's choice for each decision id.
 	Answers map[string]Answer `json:"answers"`
 	// Notes are free comments the reviewer added by hand.
