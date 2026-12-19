@@ -326,6 +326,30 @@
         "PLAT-014@3ca3"
       ]
     },
+    "internal/index/spec_shape_test.go": {
+      "sha256": "88e0abce88dabbcd3682aab4fcf2be9fd1c00795af03e5df566151d9a1722811",
+      "examples": {
+        "SHAPE-026": "6eeb7a67af2b59fd56381b0668e8540789b88719f16f0cc82b314ea75ffb944d",
+        "SHAPE-027": "38bd5063830bd6b429cfbc714fdac76fab3561389983c8a9d552df8bbf1319c6",
+        "SHAPE-028": "01f46b03dce5d91d8a70b337149ba9b183b38a0795496090d0f248934aa3934f",
+        "SHAPE-029": "8a95f363c14e65cc506f57b8ca35154f9c8055db11e214aae762580b93a7fcf0"
+      },
+      "red": [
+        "SHAPE-026a@6eeb",
+        "SHAPE-026b@6eeb",
+        "SHAPE-026c@6eeb",
+        "SHAPE-026d@6eeb",
+        "SHAPE-027@38bd",
+        "SHAPE-028a@01f4",
+        "SHAPE-028b@01f4",
+        "SHAPE-028c@01f4",
+        "SHAPE-029a@8a95",
+        "SHAPE-029b@8a95"
+      ],
+      "green": [
+        "SHAPE-026e@6eeb"
+      ]
+    },
     "internal/loginenv/spec_platform_test.go": {
       "sha256": "a6c2be7076196f4d8456bf49e2140dceb1a6aa99d2b00df0e600ebe4a1d2585e",
       "examples": {
@@ -949,7 +973,7 @@
       ]
     },
     "internal/shape/spec_shape_test.go": {
-      "sha256": "30782db849759cb9080e683fe023d4e9e702ac0885f05587494b821f58c8c311",
+      "sha256": "9d0b70214c6a285e2fa884601becbe8085624064d3f30edea452e1401e78443c",
       "examples": {
         "SHAPE-001": "57fb5588fc1afbfdd85169da4e09e5b5000fed2bcfe44d742ae2a4a2cfd96cde",
         "SHAPE-002": "fb4f9398cf400978d5fa4e5ffddda1d9ba0c1a238e685a038b0267690a635869",
@@ -967,11 +991,18 @@
         "SHAPE-014": "94366f92aa45de4b995fb5c169b9c33832046985317fecd05fae23d22d592666",
         "SHAPE-015": "53baeab3842b9e68027207f2ca34ad0803a73ebc7053daf1e5e71f720e58b8bf",
         "SHAPE-019": "8fbec480369288ead3329a0e67c313cff79095e14899bb98e301c390d4c81a03",
-        "SHAPE-020": "15bd037bb507345e5f8fb0e72db557b4e0361403ad25bd8482f75b63d241f21c",
-        "SHAPE-021": "a8d5126aba253a8f9d141224f149834264ec8b4748ea0f4676714c535bbceede",
-        "SHAPE-022": "54b30369af4a2ed06d583d770963edecd90f970b8d729a97b21dd2a79b80a4f2"
+        "SHAPE-020": "77bd9bfc35cd426efceff49a6bcce02f23980f42d650506d9a34b63e582868f0",
+        "SHAPE-021": "848765c41b25d4a65200bb6503208c0eb3ec340e0c7fde74dc83328da3de8790",
+        "SHAPE-022": "41f2af0b0a397ff4dda9c083ceccbc79892139668288a53416e592bd981da917",
+        "SHAPE-023": "3d10926d11e9ce01f00751e3a1e29d520ebcb09d37c6547c7f8f7be2195fb92e",
+        "SHAPE-024": "f703b40d559cd2b36db4e6558a2367a5737b4e6df13d9d4654bc10cf73269248",
+        "SHAPE-025": "46770e5dfe5637cd0d0a834f122b6c632a2d92451a58e0e9b9a71f98f250f278"
       },
-      "red": [],
+      "red": [
+        "SHAPE-023@3d10",
+        "SHAPE-024@f703",
+        "SHAPE-025@4677"
+      ],
       "green": [
         "SHAPE-001a@57fb",
         "SHAPE-001b@57fb",
@@ -1022,9 +1053,9 @@
         "SHAPE-019b@8fbe",
         "SHAPE-019c@8fbe",
         "SHAPE-019d@8fbe",
-        "SHAPE-020@15bd",
-        "SHAPE-021@a8d5",
-        "SHAPE-022@54b3"
+        "SHAPE-020@77bd",
+        "SHAPE-021@8487",
+        "SHAPE-022@41f2"
       ]
     }
   }

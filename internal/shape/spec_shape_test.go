@@ -776,7 +776,7 @@ func TestSHAPE_020(t *testing.T) {
 	var f files
 	var docs []*scip.Document
 	var at string
-	brine.Scenario(t, specs.SHAPE_020, "15bd", brine.NewSteps().
+	brine.Scenario(t, specs.SHAPE_020, "77bd", brine.NewSteps().
 		Given("a repository holding {a} and {b} with no import statements, and an {index} where {from} references a symbol {to} defines", func(s *brine.Step) {
 			a, b, from, to := s.Str("a"), s.Str("b"), s.Str("from"), s.Str("to")
 			at = s.Str("index")
@@ -811,7 +811,7 @@ func TestSHAPE_021(t *testing.T) {
 	var docs []*scip.Document
 	var at string
 	var m *shape.Module
-	brine.Scenario(t, specs.SHAPE_021, "a8d5", brine.NewSteps().
+	brine.Scenario(t, specs.SHAPE_021, "8487", brine.NewSteps().
 		Given("a repository holding {a} with no import statements, and an {index} where {from} references a symbol of the npm package {pkg} that no document defines", func(s *brine.Step) {
 			a, from, pkg := s.Str("a"), s.Str("from"), s.Str("pkg")
 			at = s.Str("index")
@@ -842,7 +842,7 @@ func TestSHAPE_022(t *testing.T) {
 	var f files
 	var docs []*scip.Document
 	var at string
-	brine.Scenario(t, specs.SHAPE_022, "54b3", brine.NewSteps().
+	brine.Scenario(t, specs.SHAPE_022, "41f2", brine.NewSteps().
 		Given("a repository holding {a}, {b} and {main} which has {has}, {util}, and an {index} covering only {covers} and {covers2}", func(s *brine.Step) {
 			a, b := s.Str("a"), s.Str("b")
 			at = s.Str("index")
@@ -863,5 +863,151 @@ func TestSHAPE_022(t *testing.T) {
 			s.NoError(err)
 			m := module(s, g, s.Str("from"))
 			s.Assert(has(m.Imports, s.Str("to")), s.Str("from")+" imports "+s.Str("to")+"; it imports "+strings.Join(m.Imports, ", "))
+		}))
+}
+
+// writeIndex writes a SCIP index of the checkout at dir, made by the
+// tool, holding the documents, to the file p.
+func writeIndex(s *brine.Step, p, dir, tool string, docs ...*scip.Document) {
+	idx := &scip.Index{
+		Metadata: &scip.Metadata{
+			Version:              scip.ProtocolVersion_UnspecifiedProtocolVersion,
+			ToolInfo:             &scip.ToolInfo{Name: tool, Version: "0.3.15"},
+			ProjectRoot:          "file://" + filepath.ToSlash(dir),
+			TextDocumentEncoding: scip.TextEncoding_UTF8,
+		},
+		Documents: docs,
+	}
+	b, err := proto.Marshal(idx)
+	s.NoError(err)
+	s.NoError(os.WriteFile(p, b, 0o644))
+}
+
+// madeIndex is the path of an index Docket made, kept outside the checkout.
+func madeIndex(t *testing.T, name string) string {
+	return filepath.Join(t.TempDir(), name)
+}
+
+// pySymbol is a scip-python global symbol of the repository's own package
+// "example", for a name defined in the Python file at p.
+func pySymbol(p, name string) string {
+	mod := strings.ReplaceAll(strings.TrimSuffix(p, ".py"), "/", ".")
+	return "scip-python python example 0.1 `" + mod + "`/" + name
+}
+
+// pyDoc is the index's document for a Python file, defining the symbols of
+// its Definition occurrences.
+func pyDoc(p string, occ ...*scip.Occurrence) *scip.Document {
+	d := scipDoc(p, occ...)
+	d.Language = "python"
+	d.PositionEncoding = scip.PositionEncoding_UTF32CodeUnitOffsetFromLineStart
+	return d
+}
+
+// refDocs are the documents of an index where from references a symbol to
+// defines, for TypeScript (ts) or Python files.
+func refDocs(from, to string) []*scip.Document {
+	if strings.HasSuffix(from, ".py") {
+		sym := pySymbol(to, "helper().")
+		return []*scip.Document{
+			pyDoc(from, scipDef(pySymbol(from, "main()."), 0), scipRef(sym, 1)),
+			pyDoc(to, scipDef(sym, 0)),
+		}
+	}
+	sym := scipSymbol(to, path.Base(strings.TrimSuffix(to, path.Ext(to)))+"().")
+	return []*scip.Document{
+		scipDoc(from, scipDef(scipSymbol(from, "main()."), 0), scipRef(sym, 1)),
+		scipDoc(to, scipDef(sym, 0)),
+	}
+}
+
+// noImports is a source file with no import statements that calls fn.
+func noImports(p string) string {
+	if strings.HasSuffix(p, ".py") {
+		return "def main():\n    return helper()\n"
+	}
+	return "function main() {\n  return helper();\n}\n"
+}
+
+func importsStep(s *brine.Step, g shape.Graph, err error, from, to string) {
+	s.NoError(err)
+	m := module(s, g, from)
+	s.Assert(has(m.Imports, to), from+" imports "+to+"; it imports "+strings.Join(m.Imports, ", "))
+}
+
+// SHAPE-023: An import statement the index cannot see still counts
+func TestSHAPE_023(t *testing.T) {
+	var g shape.Graph
+	var err error
+	var f files
+	var docs []*scip.Document
+	var at, from string
+	brine.Scenario(t, specs.SHAPE_023, "3d10", brine.NewSteps().
+		Given("a repository holding {a} which has {has}, and an {index} covering {covers} with no symbol of {pkg}", func(s *brine.Step) {
+			a, covers := s.Str("a"), s.Str("covers")
+			at = s.Str("index")
+			from = strings.TrimSuffix(a, path.Ext(a))
+			s.Assert(strings.Contains(s.Str("has"), s.Str("pkg")), "the import names the package")
+			f = files{a: s.Str("has") + ";\nexport const pool = new Pool();\n"}
+			// The indexer could not resolve the package (its dependencies are
+			// not installed): the document has only the file's own symbols.
+			docs = []*scip.Document{scipDoc(covers, scipDef(scipSymbol(covers, "pool."), 1), scipDef("local 0", 0))}
+		}).
+		When("Docket reads its imports", func(s *brine.Step) { g, err = readIndexed(t, s, f, at, docs...) }).
+		Then("it uses the outside package {outside}", func(s *brine.Step) {
+			s.NoError(err)
+			m := module(s, g, from)
+			s.Assert(has(m.Outside, s.Str("outside")), "it uses "+s.Str("outside")+"; it uses "+strings.Join(m.Outside, ", "))
+		}))
+}
+
+// SHAPE-024: Docket's own index wins over the checkout's
+func TestSHAPE_024(t *testing.T) {
+	var g shape.Graph
+	var err error
+	var dir, made string
+	brine.Scenario(t, specs.SHAPE_024, "f703", brine.NewSteps().
+		Given("a repository holding {a}, {b} and {c} with no import statements, an {index} where {from} references a symbol {to} defines, and an index Docket made where {from2} references a symbol {to2} defines", func(s *brine.Step) {
+			a, b, c := s.Str("a"), s.Str("b"), s.Str("c")
+			dir = write(t, s, files{a: noImports(a), b: noImports(b), c: noImports(c)})
+			writeIndex(s, filepath.Join(dir, filepath.FromSlash(s.Str("index"))), dir, "scip-typescript", refDocs(s.Str("from"), s.Str("to"))...)
+			made = madeIndex(t, "scip-typescript.scip")
+			writeIndex(s, made, dir, "scip-typescript", refDocs(s.Str("from2"), s.Str("to2"))...)
+		}).
+		When("Docket reads its imports", func(s *brine.Step) { g, err = shape.Read(dir, made) }).
+		Then("the module {from} imports {to}", func(s *brine.Step) {
+			importsStep(s, g, err, s.Str("from"), s.Str("to"))
+		}).
+		And("the module {from} does not import {other}", func(s *brine.Step) {
+			m := module(s, g, s.Str("from"))
+			s.Assert(!has(m.Imports, s.Str("other")), s.Str("from")+" does not import "+s.Str("other")+"; it imports "+strings.Join(m.Imports, ", "))
+		}))
+}
+
+// SHAPE-025: Indexes for two languages are read together
+func TestSHAPE_025(t *testing.T) {
+	var g shape.Graph
+	var err error
+	var dir string
+	var made []string
+	brine.Scenario(t, specs.SHAPE_025, "4677", brine.NewSteps().
+		Given("a repository holding {a}, {b}, {main} and {util} with no import statements, an index Docket made where {from} references a symbol {to} defines, and a second index Docket made where {from2} references a symbol {to2} defines", func(s *brine.Step) {
+			f := files{}
+			for _, p := range []string{s.Str("a"), s.Str("b"), s.Str("main"), s.Str("util")} {
+				f[p] = noImports(p)
+			}
+			dir = write(t, s, f)
+			ts := madeIndex(t, "scip-typescript.scip")
+			writeIndex(s, ts, dir, "scip-typescript", refDocs(s.Str("from"), s.Str("to"))...)
+			py := madeIndex(t, "scip-python.scip")
+			writeIndex(s, py, dir, "scip-python", refDocs(s.Str("from2"), s.Str("to2"))...)
+			made = []string{ts, py}
+		}).
+		When("Docket reads its imports", func(s *brine.Step) { g, err = shape.Read(dir, made...) }).
+		Then("the module {from} imports {to}", func(s *brine.Step) {
+			importsStep(s, g, err, s.Str("from"), s.Str("to"))
+		}).
+		And("the module {from} imports {to}", func(s *brine.Step) {
+			importsStep(s, g, err, s.Str("from"), s.Str("to"))
 		}))
 }
