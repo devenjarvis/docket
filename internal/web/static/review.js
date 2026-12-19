@@ -9,6 +9,7 @@ import { go, refresh, itemHref, showKeys } from "./app.js";
 import { diffBlock, loadFile } from "./code.js";
 import { levelOf } from "./risk.js";
 import { sizeCard, kindOf } from "./size.js";
+import { mapCard } from "./map.js";
 
 // W is what the page calls things.
 const W = { decision: "Call", decisions: "call", calls: "Your calls", signoff: "Sign-off",
@@ -191,6 +192,7 @@ export function renderReview(S) {
       banners,
       facts(v),
       sizeCard(v.key, v.summary && v.summary.size),
+      mapCard(v.key, v.map),
       h("div.rv-cols",
         h("div.rv-main",
           b.since && sinceSection(v),
