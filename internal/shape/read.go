@@ -70,9 +70,10 @@ type source struct {
 // Read reads the imports of every source file under dir. TypeScript,
 // JavaScript and Python are read by a scanner that skips comments and
 // strings, and Go by go/parser;
-// when dir holds a SCIP index at "index.scip", the files it covers take
-// their imports from the index instead.
-func Read(dir string) (Graph, error) {
+// the files a SCIP index covers also take imports from the index. The
+// indexes are the files given, read together; with none given, dir's own
+// "index.scip" when it has one.
+func Read(dir string, indexes ...string) (Graph, error) {
 	g := Graph{Dir: dir, Modules: map[string]*Module{}}
 	all := map[string]bool{} // every file walked, by slash path
 	var sources []source
