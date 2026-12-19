@@ -100,7 +100,7 @@ func BuildInbox(viewer string, reviews []Summary, mine []model.Mine, snoozes map
 }
 
 func reviewItem(s Summary) Item {
-	it := Item{Key: s.Key, PR: s.PR, Since: s.Found, Waiter: s.PR.Author, Decisions: s.Decisions, Answered: s.Answered}
+	it := Item{Key: s.Key, PR: s.PR, Since: s.Found, Waiter: s.PR.Author, Decisions: s.Decisions, Answered: s.Answered, Size: s.Size}
 	it.Risk = model.RiskLevel(s.Risk)
 	high := it.Risk == model.RiskHigh
 	who := s.PR.Author
