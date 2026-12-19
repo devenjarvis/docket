@@ -67,7 +67,11 @@ type source struct {
 	text []byte
 }
 
-// Read reads the imports of every source file under dir.
+// Read reads the imports of every source file under dir. TypeScript,
+// JavaScript and Python are read by a scanner that skips comments and
+// strings, and Go by go/parser;
+// when dir holds a SCIP index at "index.scip", the files it covers take
+// their imports from the index instead.
 func Read(dir string) (Graph, error) {
 	g := Graph{Dir: dir, Modules: map[string]*Module{}}
 	all := map[string]bool{} // every file walked, by slash path
@@ -146,19 +150,32 @@ func Read(dir string) (Graph, error) {
 		}
 		m.Files = append(m.Files, s.rel)
 	}
+	// Files a SCIP index covers take their imports from it.
+	var index map[string]indexed
+	if all[scipFile] {
+		index = readIndex(dir, fileMod)
+	}
 	r := resolver{all: all, fileMod: fileMod, goDirs: goDirs, goMods: goMods}
 	for _, s := range sources {
 		m := g.Modules[fileMod[s.rel]]
 		var mods, outside []string
+		im, covered := index[s.rel]
 		switch s.lang {
 		case langGo:
 			var main bool
 			mods, outside, main = r.goImports(s)
 			m.Main = m.Main || main
 		case langJS:
-			mods, outside = r.jsImports(s)
+			if !covered {
+				mods, outside = r.jsImports(s)
+			}
 		case langPy:
-			mods, outside = r.pyImports(s)
+			if !covered {
+				mods, outside = r.pyImports(s)
+			}
+		}
+		if covered {
+			mods, outside = im.mods, im.outside
 		}
 		for _, to := range mods {
 			if to != m.Name {
@@ -284,6 +301,7 @@ func (r resolver) goFolder(p string) (string, bool) {
 // import tries the path as written, then each source extension, then an
 // index file in that folder; anything else is an outside package.
 func (r resolver) jsImports(s source) (mods, outside []string) {
+	// A file that does not parse at all imports nothing.
 	for _, spec := range jsSpecifiers(string(s.text)) {
 		mod, found := r.jsResolve(s.rel, spec)
 		switch {
@@ -328,6 +346,7 @@ func (r resolver) jsResolve(from, spec string) (string, bool) {
 // pyImports reads a Python file's imports. Dotted names resolve from the
 // checkout's root, leading dots from the importing file's folder.
 func (r resolver) pyImports(s source) (mods, outside []string) {
+	// A file that does not parse at all imports nothing.
 	for _, im := range pyStatements(string(s.text)) {
 		if im.from == "" {
 			for _, name := range im.names {

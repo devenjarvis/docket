@@ -13,6 +13,8 @@ import (
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/shape"
 	"github.com/devenjarvis/docket/specs"
+	"github.com/scip-code/scip/bindings/go/scip"
+	"google.golang.org/protobuf/proto"
 )
 
 // files is a repository: each path relative to its root, with its content.
@@ -237,7 +239,7 @@ func repoFor(s *brine.Step, desc string) files {
 
 // SHAPE-001: Imports that resolve to a module
 func TestSHAPE_001(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_001, "bf54", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_001, "57fb", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -254,7 +256,7 @@ func TestSHAPE_001(t *testing.T) {
 
 // SHAPE-002: Imports that are outside packages
 func TestSHAPE_002(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_002, "64db", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_002, "fb4f", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -275,7 +277,7 @@ func TestSHAPE_002(t *testing.T) {
 
 // SHAPE-003: Tests and generated files are not modules
 func TestSHAPE_003(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_003, "ae56", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_003, "ada2", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -672,5 +674,194 @@ func TestSHAPE_015(t *testing.T) {
 			if len(w.problems) != s.Int("n") {
 				s.Assert(false, "problems: "+strings.Join(w.problems, " | "))
 			}
+		}))
+}
+
+// fakeImports are TypeScript sources whose only mention of a path is text
+// that looks like an import, by SHAPE-019's description of it. Each takes
+// the path mentioned.
+var fakeImports = map[string]func(p string) string{
+	"a line comment: // import { b } from './b'": func(p string) string {
+		return "// import { b } from '" + p + "'\nexport const a = 1;\n"
+	},
+	"a block comment: /* import './b' */": func(p string) string {
+		return "/* import '" + p + "' */\nexport const a = 1;\n"
+	},
+	"a template string: `import { b } from './b'`": func(p string) string {
+		return "export const a = `import { b } from '" + p + "'`;\n"
+	},
+	"a string: 'import b from ./b'": func(p string) string {
+		return "export const a = 'import b from " + p + "';\n"
+	},
+}
+
+// SHAPE-019: Text that only looks like an import
+func TestSHAPE_019(t *testing.T) {
+	brine.ScenarioRows(t, specs.SHAPE_019, "8fbe", func(row *brine.RowSpec) *brine.Steps {
+		var f files
+		var g shape.Graph
+		var err error
+		return brine.NewSteps().
+			Given("a repository holding {b} and {a} whose only mention of {mention} is {text}", func(s *brine.Step) {
+				src, ok := fakeImports[s.Str("text")]
+				s.Assert(ok, "the test knows the text "+s.Str("text"))
+				if !ok {
+					return
+				}
+				f = files{
+					s.Str("b"): "export const b = 1;\n",
+					s.Str("a"): src(s.Str("mention")),
+				}
+			}).
+			When("Docket reads its imports", func(s *brine.Step) { g, err = read(t, s, f) }).
+			Then("the module {from} imports no module", func(s *brine.Step) {
+				s.NoError(err)
+				m := module(s, g, s.Str("from"))
+				s.Assert(len(m.Imports) == 0, s.Str("from")+" imports no module; it imports "+strings.Join(m.Imports, ", "))
+			})
+	})
+}
+
+// scipSymbol is a SCIP global symbol of the repository's own npm package
+// "example", for a name defined in the TypeScript file at p.
+func scipSymbol(p, name string) string {
+	dir, file := path.Split(p)
+	return "scip-typescript npm example 1.0.0 " + dir + "`" + file + "`/" + name
+}
+
+// scipDef and scipRef are occurrences of a symbol on the given line.
+func scipDef(symbol string, line int32) *scip.Occurrence {
+	return &scip.Occurrence{Range: []int32{line, 0, 1}, Symbol: symbol, SymbolRoles: int32(scip.SymbolRole_Definition)}
+}
+
+func scipRef(symbol string, line int32) *scip.Occurrence {
+	return &scip.Occurrence{Range: []int32{line, 0, 1}, Symbol: symbol}
+}
+
+// scipDoc is the index's document for a TypeScript file, defining the
+// symbols of its Definition occurrences.
+func scipDoc(p string, occ ...*scip.Occurrence) *scip.Document {
+	d := &scip.Document{Language: "typescript", RelativePath: p, Occurrences: occ, PositionEncoding: scip.PositionEncoding_UTF16CodeUnitOffsetFromLineStart}
+	for _, o := range occ {
+		if o.SymbolRoles&int32(scip.SymbolRole_Definition) != 0 {
+			d.Symbols = append(d.Symbols, &scip.SymbolInformation{Symbol: o.Symbol})
+		}
+	}
+	return d
+}
+
+// readIndexed writes the files and the SCIP index of their checkout at
+// "index.scip", and reads their graph.
+func readIndexed(t *testing.T, s *brine.Step, f files, at string, docs ...*scip.Document) (shape.Graph, error) {
+	dir := write(t, s, f)
+	idx := &scip.Index{
+		Metadata: &scip.Metadata{
+			Version:              scip.ProtocolVersion_UnspecifiedProtocolVersion,
+			ToolInfo:             &scip.ToolInfo{Name: "scip-typescript", Version: "0.3.15"},
+			ProjectRoot:          "file://" + filepath.ToSlash(dir),
+			TextDocumentEncoding: scip.TextEncoding_UTF8,
+		},
+		Documents: docs,
+	}
+	b, err := proto.Marshal(idx)
+	s.NoError(err)
+	s.NoError(os.WriteFile(filepath.Join(dir, filepath.FromSlash(at)), b, 0o644))
+	return shape.Read(dir)
+}
+
+// SHAPE-020: A reference with no import statement still connects the files
+func TestSHAPE_020(t *testing.T) {
+	var g shape.Graph
+	var err error
+	var f files
+	var docs []*scip.Document
+	var at string
+	brine.Scenario(t, specs.SHAPE_020, "15bd", brine.NewSteps().
+		Given("a repository holding {a} and {b} with no import statements, and an {index} where {from} references a symbol {to} defines", func(s *brine.Step) {
+			a, b, from, to := s.Str("a"), s.Str("b"), s.Str("from"), s.Str("to")
+			at = s.Str("index")
+			// b defines a global function; a calls it with no import.
+			f = files{
+				b: "function b() {\n  return 1;\n}\n",
+				a: "function a() {\n  return b();\n}\n",
+			}
+			bSym := scipSymbol(to, "b().")
+			docs = []*scip.Document{
+				scipDoc(from,
+					scipDef(scipSymbol(from, "a()."), 0),
+					scipRef(bSym, 1),
+					scipDef("local 0", 1),
+				),
+				scipDoc(to, scipDef(bSym, 0)),
+			}
+		}).
+		When("Docket reads its imports", func(s *brine.Step) { g, err = readIndexed(t, s, f, at, docs...) }).
+		Then("the module {from} imports {to}", func(s *brine.Step) {
+			s.NoError(err)
+			m := module(s, g, s.Str("from"))
+			s.Assert(has(m.Imports, s.Str("to")), s.Str("from")+" imports "+s.Str("to")+"; it imports "+strings.Join(m.Imports, ", "))
+		}))
+}
+
+// SHAPE-021: A symbol from a package outside the repository
+func TestSHAPE_021(t *testing.T) {
+	var g shape.Graph
+	var err error
+	var f files
+	var docs []*scip.Document
+	var at string
+	var m *shape.Module
+	brine.Scenario(t, specs.SHAPE_021, "a8d5", brine.NewSteps().
+		Given("a repository holding {a} with no import statements, and an {index} where {from} references a symbol of the npm package {pkg} that no document defines", func(s *brine.Step) {
+			a, from, pkg := s.Str("a"), s.Str("from"), s.Str("pkg")
+			at = s.Str("index")
+			// No import statement: only the index says a uses the package.
+			f = files{a: "export const pool = new Pool();\n"}
+			docs = []*scip.Document{
+				scipDoc(from,
+					scipDef(scipSymbol(from, "pool."), 0),
+					scipRef("scip-typescript npm "+pkg+" 8.11.0 `index.d.ts`/Pool#", 0),
+				),
+			}
+		}).
+		When("Docket reads its imports", func(s *brine.Step) { g, err = readIndexed(t, s, f, at, docs...) }).
+		Then("the module {from} imports no module", func(s *brine.Step) {
+			s.NoError(err)
+			m = module(s, g, s.Str("from"))
+			s.Assert(len(m.Imports) == 0, s.Str("from")+" imports no module; it imports "+strings.Join(m.Imports, ", "))
+		}).
+		And("it uses the outside package {outside}", func(s *brine.Step) {
+			s.Assert(has(m.Outside, s.Str("outside")), "it uses "+s.Str("outside")+"; it uses "+strings.Join(m.Outside, ", "))
+		}))
+}
+
+// SHAPE-022: Files the index leaves out are parsed
+func TestSHAPE_022(t *testing.T) {
+	var g shape.Graph
+	var err error
+	var f files
+	var docs []*scip.Document
+	var at string
+	brine.Scenario(t, specs.SHAPE_022, "54b3", brine.NewSteps().
+		Given("a repository holding {a}, {b} and {main} which has {has}, {util}, and an {index} covering only {covers} and {covers2}", func(s *brine.Step) {
+			a, b := s.Str("a"), s.Str("b")
+			at = s.Str("index")
+			f = files{
+				a:             "import { b } from './b';\nexport const a = b;\n",
+				b:             "export const b = 1;\n",
+				s.Str("main"): s.Str("has") + "\n\nprint(util.x)\n",
+				s.Str("util"): "x = 1\n",
+			}
+			bSym := scipSymbol(s.Str("covers2"), "b.")
+			docs = []*scip.Document{
+				scipDoc(s.Str("covers"), scipRef(bSym, 0), scipDef(scipSymbol(a, "a."), 1)),
+				scipDoc(s.Str("covers2"), scipDef(bSym, 0)),
+			}
+		}).
+		When("Docket reads its imports", func(s *brine.Step) { g, err = readIndexed(t, s, f, at, docs...) }).
+		Then("the module {from} imports {to}", func(s *brine.Step) {
+			s.NoError(err)
+			m := module(s, g, s.Str("from"))
+			s.Assert(has(m.Imports, s.Str("to")), s.Str("from")+" imports "+s.Str("to")+"; it imports "+strings.Join(m.Imports, ", "))
 		}))
 }
