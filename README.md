@@ -78,7 +78,7 @@ Settings is one sheet with five tabs.
 - **Policy.** Run code globally. Per repository, you can:
   - **turn Docket off**, so its pull requests are not read, listed or worked on, and the ones already queued leave the queue.
   - override run-code, which also decides whether your agent may run commands when you hand it one of your pull requests.
-- **Reviews.** How often to check GitHub, which desktop notifications you get, light or dark, and the colourway: the two riso inks Docket is printed in.
+- **Reviews.** How often to check GitHub, which desktop notifications you get, and light or dark.
 - **Data.** What is on disk and how big it is. Remove review checkouts nothing needs, and read the end of the log.
 
 ## What you should know before trusting it
@@ -123,7 +123,7 @@ internal/server          HTTP API, server-sent events
 internal/web/static      the UI and the design system (no build step)
 internal/desktop         the Wails 3 window, notifications, single instance
 internal/demo            sample pull requests and the scripted ACP agent
-docs/design-system.md    Overprint, the design system (tokens: docs/tokens.json; style guide: /static/styleguide.html)
+docs/design-system.md    Quiet, the design system (tokens: docs/tokens.json; style guide: /static/styleguide.html)
 ```
 
 `internal/acp`, `internal/agents` and `internal/loginenv` come from [Lathe](https://github.com/devenjarvis/lathe) (MIT, Deven Jarvis), with the job policies replaced.

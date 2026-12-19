@@ -1,9 +1,9 @@
-// Code, as a review shows it: a file's diff printed in the key drum only.
-// Syntax is told apart by weight and tone, never hue; a changed word gets a
-// second pass of the key drum; the lines around a change open from the
-// file's full text; and the reader picks unified or side by side, and
-// whether long lines wrap. Diffs never use the spot drum, except the bar in
-// the margin that marks the lines a decision points at.
+// Code, as a review shows it: a file's diff in the one ink only.
+// Syntax is told apart by weight and tone, never hue; a changed word is
+// marked; the lines around a change open from the file's full text; and the
+// reader picks unified or side by side, and whether long lines wrap. Diffs
+// never use the red, except the bar in the margin that marks the lines a
+// call points at.
 
 import { h, get, toast, openExternal, plural } from "./dom.js";
 

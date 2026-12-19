@@ -194,15 +194,6 @@ function policy(S) {
 }
 
 // --- Reviews ------------------------------------------------------------------
-// The colourways in docket.css: id, name, and the two riso drums it is printed with.
-const INKS = [
-  ["black-tomato", "Black and Tomato", "Black · Bright Red"],
-  ["federal-pink", "Federal and Pink", "Federal Blue · Fluorescent Pink"],
-  ["hunter-orange", "Hunter and Orange", "Hunter Green · Fluorescent Orange"],
-  ["plum-sunflower", "Plum and Sunflower", "Plum · Sunflower"],
-  ["teal-yellow", "Teal and Yellow", "Teal · Yellow"],
-  ["blue-orange", "Blue and Orange", "Medium Blue · Orange"],
-];
 const NOTIFY = {
   read: "A pull request is read and waits on me",
   lane: "One of mine becomes ready to merge, or starts to need me",
@@ -214,8 +205,6 @@ function reviews(S) {
   let theme = stored("docket-theme") || "auto";
   if (theme === "whiteprint") theme = "light";
   if (theme === "blueprint") theme = "dark";
-  const ink = document.documentElement.dataset.ink;
-  const mode = document.documentElement.dataset.theme;
   const keep = (k, v) => {
     store(k, v);
     window.docketApplyTheme();
@@ -240,11 +229,6 @@ function reviews(S) {
       setting("Light or dark", "Auto follows the system.",
         h("div.seg", { role: "group", "aria-label": "Light or dark" }, [["auto", "Auto"], ["light", "Light"], ["dark", "Dark"]].map(([t, l]) =>
           h("button", { "aria-pressed": theme === t ? "true" : "false", onclick: () => keep("docket-theme", t) }, l)))),
-      setting("Colourway", "Docket is printed in two inks. The darker one carries every word; the brighter one only ever marks what is yours to do.",
-        h("div.inks", { role: "group", "aria-label": "Colourway" }, INKS.map(([id, name, drums]) =>
-          h("button.ink-choice", { "aria-pressed": ink === id ? "true" : "false", onclick: () => keep("docket-ink", id) },
-            h("span.swatch", { "data-ink": id, "data-theme": mode, "aria-hidden": "true" }, h("i"), h("i")),
-            h("b", name), h("small", drums))))),
       setting("Keyboard", "Docket can be driven without the mouse.",
         h("div.small.text-2", "Press ", h("span.kbd", "?"), " on any page for every key."))),
   ];

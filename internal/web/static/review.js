@@ -7,13 +7,10 @@
 import { h, get, post, toast, plural, ago, prose, openExternal } from "./dom.js";
 import { go, refresh, itemHref, showKeys } from "./app.js";
 import { diffBlock, loadFile } from "./code.js";
-import { riskMeter, levelOf } from "./risk.js";
-
-// A claim's status, and the stamp it is printed with.
-const CLAIM = { proved: ["Proved", ""], contradicted: ["Contradicted", ".contra"], unproven: ["Unproven", ".open"], unstated: ["Unstated", ".faint"] };
+import { levelOf } from "./risk.js";
 
 // W is what the page calls things.
-const W = { decision: "Decision", decisions: "decision", calls: "Your calls", signoff: "Sign-off",
+const W = { decision: "Call", decisions: "call", calls: "Your calls", signoff: "Sign-off",
   blocking: "Blocks the merge", ask: "Asks the author", accept: "Accepts it",
   call: { approve: "Approve", "request-changes": "Request changes", "needs-you": "Needs you" } };
 
@@ -177,46 +174,46 @@ function advanceAfter(v, d, o) {
 
 // --- the page ---------------------------------------------------------------------
 
+// A review answers six questions, in this order: what is this (the change),
+// should I worry (the read), what can only I decide (your calls), can I trust
+// it (what the agent checked), where should I look (the files), and what am I
+// posting (the verdict, in the bar at the foot of the window).
 export function renderReview(S) {
   const v = S.review, b = v.brief;
   const top = topStrip(S, v);
   const banners = bannersOf(v);
   if (!b) return [top, h("article.doc", header(S, v), banners, waiting(v))];
   scrollToRoute(S);
-  return [top, banners || [],
-    h("div.rv",
-      h("aside.rv-brief", { "data-keep-scroll": "brief", "aria-label": "The brief" },
-        header(S, v),
-        b.since && sinceSection(v),
-        callSection(v),
-        section("what", "What it does", h("p.doc-summary", prose(b.summary))),
-        riskSection(b.risk),
-        claimsSection(v),
-        filesSection(v)),
-      h("main.rv-work",
-        decisionsSection(v),
-        readSection(v))),
+  return [top,
+    h("article.doc",
+      header(S, v),
+      banners,
+      facts(v),
+      h("div.rv-cols",
+        h("div.rv-main",
+          b.since && sinceSection(v),
+          decisionsSection(v),
+          worthALook(v),
+          filesSection(v)),
+        checkedAside(v))),
     signoff(S, v)];
 }
 
-function section(id, title, ...kids) {
-  return h("section.doc-sec", { id, "aria-labelledby": id + "-h" }, h("h2.sec-h", { id: id + "-h" }, title), ...kids);
-}
-
-// topStrip stays at the top of the window: the way back, where you are with
-// your calls, and the ways out.
+// topStrip stays at the top of the window: the way back, where you are, when
+// it was read, and the ways out.
 function topStrip(S, v) {
   const p = v.pr, b = v.brief;
   const decs = (b && b.decisions) || [];
   const answered = decs.filter((d) => isDone(v, d.id)).length;
   return h("header.pr-top",
-    h("a.brand", { href: "#/", title: "Back to your inbox" }, "Docket"),
     h("a.back", { href: "#/" }, "← Inbox"),
     h("span.ref", `${p.owner}/${p.repo} #${p.number}`),
     h("span.grow"),
-    b && decs.length > 0 && h("span.small.text-2", `${answered} of ${plural(decs.length, W.decisions)} answered`),
+    b && decs.length > 0 && h("span.narrow-hide", `${answered} of ${plural(decs.length, "call")} answered`),
+    b && v.readSha && h("span.read-at.narrow-hide", `Read ${ago(v.readAt)}, at `, h("span.mono", v.readSha.slice(0, 7))),
     moreMenu(v),
-    h("a.top-link", { href: "#", title: "Every key", onclick: (e) => { e.preventDefault(); showKeys(); } }, "? Keys"));
+    h("button.top-link", { title: "Every key", onclick: () => showKeys() }, "Keys"),
+    h("a.top-link", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "Open on GitHub"));
 }
 
 // moreMenu holds what you rarely need: how the brief was read, a fresh read,
@@ -227,10 +224,12 @@ function moreMenu(v) {
     h("summary.top-link", "More"),
     h("div.more-menu",
       v.brief && aboutRead(v),
-      v.brief && h("button.btn.quiet.small", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again"),
-      h("button.btn.quiet.small", { onclick: remove }, "Remove from the queue")));
+      v.brief && h("button.btn.small", { onclick: () => post("/api/reread", { key: v.key }).then(() => refresh(true), (e) => toast(e.message)) }, "Read it again"),
+      h("button.btn.small", { onclick: remove }, "Remove from the queue")));
 }
 
+// header is the change: its title, who wrote it, how big it is, about how
+// long it takes, and the branches.
 function header(S, v) {
   const p = v.pr;
   const mins = v.brief && v.summary && v.summary.minutes;
@@ -238,10 +237,10 @@ function header(S, v) {
     h("h1.doc-title", p.title),
     h("div.doc-meta",
       h("span", p.author),
-      h("span.mono", h("span", `+${p.additions || 0}`), " ", h("span", `−${p.deletions || 0}`), p.files ? ` in ${plural(p.files, "file")}` : ""),
-      mins > 0 && h("span.mono", { title: "About how long this takes you" }, `~${mins} min`),
-      p.draft && h("span.stamp.faint.sm", "Draft"),
-      h("a", { href: p.url || "#", target: "_blank", rel: "noreferrer", onclick: openExternal }, "GitHub ↗")));
+      h("span.mono", `+${p.additions || 0} −${p.deletions || 0}${p.files ? ` in ${plural(p.files, "file")}` : ""}`),
+      mins > 0 && h("span", { title: "About how long this takes you" }, `about ${mins} min`),
+      p.baseRef && p.headRef && h("span", `${p.baseRef} ← ${p.headRef}`),
+      p.draft && h("span.stamp.sm", "Draft")));
 }
 
 // heldDraft is someone else's draft the agent leaves unread until it is
@@ -282,47 +281,72 @@ function waiting(v) {
     h("p.small.muted", "You can leave. Docket tells you when it is ready."));
 }
 
-// --- 2. the agent's call -------------------------------------------------------------
-function callSection(v) {
+// --- 1 and 2. what it does, its risk, and the agent's read ------------------------------
+// facts puts the three things that answer "should I worry?" side by side.
+function facts(v) {
   const b = v.brief;
+  const level = levelOf(b.risk);
   const word = W.call[b.call] || b.call;
-  return h("section.doc-sec.call", { id: "call", "aria-label": "The agent's call" },
-    h("div.label", "The agent suggests"),
-    h("div.call-word", word),
-    h("p.call-why", prose(b.callWhy)));
+  const fact = (label, ...body) => h("div.fact", h("span.label", label), h("div.fact-body", ...body));
+  return h("section.card.facts", { id: "what", "aria-label": "The change and the read" },
+    fact("What it does", prose(b.summary)),
+    fact("Risk", level
+      ? [h("b" + (level === "high" ? ".red" : ""), `${level[0].toUpperCase()}${level.slice(1)}.`), " ", prose(b.risk.why)]
+      : h("span.muted", "Not scored. The agent gave no risk for this change.")),
+    fact("The agent’s read", h("b", `${word}.`), " ", prose(b.callWhy)));
 }
 
-// --- 4. the risk: its level and why, on one line --------------------------------------
-function riskSection(risk) {
-  const level = levelOf(risk);
-  return h("section.doc-sec.risk-row", { id: "risk", "aria-label": "Risk" },
-    level ? [riskMeter(level), h("span", prose(risk.why))]
-      : [h("span.stamp.sm.faint", "Not scored"), h("span.muted", "The agent gave no risk for this change.")]);
-}
-
-// --- 5. what the agent checked ---------------------------------------------------------
-// Claims that held fold away under one line; the rest stay in view.
-function claimsSection(v) {
+// --- 4. what the agent checked ---------------------------------------------------------
+// checkedAside is the evidence: the claims and whether they held, what the
+// agent ran and what came back, and what the description never mentions.
+const MARK = { proved: ["✓", "", "Held"], contradicted: ["✕", ".broke", "Broke"], unproven: ["?", ".open", "Untested"], unstated: ["+", ".open", "Not in the description"] };
+function checkedAside(v) {
   const claims = v.brief.claims || [];
-  if (!claims.length) return section("checked", "What the agent checked", h("p.muted", "The description makes no checkable claims."));
-  const held = claims.filter((c) => c.status === "proved");
-  const rest = claims.filter((c) => c.status !== "proved");
+  const stated = claims.filter((c) => c.status !== "unstated");
+  const unstated = claims.filter((c) => c.status === "unstated");
+  const held = stated.filter((c) => c.status === "proved").length;
   const claimLi = (c) => {
-    const [word, cls] = CLAIM[c.status] || [c.status, ""];
+    const [mark, cls, word] = MARK[c.status] || ["·", "", c.status];
     const n = c.decision ? decN(v, c.decision) : 0;
-    return h("li", h("details.claim",
-      h("summary", h("span.stamp.sm" + cls, word), h("span.claim-text", prose(c.text))),
-      h("div.claim-ev", h("p", prose(c.evidence)),
-        n > 0 && jumpLink(c.decision, `${W.decision} ${n}: ${(v.brief.decisions[n - 1].headline || v.brief.decisions[n - 1].title)}`))));
+    return h("div.claim-li",
+      h("span.claim-mark" + cls, { "aria-label": word }, mark),
+      h("div.stack", { class: "gap-s" },
+        h("span.claim-text", prose(c.text)),
+        h("span.claim-ev", c.status === "unstated" ? "" : `${word}. `, prose(c.evidence),
+          n > 0 && [" ", jumpLink(c.decision, `See call ${n}.`)])));
   };
-  return section("checked", `What the agent checked · ${held.length} of ${claims.length} held`,
-    rest.length > 0 && h("ul.claims", rest.map(claimLi)),
-    held.length > 0 && h("details.claims-held",
-      h("summary", h("span.label", `${plural(held.length, "claim")} proved`)),
-      h("ul.claims", held.map(claimLi))));
+  const ran = ranOf(v);
+  return h("aside.rv-aside", { "aria-labelledby": "checked-h" },
+    h("h2.sec-h", { id: "checked-h" }, "What the agent checked"),
+    h("div.card.checked",
+      h("div.ck-part",
+        h("span.label", stated.length ? `Claims in the description · ${held} of ${stated.length} held` : "Claims in the description"),
+        stated.length ? stated.map(claimLi) : h("span.small.muted", "The description makes no claims to check.")),
+      ran.length > 0 && h("div.ck-part",
+        h("span.label", "What it ran"),
+        ran.map((e) => h("div.ran", h("span.mono", e.command || e.title),
+          e.passed === false ? h("span.fails", "fails") : e.passed === true ? h("span.passes", "passes") : h("span.passes", "ran")))),
+      h("div.ck-part",
+        h("span.label", "Not in the description"),
+        unstated.length ? unstated.map(claimLi) : h("span.small.muted", "Nothing. Every change is one the description names."))));
 }
 
-// --- 6. your calls ---------------------------------------------------------------------
+// ranOf is every command or probe the agent ran for the calls, once each.
+function ranOf(v) {
+  const seen = new Set(), out = [];
+  for (const d of v.brief.decisions || []) {
+    for (const e of d.evidence || []) {
+      if (e.kind !== "run" && e.kind !== "probe") continue;
+      const k = e.command || e.title;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(e);
+    }
+  }
+  return out;
+}
+
+// --- 3. your calls ---------------------------------------------------------------------
 // code draws one file's diff as part of this review, so it can open the lines
 // around a change and link them to GitHub at the commit that was read.
 const code = (v) => (fd) => diffBlock(fd, { key: v.key, owner: v.pr.owner, repo: v.pr.repo, sha: v.readSha, fullText: v.fullText, unified: true, wrap: true });
@@ -331,43 +355,50 @@ function decisionsSection(v) {
   const decs = v.brief.decisions || [];
   if (!decs.length) {
     return h("section.rv-sec", { id: "calls", "aria-labelledby": "calls-h" },
-      h("h2.sec-h", { id: "calls-h" }, W.calls), h("p.calls-none", "Nothing here needs your judgment."));
+      h("h2.sec-h", { id: "calls-h" }, W.calls, h("span.n", " · none")),
+      h("div.card.calls-none", readRows(v).length
+        ? "Nothing here needs your judgment. If you want to look anyway, the lines worth reading are below."
+        : "Nothing here needs your judgment."));
   }
   const open = decs.filter((d) => !isDone(v, d.id)).length;
   return h("section.rv-sec", { id: "calls", "aria-labelledby": "calls-h" },
-    h("h2.sec-h", { id: "calls-h" }, `${W.calls} · ${open ? `${open} open` : "all answered"}`),
+    h("h2.sec-h", { id: "calls-h" }, decs.length === 1 ? "Your call" : W.calls,
+      h("span.n", ` · ${open ? `${open} of ${decs.length} open` : "all answered"}`)),
     decs.map((d, i) => decisionCard(v, d, i + 1, decs.length)));
 }
 
 // whyOf says why a decision is a question at all.
 function whyOf(v, d) {
   const claims = (v.brief.claims || []).filter((c) => c.decision === d.id);
-  return claims.some((c) => c.status === "contradicted") ? "the description says otherwise"
-    : claims.some((c) => c.status === "unproven") ? "the description claims it, nothing proved it"
-    : claims.some((c) => c.status === "unstated") ? "the pull request doesn't mention it"
-    : "only you can answer it";
+  return claims.some((c) => c.status === "contradicted") ? "The description says otherwise"
+    : claims.some((c) => c.status === "unproven") ? "The description claims it, nothing proved it"
+    : claims.some((c) => c.status === "unstated") ? "The pull request doesn’t mention it"
+    : "Only you can answer it";
 }
 
 function evidenceOf(d) {
-  const verb = (e) => e.kind === "probe" ? "Probe" : e.kind === "run" ? "Ran" : e.kind === "search" ? "Searched" : "Read";
   return (d.evidence || []).map((e) => {
     const ran = e.kind === "probe" || e.kind === "run" || e.code;
+    const verb = e.passed === false ? "✕ Fails" : e.passed === true ? "✓ Passes"
+      : e.kind === "probe" ? "Probe" : e.kind === "run" ? "Ran" : e.kind === "search" ? "Searched" : "Read";
     const body = [
       e.output && (ran ? h("pre.code.out.wrap", e.output) : h("p.small", prose(e.output))),
       e.code && h("pre.code.wrap", e.code),
       e.command && h("div.small.mono.muted", "$ " + e.command),
       e.file && h("div.small.muted", "Saved as ", h("span.mono", e.file), " in this review's folder, so it can be rerun."),
     ].filter(Boolean);
-    const head = [h("span.label", verb(e)), h("span.ev-title", prose(e.title)),
-      e.passed === false ? h("span.stamp.solid.sm", "Fails") : e.passed === true ? h("span.stamp.sm", "Passes") : null];
+    const head = [h("span.ev-verb" + (e.passed === false ? ".fails" : ""), verb), h("span.ev-title", prose(e.title))];
     return body.length ? h("details.ev", h("summary", head), h("div.ev-body", body)) : h("div.ev.flat", head);
   });
 }
 
+// EFFECT says what an option does to the verdict, in a word or two.
+const EFFECT = { blocking: "Requests changes", accept: "Accepts", ask: "Comments" };
+
 function decisionCard(v, d, n, count) {
   const a = v.answers[d.id] || {};
   const chosen = d.options.find((o) => o.id === a.option);
-  const where = d.anchor && d.anchor.path ? `${d.anchor.path.split("/").pop()}:${d.anchor.line}` : "";
+  const where = d.anchor && d.anchor.path ? `${d.anchor.path.split("/").pop()} line ${d.anchor.line}` : "";
   const hot = v.hotDiffs[d.id] || [];
   const asks = (v.asks || []).filter((q) => q.decision === d.id);
   const askInput = h("input.field", { placeholder: "Ask the agent to check something", "aria-label": "Question for the agent" });
@@ -377,43 +408,45 @@ function decisionCard(v, d, n, count) {
     catch (e) { toast(e.message); }
   };
   askInput.addEventListener("keydown", (e) => { if (e.key === "Enter") ask(); });
-  const comment = chosen && h("textarea.field", { rows: 4, id: "comment-" + d.id, value: a.comment || chosen.comment || "",
+  const comment = chosen && h("textarea.field", { rows: 3, id: "comment-" + d.id, value: a.comment || chosen.comment || "",
     onchange: (e) => answer(v, d, { comment: e.target.value === chosen.comment ? "" : e.target.value }) });
-  const label = chosen && chosen.effect === "accept" ? "A note to post, if you want one" : where ? `Comment on ${where}` : "Comment for the review";
+  const label = chosen && chosen.effect === "accept" ? "A note to post, if you want one" : where ? `Posts on ${where}` : "Posts in the review";
   const evidence = evidenceOf(d);
   return h("article.dec" + (a.option ? ".done" : ""), { id: "d-" + d.id, "data-decision": d.id, "aria-labelledby": "dh-" + d.id },
-    h("div.dec-kick", h("span.dec-n", { "aria-hidden": "true" }, n), h("span.label", `${W.decision} ${n} of ${count} · ${whyOf(v, d)}`), newStamp(v, d.id),
-      a.option && h("span.stamp.solid.sm", "Answered")),
-    h("h3.dec-hl", { id: "dh-" + d.id, title: d.headline || null }, prose(d.title || d.headline)),
-    d.detail && h("p.dec-detail", prose(d.detail)),
+    h("div.dec-top",
+      h("div.dec-kick", count > 1 && h("span", `${n} of ${count} ·`), h("span", whyOf(v, d)), newStamp(v, d.id),
+        a.option && h("span.stamp.sm", "Answered")),
+      h("h3.dec-hl", { id: "dh-" + d.id, title: d.headline || null }, prose(d.title || d.headline)),
+      d.detail && h("p.dec-detail", prose(d.detail))),
     hot.length > 0 && h("div.block", { class: "gap-u" }, hot.map((fd) => code(v)(fd))),
-    evidence.length > 0 && h("div.evs", h("div.label", "What the agent found"), evidence),
-    h("div.dec-q", prose(d.question)),
-    h("div.opts", { role: "group", "aria-label": d.question }, d.options.map((o, i) =>
-      h("button.opt", { "aria-pressed": String(a.option === o.id), onclick: () => answer(v, d, { option: a.option === o.id ? "" : o.id }) },
-        h("span.opt-k", { "aria-hidden": "true" }, i + 1),
-        h("span.opt-b", h("b", o.label), o.detail && h("small", prose(o.detail))),
-        h("span.stamp.sm" + (o.effect === "blocking" ? ".red" : o.effect === "ask" ? ".open" : ""), W[o.effect] || o.effect)))),
+    evidence.length > 0 && h("div.evs", evidence),
+    h("fieldset.opts", { style: { border: 0, margin: 0, padding: 0 } },
+      h("legend.dec-q", { style: { padding: 0, marginBottom: "8px" } }, prose(d.question)),
+      d.options.map((o, i) =>
+        h("button.opt", { "aria-pressed": String(a.option === o.id), title: `Press ${i + 1}`, onclick: () => answer(v, d, { option: a.option === o.id ? "" : o.id }) },
+          h("span.opt-k", { "aria-hidden": "true" }, i + 1),
+          h("span.opt-b", h("b", o.label), o.detail && h("small", prose(o.detail))),
+          h("span.opt-fx", EFFECT[o.effect] || o.effect)))),
     comment && h("div.dec-comment",
       h("label.label", { for: "comment-" + d.id }, label),
       comment,
       h("div.small.muted", (chosen.comment ? "Drafted by the agent. It goes out under your name, so make it yours. " : "") + "Nothing posts until you sign.")),
     h("details.dec-ask", { open: asks.length > 0 || null },
-      h("summary", h("span.label", "Not sure? Ask the agent")),
+      h("summary", h("span", "Ask the agent a follow-up")),
       h("div.block", { class: "gap-u" },
         asks.map((q) => h("div.block", { class: "gap-s" }, h("div.small", { class: "strong" }, q.question),
           h("div.thread.small", { "data-ask": q.id }, q.pending ? "" : q.answer), q.pending && h("div.small.muted", h("span.live"), "The agent is looking"))),
         h("div.row", { class: "one-line gap-u" }, askInput, h("button.btn.small", { onclick: ask }, "Ask")))));
 }
 
-// --- 7. where to look ---------------------------------------------------------------------
+// --- 5. the files ---------------------------------------------------------------------------
 
 // diffURL is the file's place in the pull request's diff on GitHub, which
 // names a file by the SHA-256 of its path. Until that is worked out, or when
 // the window cannot, it is the pull request's list of files.
 function diffLink(v, path) {
   const base = v.pr.url ? v.pr.url.replace(/\/$/, "") + "/files" : "#";
-  const a = h("a.mono.fl-path", { href: base, target: "_blank", rel: "noreferrer", onclick: openExternal }, path);
+  const a = h("a.fl-path", { href: base, target: "_blank", rel: "noreferrer", onclick: openExternal }, path);
   if (v.pr.url && window.crypto && crypto.subtle) {
     crypto.subtle.digest("SHA-256", new TextEncoder().encode(path)).then((buf) => {
       a.href = base + "#diff-" + [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
@@ -422,77 +455,105 @@ function diffLink(v, path) {
   return a;
 }
 
-// fileRows pairs the brief's files with their counts in the diff.
-function fileRows(v, look) {
+// fileRows pairs the brief's files with their counts in the diff, in the
+// brief's order: the ones to read first.
+function fileRows(v) {
   const all = v.files || [];
-  return (v.brief.files || []).filter((f) => f.look === look).map((f) => {
+  const rows = (v.brief.files || []).map((f) => {
     const st = all.find((x) => x.path === f.path || x.oldPath === f.path);
     return { f, st, path: st ? st.path : f.path };
   });
+  return [...rows.filter((r) => r.f.look === "read"), ...rows.filter((r) => r.f.look !== "read")];
 }
+const readRows = (v) => fileRows(v).filter((r) => r.f.look === "read");
 
-const counts = (st) => st && h("span.mono.small.muted", st.binary ? "binary" : `+${st.additions} −${st.deletions}`);
-
-// filesSection is the brief's short list: each file to read leads to its diff
-// on the right; a vouched one opens on GitHub.
-function filesSection(v) {
-  const read = fileRows(v, "read"), vouched = fileRows(v, "vouched");
-  const row = (r, link, why) => h("li.fl",
-    h("div.fl-top", link, counts(r.st), r.st && r.st.status !== "modified" && h("span.stamp.faint.sm", r.st.status)),
-    why && h("p.fl-why", prose(r.f.why)));
-  return section("files", "Files",
-    read.length > 0 && h("div.fl-group",
-      h("h3.fl-h", `Read · ${read.length}`),
-      h("ul.fls", read.map((r) => row(r, h("a.mono.fl-path", { href: "#rd-" + r.path, onclick: (e) => {
-        e.preventDefault();
-        const el = document.getElementById("rd-" + r.path);
-        if (el) el.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-      } }, r.path))))),
-    vouched.length > 0 && h("div.fl-group",
-      h("h3.fl-h", `Agent vouched for it · ${vouched.length}`),
-      h("ul.fls.vouched", vouched.map((r) => row(r, diffLink(v, r.path), true)))));
-}
+const counts = (st) => st && h("span.fl-n", st.binary ? "binary" : `+${st.additions} −${st.deletions}`);
 
 // shown keeps each file's diff once it has loaded, so a redraw draws it at
 // once instead of waiting on the server again.
 const shown = new Map();
+// folded is the files the reviewer opened or closed, by review, so a redraw keeps them so.
+const folded = {};
 
-// readSection is the diff of every file the agent says to read, right on the
-// page, so a review can be signed without leaving it.
-function readSection(v) {
-  const read = fileRows(v, "read");
-  if (!read.length) return null;
+// fileDiff is a file's whole diff, loaded when it is first shown.
+function fileDiff(v, r) {
   const ctx = { key: v.key, owner: v.pr.owner, repo: v.pr.repo, sha: v.readSha, fullText: v.fullText, unified: true, wrap: true };
-  return h("section.rv-sec", { id: "read", "aria-labelledby": "read-h" },
-    h("h2.sec-h", { id: "read-h" }, `Read this · ${read.length}`),
-    read.map((r) => {
-      const k = v.key + "@" + v.readSha + "\n" + r.path;
-      const box = h("div.rd", { id: "rd-" + r.path, "data-key": v.key + "\n" + r.path });
-      const fill = (fd) => box.replaceChildren(fd.hunks && fd.hunks.length ? diffBlock(fd, ctx)
-        : h("div.small.muted", h("span.mono", r.path), fd.missing ? ` · ${fd.missing}` : " · no lines to show"));
-      const why = h("p.rd-why", prose(r.f.why));
-      if (shown.has(k)) fill(shown.get(k));
-      else {
-        box.append(h("div.small.muted", h("span.mono", r.path), " · opening…"));
-        loadFile(v.key, r.path).then((fd) => { shown.set(k, fd); fill(fd); },
-          (e) => box.replaceChildren(h("div.small.muted", h("span.mono", r.path), ` · could not be opened: ${e.message}`), h("div", diffLink(v, r.path))));
-      }
-      return [why, box];
-    }));
+  const k = v.key + "@" + v.readSha + "\n" + r.path;
+  const box = h("div.rd", { id: "rd-" + r.path, "data-key": v.key + "\n" + r.path });
+  const fill = (fd) => box.replaceChildren(fd.hunks && fd.hunks.length ? diffBlock(fd, ctx)
+    : h("div.small.muted", h("span.mono", r.path), fd.missing ? ` · ${fd.missing}` : " · no lines to show"));
+  if (shown.has(k)) fill(shown.get(k));
+  else {
+    box.append(h("div.small.muted", "Opening…"));
+    loadFile(v.key, r.path).then((fd) => { shown.set(k, fd); fill(fd); },
+      (e) => box.replaceChildren(h("div.small.muted", `Could not be opened: ${e.message}`), h("div", diffLink(v, r.path))));
+  }
+  return box;
 }
 
-// --- 8. since your last read --------------------------------------------------------------
+// worthALook is the one file to read when nothing needs a call: optional,
+// and right there.
+function worthALook(v) {
+  if ((v.brief.decisions || []).length) return null;
+  const read = readRows(v);
+  if (!read.length) return null;
+  const r = read[0];
+  return h("section.rv-sec", { id: "worth", "aria-labelledby": "worth-h" },
+    h("h2.sec-h", { id: "worth-h" }, "Worth a look", h("span.n", ` · ${plural(read.length, "file")}, optional`)),
+    h("p.small.text-2", prose(r.f.why)),
+    fileDiff(v, r));
+}
+
+// filesSection lists every changed file once: Read, with its diff a click
+// away, or Vouched, with what the agent ran to be sure.
+function filesSection(v) {
+  const rows = fileRows(v);
+  if (!rows.length) return null;
+  const set = folded[v.key] || (folded[v.key] = new Map());
+  // A file whose lines a call already shows starts folded: no second copy of the same diff.
+  const inCall = new Set(Object.values(v.hotDiffs || {}).flat().map((fd) => fd.path));
+  const worth = !(v.brief.decisions || []).length && readRows(v)[0];
+  if (worth) inCall.add(worth.path);
+  const isOpen = (path) => set.has(path) ? set.get(path) : !inCall.has(path);
+  const badge = (r) => r.f.look === "read" ? h("span.stamp.sm.solid", "Read") : h("span.stamp.sm", "Vouched");
+  const status = (r) => r.st && r.st.status !== "modified" && h("span.stamp.sm.faint", r.st.status);
+  return h("section.rv-sec", { id: "files", "aria-labelledby": "files-h" },
+    h("h2.sec-h", { id: "files-h" }, "Files", h("span.n", ` · ${rows.length}`)),
+    h("div.card.files", rows.map((r) => {
+      if (r.f.look !== "read") {
+        return h("div.fl", h("div.fl-row",
+          h("div.fl-who", h("span", diffLink(v, r.path), " ", status(r)), r.f.why && h("span.fl-why", prose(r.f.why))),
+          counts(r.st), badge(r)));
+      }
+      const det = h("details.fl", { open: isOpen(r.path) || null, ontoggle: (e) => set.set(r.path, e.target.open) },
+        h("summary",
+          h("div.fl-who", h("span.fl-path", r.path, " ", status(r)),
+            r.f.why && h("span.fl-why", prose(r.f.why)), inCall.has(r.path) && h("span.fl-why", worth && worth.path === r.path ? "It is under Worth a look, above." : "Its lines are in your call above.")),
+          counts(r.st), badge(r)));
+      // The diff is drawn when the file is open, and only then.
+      const body = h("div.fl-diff");
+      const draw = () => { if (det.open && !body.firstChild) body.append(fileDiff(v, r)); };
+      det.append(body);
+      det.addEventListener("toggle", draw);
+      draw();
+      return det;
+    })));
+}
+
+// --- since your last read --------------------------------------------------------------
 function sinceSection(v) {
   const s = v.brief.since;
   const decs = v.brief.decisions || [];
-  return section("since", "Since your last read",
-    h("p", prose(s.summary)),
-    (s.resolved || []).length > 0 && h("p.small", `Resolved by the push: ${plural(s.resolved.length, "earlier " + W.decisions)} (${s.resolved.join(", ")}).`),
-    (s.new || []).length > 0 && h("div.small", `New in this read: `, (s.new || []).map((id, i) => {
-      const d = decs.find((x) => x.id === id);
-      return [i ? ", " : "", d ? jumpLink(id, d.headline || d.title) : id];
-    })),
-    h("p.small.muted", "Your earlier answers carry over for every one that still stands."));
+  return h("section.rv-sec", { id: "since", "aria-labelledby": "since-h" },
+    h("h2.sec-h", { id: "since-h" }, "Since your last read"),
+    h("div.card.since",
+      h("p", prose(s.summary)),
+      (s.resolved || []).length > 0 && h("p.small", `Resolved by the push: ${plural(s.resolved.length, "earlier call")} (${s.resolved.join(", ")}).`),
+      (s.new || []).length > 0 && h("div.small", `New in this read: `, (s.new || []).map((id, i) => {
+        const d = decs.find((x) => x.id === id);
+        return [i ? ", " : "", d ? jumpLink(id, d.headline || d.title) : id];
+      })),
+      h("p.small.muted", "Your earlier answers carry over for every one that still stands.")));
 }
 
 // --- 9. sign-off ----------------------------------------------------------------------------
@@ -544,11 +605,11 @@ function choose(key, event) {
   if (p) { p.disabled = false; p.textContent = `Post · ${EVENT[event]}`; }
 }
 
-// signoff is the bar pinned to the foot of the window: the verdict, a note,
-// what will post (folded), and Post.
+// signoff is the bar pinned to the foot of the window: the verdict, why
+// Approve is locked, a note, what will post (folded), and Post.
 function signoff(S, v) {
   const d = S.draft;
-  const bar = (...kids) => h("footer.rv-bar", { id: "signoff", "aria-label": W.signoff }, ...kids);
+  const bar = (...kids) => h("footer.rv-bar", { id: "signoff", "aria-label": W.signoff }, h("div.rv-bar-in", ...kids));
   if (!d) return bar(h("span.muted", "Loading…"));
   if (v.status === "posted" && v.posted && S.repost !== v.key) return bar(posted(S, v));
   const comments = (d.comments || []).map((c) => splitProbe(v.key, c));
@@ -556,33 +617,40 @@ function signoff(S, v) {
   let event = chosenEvent[v.key];
   if (!event || (event === "APPROVE" && locked)) event = suggested === "APPROVE" && locked ? "" : suggested;
   chosenEvent[v.key] = event;
-  const box = h("textarea.field.rv-note", { rows: 1, id: "review-note", "data-kept": "", value: summaryText[v.key] || d.body || "", "aria-label": "Review summary",
+  const box = h("textarea.field.rv-note", { rows: 1, id: "review-note", "data-kept": "", value: summaryText[v.key] || d.body || "", "aria-label": "A note in your own words",
     placeholder: "Add a note in your own words (optional)",
     oninput: (e) => { summaryText[v.key] = e.target.value; } });
-  const btn = (ev, label, disabled, sub) => h("button.verdict", {
+  const btn = (ev, label, disabled) => h("button", {
     disabled: disabled || null, "aria-pressed": String(event === ev), "data-event": ev, "data-suggested": suggested === ev && !disabled ? "" : null,
+    title: suggested === ev && !disabled ? "The agent's suggestion" : null,
     onclick: () => choose(v.key, ev),
-  }, h("b", label), suggested === ev && !disabled ? h("small", "suggested") : sub && h("small", sub));
-  const postBtn = h("button.btn.red", { "data-post": "", disabled: !event || null, onclick: (e) => send(S, v, chosenEvent[v.key], summaryText[v.key] || "", comments, e) },
-    event ? `Post · ${EVENT[event]}` : "Post");
+  }, disabled ? `${label} · locked` : label);
+  const postBtn = h("button.btn.post", { "data-post": "", disabled: !event || null, onclick: (e) => send(S, v, chosenEvent[v.key], summaryText[v.key] || "", comments, e) },
+    event ? `Post · ${EVENT[event].toLowerCase()}` : "Post");
   const sha = v.readSha ? v.readSha.slice(0, 7) : "the commit that was read";
   const inline = comments.filter((c) => c.inline && c.body.trim()).length;
   const warns = d.warnings || [];
+  const decs = v.brief.decisions || [];
+  const open = decs.filter((x) => !isDone(v, x.id)).length;
+  const note = locked ? reason(v, d.locks[0])
+    : !decs.length ? "Nothing to answer."
+    : open ? `Answer your ${open === 1 ? "call" : `${open} calls`} to post.`
+    : "Every call answered.";
   return bar(
-    h("div.verdicts", { role: "group", "aria-label": "Verdict" },
+    h("div.seg", { role: "group", "aria-label": "Verdict" },
       btn("REQUEST_CHANGES", "Request changes"),
       btn("COMMENT", "Comment"),
-      btn("APPROVE", "Approve", locked, locked && "locked")),
-    locked && h("div.bar-locks.small", reason(v, d.locks[0])),
+      btn("APPROVE", "Approve", locked)),
+    h("span.bar-note", note),
     box,
     h("details.bar-out",
-      h("summary", h("span.small", `${plural(comments.length, "comment")}${warns.length ? ` · ${plural(warns.length, "warning")}` : ""}`)),
+      h("summary", `${plural(comments.length, "comment")}${warns.length ? ` · ${plural(warns.length, "warning")}` : ""}`),
       h("div.bar-pop",
         locked && h("div.locks", h("div.small", "Approve unlocks when none of these remain:"),
           h("ul.small", d.locks.map((l) => h("li", reason(v, l))))),
         warns.length > 0 && h("ul.small.muted.warns", warns.map((w) => h("li", reason(v, w)))),
-        h("h3.fl-h", `What will post · ${plural(comments.length, "comment")}`),
-        commentList(v, comments, (v.brief.decisions || []).length ? "No comments yet. Each call you answer drafts one here." : "No comments. Nothing in this change needed one."),
+        h("h3.sec-h", `What will post · ${plural(comments.length, "comment")}`),
+        commentList(v, comments, decs.length ? "No comments yet. Each call you answer drafts one here." : "No comments. Nothing in this change needed one."),
         h("p.small.muted", `Posts to GitHub on ${sha}${inline ? `, with ${plural(inline, "inline comment")}` : ""}.`))),
     postBtn);
 }

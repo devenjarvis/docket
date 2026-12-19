@@ -2,7 +2,6 @@ package web
 
 import (
 	"encoding/json"
-	"fmt"
 	"math"
 	"os"
 	"regexp"
@@ -11,24 +10,19 @@ import (
 	"testing"
 )
 
-// docs/tokens.json is the design system's record of Overprint, and the
-// Design System artifact is built from it. docket.css is what the app runs.
-// These tests fail when they disagree, so neither drifts from the other, and
-// when a colourway lets a pair a component relies on drop under its contrast.
+// docs/tokens.json is the design system's record of Quiet, and docket.css is
+// what the app runs. These tests fail when they disagree, so neither drifts
+// from the other, and when a pair a component relies on drops under its
+// contrast in either mode.
 
 type tokenFile struct {
 	Color struct {
-		Modes   []struct{ ID string } `json:"modes"`
-		Default string                `json:"default"`
-		Tokens  []struct {
+		Modes  []struct{ ID string } `json:"modes"`
+		Tokens []struct {
 			Name string `json:"name"`
 		} `json:"tokens"`
-		Colourways []struct {
-			ID    string            `json:"id"`
-			Name  string            `json:"name"`
-			Light map[string]string `json:"light"`
-			Dark  map[string]string `json:"dark"`
-		} `json:"colourways"`
+		Light map[string]string `json:"light"`
+		Dark  map[string]string `json:"dark"`
 		Pairs []struct {
 			Fg  string  `json:"fg"`
 			Bg  string  `json:"bg"`
@@ -45,18 +39,25 @@ type tokenFile struct {
 	Spacing struct {
 		Tokens []struct{ Name, Value string } `json:"tokens"`
 	} `json:"spacing"`
+	Radius struct {
+		Tokens []struct{ Name, Value string } `json:"tokens"`
+	} `json:"radius"`
 	Stroke struct {
 		Tokens []struct{ Name, Value string } `json:"tokens"`
 	} `json:"stroke"`
-	Offset struct {
-		Tokens []struct{ Name, Value string } `json:"tokens"`
-	} `json:"offset"`
 }
 
 var cssVar = regexp.MustCompile(`--([\w-]+):\s*([^;]+);`)
 
+// The selectors of the two modes' blocks in docket.css. Light is also
+// :root, so a page with no data-theme still has colour.
+const (
+	lightSel = `:root, [data-theme="light"]`
+	darkSel  = `[data-theme="dark"]`
+)
+
 // cssBlock returns the custom properties declared in the first rule whose
-// selector list ends with sel.
+// selector list is sel.
 func cssBlock(t *testing.T, css, sel string) map[string]string {
 	t.Helper()
 	i := strings.Index(css, sel+" {")
@@ -92,9 +93,8 @@ func readTokens(t *testing.T) (tokenFile, string) {
 	return tf, string(css)
 }
 
-func modes(tf tokenFile, i int) map[string]map[string]string {
-	c := tf.Color.Colourways[i]
-	return map[string]map[string]string{"light": c.Light, "dark": c.Dark}
+func modes(tf tokenFile) map[string]map[string]string {
+	return map[string]map[string]string{"light": tf.Color.Light, "dark": tf.Color.Dark}
 }
 
 func TestTokensMatchStylesheet(t *testing.T) {
@@ -102,50 +102,31 @@ func TestTokensMatchStylesheet(t *testing.T) {
 	if len(tf.Color.Modes) != 2 || tf.Color.Modes[0].ID != "light" || tf.Color.Modes[1].ID != "dark" {
 		t.Fatalf("tokens.json modes must be light then dark, got %+v", tf.Color.Modes)
 	}
-	if len(tf.Color.Colourways) == 0 || tf.Color.Colourways[0].ID != tf.Color.Default {
-		t.Fatalf("the default colourway %q must be listed first", tf.Color.Default)
-	}
 	named := map[string]bool{}
 	for _, tok := range tf.Color.Tokens {
 		named[tok.Name] = true
 	}
 
-	// Every colourway is declared in both modes with exactly the recorded
-	// tokens, and the default light block is also :root.
-	for i, cw := range tf.Color.Colourways {
-		for mode, want := range modes(tf, i) {
-			sel := fmt.Sprintf(`[data-ink="%s"][data-theme="%s"]`, cw.ID, mode)
-			got := cssBlock(t, css, sel)
-			for _, tok := range tf.Color.Tokens {
-				w, ok := want[tok.Name]
-				if !ok {
-					t.Errorf("%s %s: tokens.json gives no value for --%s", cw.ID, mode, tok.Name)
-					continue
-				}
-				if normColor(got[tok.Name]) != normColor(w) {
-					t.Errorf("--%s (%s %s): docket.css has %q, tokens.json has %q", tok.Name, cw.ID, mode, got[tok.Name], w)
-				}
+	// Both modes are declared with exactly the recorded tokens.
+	for mode, want := range modes(tf) {
+		sel := lightSel
+		if mode == "dark" {
+			sel = darkSel
+		}
+		got := cssBlock(t, css, sel)
+		for _, tok := range tf.Color.Tokens {
+			w, ok := want[tok.Name]
+			if !ok {
+				t.Errorf("%s: tokens.json gives no value for --%s", mode, tok.Name)
+				continue
 			}
-			for name := range got {
-				if !named[name] {
-					t.Errorf("docket.css declares --%s for %s %s, but tokens.json does not record it", name, cw.ID, mode)
-				}
+			if normColor(got[tok.Name]) != normColor(w) {
+				t.Errorf("--%s (%s): docket.css has %q, tokens.json has %q", tok.Name, mode, got[tok.Name], w)
 			}
 		}
-	}
-	if !strings.Contains(css, fmt.Sprintf(`:root, [data-ink="%s"][data-theme="light"] {`, tf.Color.Default)) {
-		t.Errorf("the default colourway's light block must also be :root, so a page with no data-ink still has colour")
-	}
-	// The colourways the settings offer and the ones set before first paint
-	// are the ones the stylesheet has.
-	for _, f := range []string{"static/settings.js", "static/index.html", "static/styleguide.html"} {
-		raw, err := files.ReadFile(f)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, cw := range tf.Color.Colourways {
-			if !strings.Contains(string(raw), `"`+cw.ID+`"`) {
-				t.Errorf("%s does not offer the colourway %s", f, cw.ID)
+		for name := range got {
+			if !named[name] {
+				t.Errorf("docket.css declares --%s for %s, but tokens.json does not record it", name, mode)
 			}
 		}
 	}
@@ -161,7 +142,7 @@ func TestTokensMatchStylesheet(t *testing.T) {
 	}
 	for v, tok := range map[string]string{
 		"u": find(tf.Spacing.Tokens, "u"), "line": find(tf.Stroke.Tokens, "line"),
-		"heavy": find(tf.Stroke.Tokens, "heavy"), "off": find(tf.Offset.Tokens, "off"),
+		"radius": find(tf.Radius.Tokens, "radius"), "radius-s": find(tf.Radius.Tokens, "radius-s"),
 	} {
 		if root[v] != tok {
 			t.Errorf("--%s: docket.css has %q, tokens.json has %q", v, root[v], tok)
@@ -184,20 +165,18 @@ func TestTokensMatchStylesheet(t *testing.T) {
 	}
 }
 
-// TestContrast checks every pair a component relies on, in every colourway
-// and both modes, against the minimum tokens.json records for it.
+// TestContrast checks every pair a component relies on, in both modes,
+// against the minimum tokens.json records for it.
 func TestContrast(t *testing.T) {
 	tf, _ := readTokens(t)
 	if len(tf.Color.Pairs) == 0 {
 		t.Fatal("tokens.json records no contrast pairs")
 	}
-	for i, cw := range tf.Color.Colourways {
-		for mode, v := range modes(tf, i) {
-			for _, p := range tf.Color.Pairs {
-				got := contrast(t, v[p.Fg], v[p.Bg])
-				if got+1e-9 < p.Min {
-					t.Errorf("%s %s: --%s on --%s is %.2f:1, needs %.1f:1", cw.ID, mode, p.Fg, p.Bg, got, p.Min)
-				}
+	for mode, v := range modes(tf) {
+		for _, p := range tf.Color.Pairs {
+			got := contrast(t, v[p.Fg], v[p.Bg])
+			if got+1e-9 < p.Min {
+				t.Errorf("%s: --%s on --%s is %.2f:1, needs %.1f:1", mode, p.Fg, p.Bg, got, p.Min)
 			}
 		}
 	}
