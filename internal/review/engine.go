@@ -553,6 +553,9 @@ type Summary struct {
 	// brief gives them.
 	Call    string `json:"call,omitempty"`
 	CallWhy string `json:"callWhy,omitempty"`
+	// Size is how much of the diff that was read is logic, tests, config
+	// and docs, or generated; nil until the review has been read.
+	Size *diff.Size `json:"size,omitempty"`
 }
 
 // Status is everything the queue screen shows.
