@@ -665,3 +665,13 @@ textarea.rv-note:focus { height: 110px; }
 .map-legend .lg.gone::before { border-top: 2px dashed var(--text-3); }
 .map-legend .lg.inferred::before { border-top: 2px dotted var(--text-2); }
 .map-cites { list-style: none; margin: 0; padding: var(--u) 0 0; border-top: 1px solid var(--hair-2); font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 4px; }
+
+/* Pattern flags (patterns.js). */
+.pat-card { padding: 0; }
+.pat-head { padding: calc(var(--u) * 2.5) calc(var(--u) * 3) calc(var(--u) * 1.5); }
+.pat { display: flex; flex-direction: column; gap: 6px; padding: calc(var(--u) * 1.75) calc(var(--u) * 3); border-top: 1px solid var(--hair-2); }
+.pat-top { display: flex; align-items: center; gap: var(--u); }
+.pat-title { font-size: 14px; font-weight: 600; color: var(--ink); }
+.pat-detail { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text-2); max-width: 75ch; }
+.pat-ev { margin: 0; font-size: 12.5px; color: var(--text-3); }
+.pat-ev .mono { font-size: 12px; color: var(--text-2); }
