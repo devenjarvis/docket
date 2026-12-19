@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/model"
 )
 
@@ -46,6 +47,9 @@ type Item struct {
 	// Risk is a review's risk (low, medium, high or not scored), empty on
 	// the user's own pull requests.
 	Risk string `json:"risk,omitempty"`
+	// Size is a review's size, as its summary has it; nil on the user's own
+	// pull requests and on a review not read yet.
+	Size *diff.Size `json:"size,omitempty"`
 	// Snoozed is the snooze's kind while the user has it put aside.
 	Snoozed string `json:"snoozed,omitempty"`
 
@@ -96,7 +100,7 @@ func BuildInbox(viewer string, reviews []Summary, mine []model.Mine, snoozes map
 }
 
 func reviewItem(s Summary) Item {
-	it := Item{Key: s.Key, PR: s.PR, Since: s.Found, Waiter: s.PR.Author, Decisions: s.Decisions, Answered: s.Answered}
+	it := Item{Key: s.Key, PR: s.PR, Since: s.Found, Waiter: s.PR.Author, Decisions: s.Decisions, Answered: s.Answered, Size: s.Size}
 	it.Risk = model.RiskLevel(s.Risk)
 	high := it.Risk == model.RiskHigh
 	who := s.PR.Author

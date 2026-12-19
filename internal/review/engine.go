@@ -553,6 +553,9 @@ type Summary struct {
 	// brief gives them.
 	Call    string `json:"call,omitempty"`
 	CallWhy string `json:"callWhy,omitempty"`
+	// Size is how much of the diff that was read is logic, tests, config
+	// and docs, or generated; nil until the review has been read.
+	Size *diff.Size `json:"size,omitempty"`
 }
 
 // Status is everything the queue screen shows.
@@ -619,10 +622,19 @@ func summarize(r *model.Review) Summary {
 // List returns the queue, most pressing first.
 func (e *Engine) List() Status {
 	e.mu.Lock()
-	defer e.mu.Unlock()
 	st := Status{Viewer: e.viewer, SyncErr: e.syncErr, MineErr: e.mineErr, LastSync: e.lastSync}
+	// Sizes come from the diff that was read, which may have to be read from
+	// disk: note what each needs here and work them out after unlocking.
+	read := map[int]*model.Review{}
 	for _, r := range e.reviews {
+		if r.Brief != nil && r.ReadSHA != "" {
+			read[len(st.Reviews)] = &model.Review{PR: r.PR, ReadSHA: r.ReadSHA}
+		}
 		st.Reviews = append(st.Reviews, summarize(r))
+	}
+	e.mu.Unlock()
+	for i, r := range read {
+		st.Reviews[i].Size = sizeOf(e.files(r))
 	}
 	rank := map[string]int{"judgment": 0, "skim": 1, "clear": 2, "reading": 3, "failed": 4, "done": 5}
 	sort.Slice(st.Reviews, func(i, j int) bool {
@@ -720,6 +732,16 @@ type View struct {
 	FullText bool `json:"fullText"`
 }
 
+// sizeOf is the size of a review's diff, nil when there is no diff to
+// size (it was never read, or its patch is gone).
+func sizeOf(files []diff.File) *diff.Size {
+	if len(files) == 0 {
+		return nil
+	}
+	sz := diff.SizeOf(files)
+	return &sz
+}
+
 func (e *Engine) files(r *model.Review) []diff.File {
 	sha := r.ReadSHA
 	if sha == "" {
@@ -777,6 +799,9 @@ func (e *Engine) Get(key string) (*View, bool) {
 	files := e.files(r)
 	for _, f := range files {
 		v.Files = append(v.Files, fileDiff(f, nil))
+	}
+	if r.Brief != nil {
+		v.Summary.Size = sizeOf(files)
 	}
 	if b := r.Brief; b != nil {
 		for _, d := range b.Decisions {

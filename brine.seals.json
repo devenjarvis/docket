@@ -219,6 +219,71 @@
         "BRIEF-025c@df97"
       ]
     },
+    "internal/diff/spec_size_test.go": {
+      "sha256": "62a49fdac09f1e291540a38e56993810e1f262f8a98a4171b976e4425e671b00",
+      "examples": {
+        "SIZE-001": "79d4138f008ac22b7be33ce366f3440565ae93090802ce53dbe0d8edc0897c5e",
+        "SIZE-002": "3d9285c43e7e9f4c8e1be4125cb07954c56d028d358ef9fd8fd2e0fb35334d7d",
+        "SIZE-003": "9d35892ee9953297ec66c102e25a0966d3383278dafd8bc2de0bfec96bdb2d87",
+        "SIZE-004": "7583896768b45e5515d3c8c5857bb65960ba90524b951008d33fb4cfdc81fc6f",
+        "SIZE-005": "355b821bb506b13489fe81b5aa613c4c495b9555ee7ebe1f9a40461bc976f699",
+        "SIZE-006": "59c3be4d3784f32ed933935ad2c81e0a424e98f6739e89720dee3ba8a31f2f10",
+        "SIZE-007": "d045f284b9cee2cef92481af2d0dec4039fa0cf1ce53ac25259cf471d452faf5",
+        "SIZE-008": "90a0b5c4d5d63676f2498ffac9a66342d0e9ee9b1419c54b72a7d1b8d350a3df"
+      },
+      "red": [
+        "SIZE-001a@79d4",
+        "SIZE-001b@79d4",
+        "SIZE-001c@79d4",
+        "SIZE-001d@79d4",
+        "SIZE-001e@79d4",
+        "SIZE-001f@79d4",
+        "SIZE-001g@79d4",
+        "SIZE-001h@79d4",
+        "SIZE-001i@79d4",
+        "SIZE-001j@79d4",
+        "SIZE-001k@79d4",
+        "SIZE-001l@79d4",
+        "SIZE-001m@79d4",
+        "SIZE-002a@3d92",
+        "SIZE-002b@3d92",
+        "SIZE-002c@3d92",
+        "SIZE-002d@3d92",
+        "SIZE-002e@3d92",
+        "SIZE-003a@9d35",
+        "SIZE-003b@9d35",
+        "SIZE-003c@9d35",
+        "SIZE-003d@9d35",
+        "SIZE-003e@9d35",
+        "SIZE-003f@9d35",
+        "SIZE-003g@9d35",
+        "SIZE-003h@9d35",
+        "SIZE-003i@9d35",
+        "SIZE-003j@9d35",
+        "SIZE-003k@9d35",
+        "SIZE-004a@7583",
+        "SIZE-004b@7583",
+        "SIZE-004c@7583",
+        "SIZE-004d@7583",
+        "SIZE-004e@7583",
+        "SIZE-004f@7583",
+        "SIZE-004g@7583",
+        "SIZE-004h@7583",
+        "SIZE-004i@7583",
+        "SIZE-004j@7583",
+        "SIZE-004k@7583",
+        "SIZE-004l@7583",
+        "SIZE-004m@7583",
+        "SIZE-004n@7583",
+        "SIZE-005a@355b",
+        "SIZE-005b@355b",
+        "SIZE-005c@355b",
+        "SIZE-005d@355b",
+        "SIZE-006@59c3",
+        "SIZE-007@d045",
+        "SIZE-008@90a0"
+      ]
+    },
     "internal/gh/spec_platform_test.go": {
       "sha256": "21fee1bc7d0f73d10a848bbbced528485dda45916f8dabe360cd702b6ee24969",
       "examples": {
@@ -815,6 +880,21 @@
         "API-039a@6e6e",
         "API-039b@6e6e",
         "API-039c@6e6e"
+      ]
+    },
+    "internal/server/spec_size_test.go": {
+      "sha256": "de845c4f1624c4375db9adbe193624d21b0ccf8d311a886926534f05e8635048",
+      "examples": {
+        "SIZE-009": "fca892e82107fba8679f8d1253bced57b277dc237e64840292c368cc4646be99",
+        "SIZE-010": "3d396672b9dc72c3c34571b51c3e1f58fcc5c5e09582f745e0755d613c084859",
+        "SIZE-011": "74ad659ab17e1481be144922e18bc25900b9483f440201ab1b90f978ddf2833d"
+      },
+      "red": [
+        "SIZE-009@fca8",
+        "SIZE-010@3d39"
+      ],
+      "green": [
+        "SIZE-011@74ad"
       ]
     }
   }
