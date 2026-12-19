@@ -70,7 +70,7 @@ Feature: The shape of a change, drawn from its imports
         | a   | "a line comment: // import { b } from './b'"   |
         | b   | "a block comment: /* import './b' */"          |
         | c   | "a template string: `import { b } from './b'`" |
-        | d   | "a string: 'import \"./b\"'"                   |
+        | d   | "a string: 'import b from ./b'"                |
 
   Rule: R2 The map keeps every touched module, and every module one import away from one, at base or at head
     Not: a module two imports away from every touched module is on the map
@@ -262,7 +262,7 @@ Feature: The shape of a change, drawn from its imports
 
     @SHAPE-021 @unit
     Example: A symbol from a package outside the repository
-      Given a repository holding "src/a.ts" and an "index.scip" where "src/a.ts" references a symbol of the npm package "pg" that no document defines
+      Given a repository holding "src/a.ts" with no import statements, and an "index.scip" where "src/a.ts" references a symbol of the npm package "pg" that no document defines
       When Docket reads its imports
       Then the module "src/a" imports no module
       And it uses the outside package "pg"

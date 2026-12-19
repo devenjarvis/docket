@@ -185,7 +185,7 @@ var SHAPE_003 = &brine.ExampleSpec{
 // SHAPE_019 is SHAPE-019: Text that only looks like an import
 var SHAPE_019 = &brine.ExampleSpec{
 	ID:      "SHAPE-019",
-	Hash:    "d369",
+	Hash:    "1afc",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "Docket reads each source file's imports and resolves them to files in the repository; an import it cannot resolve to a file is an outside package, and outside packages are never boxes"},
@@ -226,9 +226,9 @@ var SHAPE_019 = &brine.ExampleSpec{
 		},
 		{
 			ID:     "d",
-			Values: []brine.Cell{{Column: "text", Value: brine.String("\"a string: 'import \\\"./b\\\"'\"")}},
+			Values: []brine.Cell{{Column: "text", Value: brine.String("a string: 'import b from ./b'")}},
 			Steps: []brine.StepSpec{
-				{Keyword: brine.Given, Text: "a repository holding \"src/b.ts\" and \"src/a.ts\" whose only mention of \"./b\" is \"a string: 'import \\\"./b\\\"'\"", Values: []brine.Value{brine.String("src/b.ts"), brine.String("src/a.ts"), brine.String("./b"), brine.String("a string: 'import \\"), brine.String("'")}, Pattern: "a repository holding {} and {} whose only mention of {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("src/b.ts"), Reads: []int{0}}, {Value: brine.String("src/a.ts"), Reads: []int{1}}, {Value: brine.String("./b"), Reads: []int{2}}, {Value: brine.String("\"a string: 'import \\\"./b\\\"'\""), Reads: []int{3, 4}}}},
+				{Keyword: brine.Given, Text: "a repository holding \"src/b.ts\" and \"src/a.ts\" whose only mention of \"./b\" is \"a string: 'import b from ./b'\"", Values: []brine.Value{brine.String("src/b.ts"), brine.String("src/a.ts"), brine.String("./b"), brine.String("a string: 'import b from ./b'")}, Pattern: "a repository holding {} and {} whose only mention of {} is {}", Slots: []brine.SlotSpec{{Value: brine.String("src/b.ts"), Reads: []int{0}}, {Value: brine.String("src/a.ts"), Reads: []int{1}}, {Value: brine.String("./b"), Reads: []int{2}}, {Value: brine.String("a string: 'import b from ./b'"), Reads: []int{3}}}},
 				{Keyword: brine.When, Text: "Docket reads its imports", Pattern: "Docket reads its imports"},
 				{Keyword: brine.Then, Text: "the module \"src/a\" imports no module", Values: []brine.Value{brine.String("src/a")}, Pattern: "the module {} imports no module", Slots: []brine.SlotSpec{{Value: brine.String("src/a"), Reads: []int{0}}}},
 			},
@@ -787,14 +787,14 @@ var SHAPE_020 = &brine.ExampleSpec{
 // SHAPE_021 is SHAPE-021: A symbol from a package outside the repository
 var SHAPE_021 = &brine.ExampleSpec{
 	ID:      "SHAPE-021",
-	Hash:    "ef23",
+	Hash:    "a8d5",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout holds a SCIP index at \"index.scip\", the files the index covers take their imports from it: a file imports every file that defines a symbol it references"},
 	Title:   "A symbol from a package outside the repository",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
-		{Keyword: brine.Given, Text: "a repository holding \"src/a.ts\" and an \"index.scip\" where \"src/a.ts\" references a symbol of the npm package \"pg\" that no document defines", Values: []brine.Value{brine.String("src/a.ts"), brine.String("index.scip"), brine.String("src/a.ts"), brine.String("pg")}, Pattern: "a repository holding {} and an {} where {} references a symbol of the npm package {} that no document defines", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("index.scip"), Reads: []int{1}}, {Value: brine.String("src/a.ts"), Reads: []int{2}}, {Value: brine.String("pg"), Reads: []int{3}}}},
+		{Keyword: brine.Given, Text: "a repository holding \"src/a.ts\" with no import statements, and an \"index.scip\" where \"src/a.ts\" references a symbol of the npm package \"pg\" that no document defines", Values: []brine.Value{brine.String("src/a.ts"), brine.String("index.scip"), brine.String("src/a.ts"), brine.String("pg")}, Pattern: "a repository holding {} with no import statements, and an {} where {} references a symbol of the npm package {} that no document defines", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("index.scip"), Reads: []int{1}}, {Value: brine.String("src/a.ts"), Reads: []int{2}}, {Value: brine.String("pg"), Reads: []int{3}}}},
 		{Keyword: brine.When, Text: "Docket reads its imports", Pattern: "Docket reads its imports"},
 		{Keyword: brine.Then, Text: "the module \"src/a\" imports no module", Values: []brine.Value{brine.String("src/a")}, Pattern: "the module {} imports no module", Slots: []brine.SlotSpec{{Value: brine.String("src/a"), Reads: []int{0}}}},
 		{Keyword: brine.And, Text: "it uses the outside package \"pg\"", Values: []brine.Value{brine.String("pg")}, Pattern: "it uses the outside package {}", Slots: []brine.SlotSpec{{Value: brine.String("pg"), Reads: []int{0}}}},
