@@ -277,5 +277,16 @@
         }
       ]
     }
-  ]
+  ],
+  "shape": {
+    "groups": [
+      {"name": "worker pool", "kind": "worker process", "paths": ["src/worker/**"]},
+      {"name": "webhook_events", "kind": "table", "lane": "stores", "status": "changed", "note": "adds attempts, drops last_status"},
+      {"name": "customer endpoints", "kind": "outside", "lane": "stores", "note": "over HTTPS"}
+    ],
+    "inferred": [
+      {"from": "src/delivery/store.ts", "to": "webhook_events", "kind": "writes", "at": "src/delivery/store.ts:5"},
+      {"from": "src/lib/http.ts", "to": "customer endpoints", "kind": "calls", "at": "src/lib/http.ts:6"}
+    ]
+  }
 }
