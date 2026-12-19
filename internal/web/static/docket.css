@@ -517,7 +517,7 @@ textarea.rv-note:focus { height: 110px; }
 .band { display: flex; justify-content: space-between; gap: 12px; padding: 12px 20px; font: 600 12px/1.3 var(--body); color: var(--text-3); }
 /* one row: a dot, what it is and why it is here, what it is like, how long, and your move */
 .item {
-  display: grid; grid-template-columns: 20px minmax(0, 1fr) 140px 40px 112px; gap: 16px; align-items: center;
+  display: grid; grid-template-columns: 20px minmax(0, 1fr) 140px 96px 40px 112px; gap: 16px; align-items: center;
   padding: 14px 20px; border-top: var(--line) solid var(--hair-2); cursor: pointer;
 }
 .item:hover, .item:focus-visible { background: var(--sunk); }
@@ -552,7 +552,7 @@ textarea.rv-note:focus { height: 110px; }
   .side-nav { position: static; height: auto; max-width: none; border-right: 0; border-bottom: var(--line) solid var(--hair); }
   .content { padding: 20px 16px 64px; }
   .item { grid-template-columns: 20px minmax(0, 1fr) 96px; }
-  .item-sig, .item-time, .hide-sm { display: none; }
+  .item-sig, .item-size, .item-time, .hide-sm { display: none; }
   .item-expand { padding-left: 20px; }
   .doc { padding: 20px 16px 48px; }
   .doc-title { font-size: 22px; }
@@ -606,3 +606,27 @@ textarea.rv-note:focus { height: 110px; }
 /* your own pull request: one card on the page */
 .sheet.own { max-width: 1240px; margin: 28px auto 64px; }
 @media (max-width: 1288px) { .sheet.own { margin: 16px; } }
+
+/* --- the size bar: logic, tests, config and docs, generated -------------------- */
+.sz-bar { display: flex; gap: 2px; height: 6px; width: 96px; }
+.sz-bar.big { width: auto; height: 12px; }
+.sz-seg { min-width: 3px; transition: opacity 0.12s; }
+.sz-bar.big .sz-seg { min-width: 6px; }
+.sz-seg:first-child { border-radius: 3px 0 0 3px; }
+.sz-seg:last-child { border-top-right-radius: 3px; border-bottom-right-radius: 3px; }
+.sz-seg.dim { opacity: 0.35; }
+@media (prefers-reduced-motion: reduce) { .sz-seg { transition: none; } }
+.sz-logic { background: var(--ink); }
+.sz-tests { background: var(--text-3); }
+.sz-config { background: var(--size-config); }
+.sz-generated { background: repeating-linear-gradient(135deg, var(--size-gen) 0 2px, var(--well) 2px 5px); }
+.sz-mini { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
+.sz-mini .mono { font-size: 12px; color: var(--text); }
+.sz-card { padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.sz-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 14px; }
+.sz-hint { font-size: 12px; color: var(--text-2); }
+.sz-legend { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.sz-key { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; cursor: default; border-radius: 4px; }
+.sz-key.none { color: var(--faint); }
+.sz-key .mono { font-size: 12px; color: var(--text-2); }
+.sz-sw { width: 10px; height: 10px; border-radius: 2px; }

@@ -8,6 +8,7 @@ import { h, get, post, toast, plural, ago, prose, openExternal } from "./dom.js"
 import { go, refresh, itemHref, showKeys } from "./app.js";
 import { diffBlock, loadFile } from "./code.js";
 import { levelOf } from "./risk.js";
+import { sizeCard, kindOf } from "./size.js";
 
 // W is what the page calls things.
 const W = { decision: "Call", decisions: "call", calls: "Your calls", signoff: "Sign-off",
@@ -189,6 +190,7 @@ export function renderReview(S) {
       header(S, v),
       banners,
       facts(v),
+      sizeCard(v.key, v.summary && v.summary.size),
       h("div.rv-cols",
         h("div.rv-main",
           b.since && sinceSection(v),
@@ -515,7 +517,9 @@ function filesSection(v) {
   const worth = !(v.brief.decisions || []).length && readRows(v)[0];
   if (worth) inCall.add(worth.path);
   const isOpen = (path) => set.has(path) ? set.get(path) : !inCall.has(path);
-  const badge = (r) => r.f.look === "read" ? h("span.stamp.sm.solid", "Read") : h("span.stamp.sm", "Vouched");
+  const size = v.summary && v.summary.size;
+  const badge = (r) => r.f.look === "read" ? h("span.stamp.sm.solid", "Read")
+    : h("span.stamp.sm", kindOf(size, r.path) === "generated" ? "Generated" : "Vouched");
   const status = (r) => r.st && r.st.status !== "modified" && h("span.stamp.sm.faint", r.st.status);
   return h("section.rv-sec", { id: "files", "aria-labelledby": "files-h" },
     h("h2.sec-h", { id: "files-h" }, "Files", h("span.n", ` · ${rows.length}`)),

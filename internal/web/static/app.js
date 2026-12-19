@@ -1,6 +1,7 @@
 import { h, get, post, toast, ago } from "./dom.js";
 import { act } from "./conversation.js";
 import { renderReview, reviewKeys, reviewShortcut, loadDraft, MOD } from "./review.js";
+import { miniSize } from "./size.js";
 import { renderMine, mineHref } from "./mine.js";
 import { renderSettings, loadSettings, TABS } from "./settings.js";
 
@@ -217,6 +218,7 @@ function item(it, past, open) {
       h("a.item-title", { href: itemHref(it), onclick: (e) => e.stopPropagation(), title: p.title }, p.title),
       h("span.why", h("span.mono", `${p.repo}#${p.number}`), ` · ${it.mine ? "yours" : p.author} · `, it.why)),
     h("div.item-sig", sig.calls && h("span.calls", sig.calls), sig.text && h("span", sig.text)),
+    h("div.item-size", miniSize(it.size)),
     h("span.item-time", { title: `About ${it.minutes} min · waiting ${ago(it.since).replace(" ago", "")}` }, `${it.minutes}m`),
     h("div.item-do",
       h("button.btn" + (judgment ? "" : ".primary"), {
