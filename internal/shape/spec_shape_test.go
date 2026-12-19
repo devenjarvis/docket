@@ -239,7 +239,7 @@ func repoFor(s *brine.Step, desc string) files {
 
 // SHAPE-001: Imports that resolve to a module
 func TestSHAPE_001(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_001, "af02", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_001, "57fb", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -256,7 +256,7 @@ func TestSHAPE_001(t *testing.T) {
 
 // SHAPE-002: Imports that are outside packages
 func TestSHAPE_002(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_002, "e021", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_002, "fb4f", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -277,7 +277,7 @@ func TestSHAPE_002(t *testing.T) {
 
 // SHAPE-003: Tests and generated files are not modules
 func TestSHAPE_003(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_003, "7d38", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_003, "ada2", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -697,7 +697,7 @@ var fakeImports = map[string]func(p string) string{
 
 // SHAPE-019: Text that only looks like an import
 func TestSHAPE_019(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_019, "1afc", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_019, "8fbe", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
