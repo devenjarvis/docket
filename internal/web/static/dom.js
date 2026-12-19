@@ -73,8 +73,7 @@ export function ago(iso) {
   return `${Math.round(s / (86400 * 30))} months ago`;
 }
 
-// ticket numbers a decision: a raffle ticket in the spot drum while it
-// waits on you, its stub torn off and printed in the key drum once answered.
+// ticket numbers a decision: red while it waits on you, quiet once answered.
 export function ticket(n, done, big) {
   return h("span.tix" + (done ? ".done" : "") + (big ? ".big" : ""), { "aria-hidden": "true" }, h("i", "No"), h("b", n));
 }

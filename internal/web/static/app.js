@@ -1,7 +1,6 @@
-import { h, get, post, toast, plural, ago, ticket } from "./dom.js";
+import { h, get, post, toast, ago } from "./dom.js";
 import { act } from "./conversation.js";
 import { renderReview, reviewKeys, reviewShortcut, loadDraft, MOD } from "./review.js";
-import { riskMeter } from "./risk.js";
 import { renderMine, mineHref } from "./mine.js";
 import { renderSettings, loadSettings, TABS } from "./settings.js";
 
@@ -96,9 +95,8 @@ function focusMark() {
 function render() {
   let view;
   if (S.route.name === "review" && S.review) view = renderReview(S);
-  else if (S.route.name === "settings") view = [masthead(), renderSettings(S)];
   else if (S.route.name === "minepr" && S.mine) view = renderMine(S);
-  else view = [masthead(), queue(S.route.tab)];
+  else view = h("div.shell", sideNav(), h("main.shell-main", S.route.name === "settings" ? h("div.content", renderSettings(S)) : queue(S.route.tab)));
   const mark = focusMark();
   // Panels that scroll on their own keep their place across a redraw.
   const kept = [...app.querySelectorAll("[data-keep-scroll]")].map((el) => [el.dataset.keepScroll, el.scrollTop]);
@@ -117,31 +115,49 @@ function render() {
   document.title = pr ? `${pr.repo} #${pr.number} · Docket` : "Docket";
 }
 
-// --- masthead: the wordmark, the date and the ways round Docket ----------
-const DAY = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
+// --- the sidebar: the wordmark, the ways round, the time you have, and adding one ----
+const DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric" });
 
-function masthead() {
-  const q = S.st.queue, all = S.st.inbox || [];
+function sideNav() {
+  const q = S.st.queue, all = S.st.inbox || [], list = todo();
   const n = (band) => all.filter((it) => it.band === band).length;
   const r = S.route, here = r.name === "queue" ? r.tab || "queue" : r.name;
   const link = (name, hash, label, plain, count) => h("a", { href: hash, title: plain, "aria-current": here === name ? "page" : null },
     label, count !== undefined && h("span.n", count));
   // Whatever the agent is reading now, so it is never a mystery.
   const live = all.find((it) => it.live);
-  return h("header.mast",
-    h("a.brand", { href: "#/" }, "Docket"),
-    h("div.mast-r",
-      h("div.dateline",
-        h("span", DAY.format(new Date())),
-        h("span", q.viewer || "not signed in"),
-        h("span", S.st.agent.name || "no agent set up"),
-        h("span", q.syncError ? "GitHub sync failed" : "GitHub checked " + ago(q.lastSync)),
-        live && h("span.agent-now", h("span.live"), `${live.mine ? "Working on" : "Reading"} #${live.pr.number}: `, h("span", { "data-activity": live.key }, live.activity || "starting"))),
-      h("nav.mast-nav", { "aria-label": "Docket" },
-        link("queue", "#/", "Inbox", "What waits on you", todo().length),
-        link("waiting", "#/waiting", "Waiting on others", "With your agent, CI or a reviewer, or snoozed", n("waiting")),
-        link("reviewed", "#/reviewed", "Posted", "Reviews you posted", n("done")),
-        link("settings", "#/settings", "Settings", "Agent, reading, policy and data"))));
+  const b = budget();
+  const setBudget = (m) => { try { localStorage.setItem("docket-budget", String(m)); } catch (e) { /* no storage */ } render(); };
+  const total = list.reduce((s, it) => s + it.minutes, 0);
+  const fit = fitting(list, b);
+
+  const addInput = h("input.field.mono", { id: "add", placeholder: "owner/repo#123" });
+  const add = async () => {
+    if (!addInput.value.trim()) return;
+    try { const r = await post("/api/add", { ref: addInput.value }); addInput.value = ""; go(href(r.key)); }
+    catch (e) { toast(e.message); }
+  };
+  addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+
+  return h("nav.side-nav", { "aria-label": "Docket" },
+    h("a.brand", { href: "#/" }, "docket"),
+    h("div.nav-links",
+      link("queue", "#/", "Needs you", "What waits on you", list.length),
+      link("waiting", "#/waiting", "Waiting on others", "With your agent, CI or a reviewer, or snoozed", n("waiting")),
+      link("reviewed", "#/reviewed", "Posted", "Reviews you posted", n("done")),
+      link("settings", "#/settings", "Settings", "Agent, reading, policy and data")),
+    list.length > 0 && h("div.side-block",
+      h("span.label", "Time I have"),
+      h("div.seg.fill", { role: "group", "aria-label": "Time I have" },
+        BUDGETS.map(([m, label]) => h("button", { "aria-pressed": String(m === b), onclick: () => setBudget(m) }, label))),
+      h("span.small.text-2", !b || fit.n >= list.length ? `${list.length === 1 ? "It fits" : `All ${list.length} fit`}, about ${total} min.`
+        : `${fit.n} of ${list.length} fit. The rest wait, in order.`)),
+    h("div.side-foot",
+      h("label.label", { for: "add" }, "Review another"),
+      addInput,
+      live && h("div.agent-now", h("span.live"), `${live.mine ? "Working on" : "Reading"} #${live.pr.number}: `, h("span", { "data-activity": live.key }, live.activity || "starting")),
+      h("span.status-line", q.syncError ? "GitHub sync failed" : `Checked GitHub ${ago(q.lastSync)}`, " · ", S.st.agent.name || "no agent set up",
+        q.viewer ? ` · ${q.viewer}` : "")));
 }
 
 // --- inbox: reviews and the user's own pull requests, in one list ---------------
@@ -151,7 +167,11 @@ const BANDS = {
   done: ["Posted", "Reviews you posted. They leave once the pull request closes."],
 };
 const TODO = ["needs-you"];
-const BUDGETS = [[15, "15 min"], [30, "30 min"], [60, "1 h"], [0, "All"]];
+const BUDGETS = [[15, "15m"], [30, "30m"], [60, "1h"], [0, "All"]];
+// ONE_MOVE are the actions that finish a row in one click: they sit apart,
+// above the rows that need your judgment.
+const ONE_MOVE = ["Merge", "Post", "Approve", "Mark ready", "Update branch"];
+const oneMove = (it) => ONE_MOVE.includes(it.action);
 
 // itemHref is where a row's move happens: the review, or the pull request
 // of yours.
@@ -166,30 +186,40 @@ function budget() {
   return b;
 }
 
-// pullRef is the row's first line: where it is, whose it is, its questions.
-function pullRef(it) {
-  const p = it.pr, tickets = [];
-  for (let i = 1; i <= (it.decisions || 0); i++) tickets.push(ticket(i, i <= it.answered));
-  return h("div.mono.small.muted", { class: "row mid gap-u" },
-    h("span", `${p.owner}/${p.repo} #${p.number}`),
-    it.mine ? h("span.stamp.sm.solid", "Yours") : h("span.stamp.sm", "Review"),
-    !it.mine && h("span", p.author),
-    tickets.length > 0 && h("span.row", { class: "gap-s" }, tickets),
-    !it.mine && riskMeter(it.risk));
+// fitting is how many rows, in the order they show, fit in b minutes.
+function fitting(list, b) {
+  let mins = 0, n = 0;
+  for (const it of ordered(list)) { if (b && mins + it.minutes > b) break; mins += it.minutes; n++; }
+  return { n, mins };
+}
+// ordered is the rows as the inbox shows them: one move left, then the rest.
+const ordered = (list) => [...list.filter(oneMove), ...list.filter((it) => !oneMove(it))];
+
+// signal is what a row is like, in a few words: its risk and how much of
+// the description held, or where your own pull request stands.
+function signal(it) {
+  if (it.mine) return { calls: "", text: { Merge: "Ready to merge", "Mark ready": "Draft", Respond: "Changes requested", Reply: "Threads on you",
+    "Fix checks": "Checks failing", "Fix conflicts": "Conflicts", "Update branch": "Behind" }[it.action] || it.status || "" };
+  const left = (it.decisions || 0) - (it.answered || 0);
+  const risk = it.risk && it.risk !== "not scored" ? `${it.risk[0].toUpperCase()}${it.risk.slice(1)} risk` : "";
+  return { calls: left > 0 ? `${left === 1 ? "1 call" : `${left} calls`} for you` : "", text: risk };
 }
 
-// item is one entry on the contents page: its number, what it is, why it is
-// here, and the move that is yours.
-function item(it, no, past, open) {
+// item is one row: a dot, what it is and why it is here, what it is like,
+// how long, and the move that is yours.
+function item(it, past, open) {
   const go2 = () => go(itemHref(it));
+  const p = it.pr, sig = signal(it);
+  const judgment = !oneMove(it);
   return h("article.item" + (past ? ".past" : ""), { tabindex: 0, "data-row": "", "data-key": it.key, onclick: go2, onkeydown: (e) => { if (e.key === "Enter" && e.target === e.currentTarget) go2(); } },
-    h("span.item-no", { "aria-hidden": "true" }, String(no).padStart(2, "0")),
+    h("span.dot" + (judgment ? ".red" : ""), { "aria-hidden": "true" }),
     h("div.item-body",
-      pullRef(it),
-      h("a.item-title.plain", { href: itemHref(it), onclick: (e) => e.stopPropagation() }, it.pr.title),
-      h("div.why", it.why, h("span.item-time", ` · ${it.minutes} min · waiting ${ago(it.since).replace(" ago", "")}`))),
+      h("a.item-title", { href: itemHref(it), onclick: (e) => e.stopPropagation(), title: p.title }, p.title),
+      h("span.why", h("span.mono", `${p.repo}#${p.number}`), ` · ${it.mine ? "yours" : p.author} · `, it.why)),
+    h("div.item-sig", sig.calls && h("span.calls", sig.calls), sig.text && h("span", sig.text)),
+    h("span.item-time", { title: `About ${it.minutes} min · waiting ${ago(it.since).replace(" ago", "")}` }, `${it.minutes}m`),
     h("div.item-do",
-      h("button.btn.red.small", {
+      h("button.btn" + (judgment ? "" : ".primary"), {
         onclick: (e) => { e.stopPropagation(); it.action === "Merge" && it.mine ? open(it, "merge") : go2(); },
       }, it.action),
       h("button.btn.quiet.small.item-snooze", { title: "Put it aside until it changes (s)", onclick: (e) => { e.stopPropagation(); open(it, "snooze"); } }, "Snooze")));
@@ -220,7 +250,7 @@ function mergeRow(it, close) {
     method
       ? h("div.row", { class: "mid gap-u" },
         h("span", `${name} `, h("span.mono", it.pr.headRef), " into ", h("span.mono", it.pr.baseRef), "?"),
-        h("button.btn.red.small", { onclick: async (e) => {
+        h("button.btn.primary.small", { onclick: async (e) => {
           e.currentTarget.disabled = true;
           if (await act(it.key, { kind: "merge", method, confirm: true })) { toast("Merged."); refresh(true); } else e.currentTarget.disabled = false;
         } }, "Confirm merge"),
@@ -228,47 +258,48 @@ function mergeRow(it, close) {
       : h("div.row", { class: "mid gap-u" }, h("span", "This repository doesn't allow merging from here."), h("a.small", { href: itemHref(it) }, "Open it")));
 }
 
-// contents is the inbox's list: bands in order, numbered straight through, cut
-// where the time the user has runs out.
-function contents(items, opts) {
-  const { cut, opened, open, bands } = opts;
-  let sum = 0, no = 0, cutDone = false;
-  return bands.map((band) => {
-    const list = items.filter((it) => it.band === band);
-    if (!list.length) return null;
-    const [title, sub] = BANDS[band];
-    const rows = [h("div.band", h("h2.h2", `${title} · ${list.length}`), h("span.small.muted", sub))];
-    for (const it of list) {
+// contents is the inbox's list in two parts, one move left and then the rows
+// that need your judgment, cut where the time you have runs out.
+function contents(list, opts) {
+  const { cut, opened, open } = opts;
+  let sum = 0, cutDone = false;
+  const label = BUDGETS.find(([m]) => m === cut);
+  const part = (title, rows) => {
+    if (!rows.length) return null;
+    const mins = rows.reduce((s, it) => s + it.minutes, 0);
+    const out = [h("div.band", h("span", title), h("span.hide-sm", `${rows.length} · ${mins} min`))];
+    for (const it of rows) {
       if (cut && !cutDone && sum + it.minutes > cut) {
-        rows.push(h("div.dim", h("span", sum ? `Your ${cut} minutes end here` : `Nothing fits in ${cut} minutes`)));
+        out.push(h("div.dim", sum ? `Your ${label ? label[1].replace("m", " min").replace("1h", "hour") : `${cut} min`} ends here` : `Nothing fits in ${cut} minutes`));
         cutDone = true;
       }
       sum += it.minutes;
-      rows.push(item(it, ++no, cutDone, open));
-      if (opened && opened.key === it.key) rows.push((opened.kind === "snooze" ? snoozeRow : mergeRow)(it, () => open(null)));
+      out.push(item(it, cutDone, open));
+      if (opened && opened.key === it.key) out.push((opened.kind === "snooze" ? snoozeRow : mergeRow)(it, () => open(null)));
     }
-    return h("section.band-list", rows);
-  });
+    return h("section.card.band-list", { "aria-label": title }, out);
+  };
+  return [part("One move left", list.filter(oneMove)), part("Needs your judgment", list.filter((it) => !oneMove(it)))];
 }
 
 // others is a plain list for the waiting and reviewed tabs.
 function others(items, band) {
   const list = items.filter((it) => it.band === band);
   const [title, sub] = BANDS[band];
-  if (!list.length) return h("div.block", h("h1.title", band === "done" ? "Nothing posted yet" : "Nothing is waiting on anyone else"), h("p.lede", sub));
-  return h("div.block",
-    h("div.block", { class: "gap-u" }, h("h1.title", `${title} · ${list.length}`), h("p.lede", sub)),
-    h("div.scroll-x", h("table.reg.lanes",
+  if (!list.length) return h("div.inbox-head", h("div.stack", h("h1", band === "done" ? "Nothing posted yet" : "Nothing is waiting on anyone else"), h("p", sub)));
+  return [
+    h("div.inbox-head", h("div.stack", h("h1", `${title} · ${list.length}`), h("p", sub))),
+    h("div.card.scroll-x", h("table.reg.lanes",
       h("thead", h("tr", h("th", "Pull request"), h("th", "Status"), h("th", "What's happening"), h("th.r", "Updated"))),
       h("tbody", list.map((it) => h("tr.go", { tabindex: 0, "data-row": "", onclick: () => go(itemHref(it)), onkeydown: (e) => { if (e.key === "Enter") go(itemHref(it)); } },
-        h("td", pullRef(it), h("div", { class: "item-title" }, it.pr.title)),
-        h("td", it.live && h("span.live"), h("span.stamp.sm" + (it.band === "done" ? ".solid" : it.snoozed || it.status === "Draft" ? ".faint" : ".open"), it.status || "Posted"),
+        h("td", h("div.item-title", it.pr.title), h("div.why", h("span.mono", `${it.pr.repo}#${it.pr.number}`), ` · ${it.mine ? "yours" : it.pr.author}`)),
+        h("td", it.live && h("span.live"), h("span.stamp.sm" + (it.band === "done" ? ".solid" : ""), it.status || "Posted"),
           it.snoozed && h("div", { class: "mt" }, h("button.btn.small", { onclick: async (e) => {
             e.stopPropagation();
             try { await post("/api/snooze", { key: it.key, kind: "" }); toast("Back in your inbox."); refresh(true); } catch (err) { toast(err.message); }
           } }, "Wake it now"))),
         h("td.small.text-2", it.live && it.activity ? h("span", { "data-activity": it.key }, it.activity) : it.why),
-        h("td.r.small.muted", ago(it.band === "done" ? it.since : it.pr.updatedAt))))))));
+        h("td.r.small.muted", ago(it.band === "done" ? it.since : it.pr.updatedAt)))))))];
 }
 
 // opened is the row with a confirm open under it: { key, kind }.
@@ -277,48 +308,33 @@ let opened = null;
 const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten"];
 const word = (n) => WORDS[n] || String(n);
 
-// dek is the one-paragraph summary of what is in the inbox.
+// dek is the one-line summary of what is in the inbox.
 function dek(list) {
   const out = [];
-  const last = list.filter((it) => ["Merge", "Post", "Re-review"].includes(it.action)).length;
+  const one = list.filter(oneMove).length;
   const q = list.filter((it) => !it.mine && it.action === "Review").length;
-  if (last) out.push(`${word(last)} finish${last === 1 ? "es" : ""} with one move.`);
+  if (one) out.push(`${word(one)} finish${one === 1 ? "es" : ""} with one click.`);
   if (q) out.push(`${word(q)} ${q === 1 ? "has questions" : "have questions"} only you can answer.`);
   return out.join(" ");
 }
-const tonight = () => { const hr = new Date().getHours(); return hr < 12 ? "this morning" : hr < 17 ? "this afternoon" : "tonight"; };
 
 // backCover is what an empty inbox shows: nothing to do, and where the rest
 // of it is.
 function backCover(all) {
   const n = (band) => all.filter((it) => it.band === band).length;
-  return h("div.back-page",
-        h("div.closed-stamp", { role: "img", "aria-label": "All clear" }, "All clear", h("small", DAY.format(new Date()))),
-    h("p.lede", "Nothing is asking for you."),
-    (n("waiting") > 0 || n("done") > 0) && h("div.row", { class: "mid gap-m" },
-      n("waiting") > 0 && h("a.btn", { href: "#/waiting" }, `Waiting on others \u00b7 ${n("waiting")}`),
-      n("done") > 0 && h("a.btn.quiet", { href: "#/reviewed" }, `Posted \u00b7 ${n("done")}`)));
+  return h("div.card.back-page",
+    h("div.closed-stamp", "All clear", h("small", "Nothing is asking for you. Docket brings the next one here when someone asks for you.")),
+    (n("waiting") > 0 || n("done") > 0) && h("div.row", { class: "mid gap-u" },
+      n("waiting") > 0 && h("a.btn", { href: "#/waiting" }, `Waiting on others · ${n("waiting")}`),
+      n("done") > 0 && h("a.btn.quiet", { href: "#/reviewed" }, `Posted · ${n("done")}`)));
 }
 
 function queue(tab) {
   const q = S.st.queue, all = S.st.inbox || [], list = todo();
   const b = budget();
   const total = list.reduce((n, it) => n + it.minutes, 0);
-  let fit = 0, fitN = 0;
-  for (const it of list) { if (b && fit + it.minutes > b) break; fit += it.minutes; fitN++; }
-  const waiters = [...new Set(list.map((it) => it.waiter).filter(Boolean))];
-  const nMine = list.filter((it) => it.mine).length;
-
-  const addInput = h("input.field.mono", { id: "add", placeholder: "owner/repo#123 or a pull request URL" });
-  const add = async () => {
-    if (!addInput.value.trim()) return;
-    try { const r = await post("/api/add", { ref: addInput.value }); addInput.value = ""; go(href(r.key)); }
-    catch (e) { toast(e.message); }
-  };
-  addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
-
-  const setBudget = (m) => { try { localStorage.setItem("docket-budget", String(m)); } catch (e) { /* no storage */ } render(); };
   const open = (it, kind) => { opened = it ? { key: it.key, kind } : null; render(); };
+  const first = ordered(list)[0];
 
   const banners = [
     S.st.demo && h("div.banner", "Demo mode: sample pull requests and a scripted agent. Nothing is read from or posted to GitHub."),
@@ -326,44 +342,25 @@ function queue(tab) {
     q.mineError && h("div.banner.red", q.mineError),
     !S.st.agent.command && h("div.banner.red", "No agent is set up, so nothing can be read. ", h("a", { href: "#/settings/agent" }, "Pick one in Settings.")),
   ];
-  const foot = h("div.row.rule-top", { class: "spread mid" },
-    h("span.small.muted", `Checks GitHub every ${Math.round(S.st.config.pollSeconds / 60) || 1} min. `,
-      h("span.kbd", "j"), " ", h("span.kbd", "k"), " move between rows, ", h("span.kbd", "Enter"), " opens one, ", h("span.kbd", "s"), " snoozes it, ", h("span.kbd", "?"), " lists every key."),
+  const foot = h("div.row", { class: "spread mid" },
+    h("p.inbox-keys", h("span.kbd", "j"), " / ", h("span.kbd", "k"), " to move, ", h("span.kbd", "enter"), " to open, ", h("span.kbd", "s"), " to snooze until it changes, ", h("span.kbd", "?"), " for every key. ",
+      `Docket checks GitHub every ${Math.round(S.st.config.pollSeconds / 60) || 1} min.`),
     h("button.btn.quiet.small", { onclick: async () => { try { await post("/api/sync"); } catch (e) { toast(e.message); } refresh(true); } }, "Check now"));
 
   if (tab === "waiting" || tab === "reviewed") {
-    return h("div.sheet", h("div.body", banners, others(all, tab === "waiting" ? "waiting" : "done"), foot));
+    return h("div.content", banners, others(all, tab === "waiting" ? "waiting" : "done"), foot);
   }
 
-  // The summary: how much there is, in words, and where to start.
-  const cover = h("aside.cover", { "aria-label": "Your inbox" },
-    h("div.cover-art", { "aria-hidden": "true" }, h("i"), h("i")),
-    h("div.cover-n", { "aria-hidden": "true" }, list.length),
-    h("h1.cover-head", list.length ? `${list.length === 1 ? "thing" : "things"} waiting on you ${tonight()}` : "All clear"),
-    h("p.cover-dek", list.length ? dek(list) : `Nothing is waiting on you ${tonight()}. Docket brings the next one here when someone asks for you.`),
-    list.length > 0 && h("div.kv.small",
-      h("span", "Reviews for others"), h("span.n", list.length - nMine),
-      h("span", "Your own pull requests"), h("span.n", nMine),
-      h("span", waiters.length ? `Waiting on you: ${waiters.slice(0, 3).join(", ")}${waiters.length > 3 ? ` and ${waiters.length - 3} more` : ""}` : "Nobody is waiting on you"), h("span.n", waiters.length),
-      h("span", "All of it"), h("span.n", `${total} min`)),
-    list.length > 0 && h("div.block", { class: "gap-u" },
-      h("span.label.ink", "I have"),
-      h("div.seg", { role: "group", "aria-label": "Time you have" },
-        BUDGETS.map(([m, label]) => h("button", { "aria-pressed": String(m === b), onclick: () => setBudget(m) }, label))),
-      b ? h("span.small.muted", `${fit} of ${total} min fit.`) : null),
-    list.length > 0 && h("button.btn.red", { title: `Starts with ${list[0].action} #${list[0].pr.number}; each one leads to the next`, onclick: () => go(itemHref(list[0])) },
-      b && fitN && fitN < list.length ? `Start \u00b7 ${fitN} in ${fit} min \u2192` : `Start \u00b7 ${list.length === 1 ? "the one" : `all ${list.length}`}, ${total} min \u2192`),
-    h("div.block.cover-add", { class: "gap-u" },
-      h("label.label", { for: "add" }, "Read another"),
-      h("div.row", { class: "one-line gap-u" }, addInput, h("button.btn", { onclick: add }, "Read"))));
-
-  return h("div.sheet.issue",
-    cover,
-    h("div.body.contents",
-      banners,
-      list.length > 0 ? contents(list, { cut: b, opened, open, bands: TODO })
-        : backCover(all),
-      foot));
+  return h("div.content",
+    banners,
+    h("header.inbox-head",
+      h("div.stack", { class: "gap-s" },
+        h("span.date", DAY.format(new Date())),
+        h("h1", list.length ? `${list.length} need${list.length === 1 ? "s" : ""} you, about ${total} min` : "All clear"),
+        list.length > 0 && h("p", dek(list))),
+      first && h("button.btn.primary", { title: `Starts with ${first.action} #${first.pr.number}; each one leads to the next`, onclick: () => go(itemHref(first)) }, "Start with the first")),
+    list.length > 0 ? contents(ordered(list), { cut: b, opened, open }) : backCover(all),
+    foot);
 }
 
 // --- live updates ---------------------------------------------------------------

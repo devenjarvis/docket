@@ -1,9 +1,8 @@
 The fonts in this directory are redistributed under the SIL Open Font License 1.1.
 Each is the Latin subset from Fontsource (https://fontsource.org), unmodified.
 
-- Big Shoulders Display: Copyright 2019 The Big Shoulders Project Authors (https://github.com/xotypeco/big_shoulders).
-- Work Sans: Copyright 2019 The Work Sans Project Authors (https://github.com/weiweihuanghuang/Work-Sans).
-- Martian Mono: Copyright 2020 The Martian Mono Project Authors (https://github.com/evilmartians/mono).
+- Inter: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter).
+- JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono).
 
 -----------------------------------------------------------
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
