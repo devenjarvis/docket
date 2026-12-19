@@ -248,8 +248,10 @@ Feature: The shape of a change, drawn from its imports
       Then the line from "src/delivery/store" to "webhook_events" is inferred, "writes", at "src/delivery/store.ts:5"
       And the line from "src/delivery/deliver" to "src/delivery/backoff" is "new"
 
-  Rule: R11 When a checkout holds a SCIP index at "index.scip", the files the index covers take their imports from it: a file imports every file that defines a symbol it references
+  Rule: R11 When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references
+    Always: a checkout's index is the ones Docket made for its commit, by R12; the checkout's own "index.scip" is read only when Docket made none
     Always: a symbol the index says is defined in a package outside the repository makes that package an outside package of the file
+    Always: an import statement in a covered file still counts as in R1, so a package the indexer cannot see without the repository's dependencies installed is still an outside package
     Always: files the index does not cover are parsed as in R1
     Not: a symbol defined in the same file, or a local symbol, is an import
     Not: a document in the index whose file is not in the checkout is a module
@@ -272,3 +274,74 @@ Feature: The shape of a change, drawn from its imports
       Given a repository holding "src/a.ts", "src/b.ts" and "app/main.py" which has "from app import util", "app/util.py", and an "index.scip" covering only "src/a.ts" and "src/b.ts"
       When Docket reads its imports
       Then the module "app/main" imports "app/util"
+
+    @SHAPE-023 @unit
+    Example: An import statement the index cannot see still counts
+      Given a repository holding "src/a.ts" which has "import Pool from 'pg'", and an "index.scip" covering "src/a.ts" with no symbol of "pg"
+      When Docket reads its imports
+      Then it uses the outside package "pg"
+
+    @SHAPE-024 @unit
+    Example: Docket's own index wins over the checkout's
+      Given a repository holding "src/a.ts", "src/b.ts" and "src/c.ts" with no import statements, an "index.scip" where "src/a.ts" references a symbol "src/b.ts" defines, and an index Docket made where "src/a.ts" references a symbol "src/c.ts" defines
+      When Docket reads its imports
+      Then the module "src/a" imports "src/c"
+      And the module "src/a" does not import "src/b"
+
+    @SHAPE-025 @unit
+    Example: Indexes for two languages are read together
+      Given a repository holding "src/a.ts", "src/b.ts", "app/main.py" and "app/util.py" with no import statements, an index Docket made where "src/a.ts" references a symbol "src/b.ts" defines, and a second index Docket made where "app/main.py" references a symbol "app/util.py" defines
+      When Docket reads its imports
+      Then the module "src/a" imports "src/b"
+      And the module "app/main" imports "app/util"
+
+  Rule: R12 Docket makes the SCIP indexes itself: before the agent reads a pull request, it indexes the base and head commits with each indexer it finds for a language the checkout holds, and keeps each index by repository and commit
+    Always: the indexers are "scip-go" for Go, "scip-typescript" for TypeScript and JavaScript, and "scip-python" for Python, found on the user's PATH the way Docket finds the agent
+    Always: a commit Docket already indexed is not indexed again, so pull requests that share a base commit share its index
+    Always: an indexer that is not installed, fails, or runs past 5 minutes gives no index, and the files it would cover are read as in R1; the review goes on
+    Always: a commit an indexer failed on is not indexed by that indexer again
+    Always: Docket keeps the indexes of the 20 commits of a repository it used most recently, and deletes the rest
+    Not: an index is written into the checkout, where the agent can read or change it
+    Not: the run-code setting turns indexing off; an indexer reads the code and does not run it
+
+    @SHAPE-026 @unit
+    Scenario Outline: Which indexers run
+      Given a checkout holding <files>, and the indexers <installed> installed
+      When Docket indexes the commit
+      Then it has indexes from <made>
+      Examples:
+        | row | files                          | installed                                  | made                              |
+        | a   | "go.mod and main.go"           | "scip-go, scip-typescript and scip-python" | "scip-go"                         |
+        | b   | "src/a.ts and app/main.py"     | "scip-go, scip-typescript and scip-python" | "scip-typescript and scip-python" |
+        | c   | "web/app.jsx"                  | "scip-go, scip-typescript and scip-python" | "scip-typescript"                 |
+        | d   | "go.mod, main.go and src/a.ts" | "scip-typescript"                          | "scip-typescript"                 |
+        | e   | "README.md"                    | "scip-go, scip-typescript and scip-python" | "nothing"                         |
+
+    @SHAPE-027 @unit
+    Example: A commit is indexed once
+      Given a checkout of commit "abc123" holding "src/a.ts", and "scip-typescript" installed
+      When Docket indexes commit "abc123" of the same repository twice
+      Then "scip-typescript" ran 1 time
+      And both times it has indexes from "scip-typescript"
+
+    @SHAPE-028 @unit
+    Scenario Outline: An indexer that gives no index
+      Given a checkout holding "src/a.ts", and "scip-typescript" installed, which <outcome>
+      When Docket indexes the commit twice
+      Then it has indexes from "nothing"
+      And "scip-typescript" ran <runs> times
+      Examples:
+        | row | outcome                    | runs |
+        | a   | "exits with an error"      | 1    |
+        | b   | "runs past its time limit" | 1    |
+        | c   | "writes no index"          | 1    |
+
+    @SHAPE-029 @unit
+    Scenario Outline: Old indexes are deleted
+      Given a repository whose <count> commits Docket indexed, one after another
+      When Docket indexes one more commit
+      Then the first commit's index is <kept>
+      Examples:
+        | row | count | kept      |
+        | a   | 19    | "kept"    |
+        | b   | 20    | "deleted" |

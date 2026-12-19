@@ -771,10 +771,10 @@ var SHAPE_018 = &brine.ExampleSpec{
 // SHAPE_020 is SHAPE-020: A reference with no import statement still connects the files
 var SHAPE_020 = &brine.ExampleSpec{
 	ID:      "SHAPE-020",
-	Hash:    "15bd",
+	Hash:    "77bd",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout holds a SCIP index at \"index.scip\", the files the index covers take their imports from it: a file imports every file that defines a symbol it references"},
+	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references"},
 	Title:   "A reference with no import statement still connects the files",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
@@ -787,10 +787,10 @@ var SHAPE_020 = &brine.ExampleSpec{
 // SHAPE_021 is SHAPE-021: A symbol from a package outside the repository
 var SHAPE_021 = &brine.ExampleSpec{
 	ID:      "SHAPE-021",
-	Hash:    "a8d5",
+	Hash:    "8487",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout holds a SCIP index at \"index.scip\", the files the index covers take their imports from it: a file imports every file that defines a symbol it references"},
+	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references"},
 	Title:   "A symbol from a package outside the repository",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
@@ -804,10 +804,10 @@ var SHAPE_021 = &brine.ExampleSpec{
 // SHAPE_022 is SHAPE-022: Files the index leaves out are parsed
 var SHAPE_022 = &brine.ExampleSpec{
 	ID:      "SHAPE-022",
-	Hash:    "54b3",
+	Hash:    "41f2",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
-	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout holds a SCIP index at \"index.scip\", the files the index covers take their imports from it: a file imports every file that defines a symbol it references"},
+	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references"},
 	Title:   "Files the index leaves out are parsed",
 	Layers:  []string{"unit"},
 	Steps: []brine.StepSpec{
@@ -817,5 +817,220 @@ var SHAPE_022 = &brine.ExampleSpec{
 	},
 }
 
+// SHAPE_023 is SHAPE-023: An import statement the index cannot see still counts
+var SHAPE_023 = &brine.ExampleSpec{
+	ID:      "SHAPE-023",
+	Hash:    "3d10",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references"},
+	Title:   "An import statement the index cannot see still counts",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a repository holding \"src/a.ts\" which has \"import Pool from 'pg'\", and an \"index.scip\" covering \"src/a.ts\" with no symbol of \"pg\"", Values: []brine.Value{brine.String("src/a.ts"), brine.String("import Pool from 'pg'"), brine.String("index.scip"), brine.String("src/a.ts"), brine.String("pg")}, Pattern: "a repository holding {} which has {}, and an {} covering {} with no symbol of {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("import Pool from 'pg'"), Reads: []int{1}}, {Value: brine.String("index.scip"), Reads: []int{2}}, {Value: brine.String("src/a.ts"), Reads: []int{3}}, {Value: brine.String("pg"), Reads: []int{4}}}},
+		{Keyword: brine.When, Text: "Docket reads its imports", Pattern: "Docket reads its imports"},
+		{Keyword: brine.Then, Text: "it uses the outside package \"pg\"", Values: []brine.Value{brine.String("pg")}, Pattern: "it uses the outside package {}", Slots: []brine.SlotSpec{{Value: brine.String("pg"), Reads: []int{0}}}},
+	},
+}
+
+// SHAPE_024 is SHAPE-024: Docket's own index wins over the checkout's
+var SHAPE_024 = &brine.ExampleSpec{
+	ID:      "SHAPE-024",
+	Hash:    "f703",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references"},
+	Title:   "Docket's own index wins over the checkout's",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a repository holding \"src/a.ts\", \"src/b.ts\" and \"src/c.ts\" with no import statements, an \"index.scip\" where \"src/a.ts\" references a symbol \"src/b.ts\" defines, and an index Docket made where \"src/a.ts\" references a symbol \"src/c.ts\" defines", Values: []brine.Value{brine.String("src/a.ts"), brine.String("src/b.ts"), brine.String("src/c.ts"), brine.String("index.scip"), brine.String("src/a.ts"), brine.String("src/b.ts"), brine.String("src/a.ts"), brine.String("src/c.ts")}, Pattern: "a repository holding {}, {} and {} with no import statements, an {} where {} references a symbol {} defines, and an index Docket made where {} references a symbol {} defines", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("src/b.ts"), Reads: []int{1}}, {Value: brine.String("src/c.ts"), Reads: []int{2}}, {Value: brine.String("index.scip"), Reads: []int{3}}, {Value: brine.String("src/a.ts"), Reads: []int{4}}, {Value: brine.String("src/b.ts"), Reads: []int{5}}, {Value: brine.String("src/a.ts"), Reads: []int{6}}, {Value: brine.String("src/c.ts"), Reads: []int{7}}}},
+		{Keyword: brine.When, Text: "Docket reads its imports", Pattern: "Docket reads its imports"},
+		{Keyword: brine.Then, Text: "the module \"src/a\" imports \"src/c\"", Values: []brine.Value{brine.String("src/a"), brine.String("src/c")}, Pattern: "the module {} imports {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a"), Reads: []int{0}}, {Value: brine.String("src/c"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "the module \"src/a\" does not import \"src/b\"", Values: []brine.Value{brine.String("src/a"), brine.String("src/b")}, Pattern: "the module {} does not import {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a"), Reads: []int{0}}, {Value: brine.String("src/b"), Reads: []int{1}}}},
+	},
+}
+
+// SHAPE_025 is SHAPE-025: Indexes for two languages are read together
+var SHAPE_025 = &brine.ExampleSpec{
+	ID:      "SHAPE-025",
+	Hash:    "4677",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R11", Text: "When a checkout has a SCIP index, the files the index covers take imports from it as well as from their import statements: a file imports every file that defines a symbol it references"},
+	Title:   "Indexes for two languages are read together",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a repository holding \"src/a.ts\", \"src/b.ts\", \"app/main.py\" and \"app/util.py\" with no import statements, an index Docket made where \"src/a.ts\" references a symbol \"src/b.ts\" defines, and a second index Docket made where \"app/main.py\" references a symbol \"app/util.py\" defines", Values: []brine.Value{brine.String("src/a.ts"), brine.String("src/b.ts"), brine.String("app/main.py"), brine.String("app/util.py"), brine.String("src/a.ts"), brine.String("src/b.ts"), brine.String("app/main.py"), brine.String("app/util.py")}, Pattern: "a repository holding {}, {}, {} and {} with no import statements, an index Docket made where {} references a symbol {} defines, and a second index Docket made where {} references a symbol {} defines", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("src/b.ts"), Reads: []int{1}}, {Value: brine.String("app/main.py"), Reads: []int{2}}, {Value: brine.String("app/util.py"), Reads: []int{3}}, {Value: brine.String("src/a.ts"), Reads: []int{4}}, {Value: brine.String("src/b.ts"), Reads: []int{5}}, {Value: brine.String("app/main.py"), Reads: []int{6}}, {Value: brine.String("app/util.py"), Reads: []int{7}}}},
+		{Keyword: brine.When, Text: "Docket reads its imports", Pattern: "Docket reads its imports"},
+		{Keyword: brine.Then, Text: "the module \"src/a\" imports \"src/b\"", Values: []brine.Value{brine.String("src/a"), brine.String("src/b")}, Pattern: "the module {} imports {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a"), Reads: []int{0}}, {Value: brine.String("src/b"), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "the module \"app/main\" imports \"app/util\"", Values: []brine.Value{brine.String("app/main"), brine.String("app/util")}, Pattern: "the module {} imports {}", Slots: []brine.SlotSpec{{Value: brine.String("app/main"), Reads: []int{0}}, {Value: brine.String("app/util"), Reads: []int{1}}}},
+	},
+}
+
+// SHAPE_026 is SHAPE-026: Which indexers run
+var SHAPE_026 = &brine.ExampleSpec{
+	ID:      "SHAPE-026",
+	Hash:    "6eeb",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R12", Text: "Docket makes the SCIP indexes itself: before the agent reads a pull request, it indexes the base and head commits with each indexer it finds for a language the checkout holds, and keeps each index by repository and commit"},
+	Title:   "Which indexers run",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a checkout holding <files>, and the indexers <installed> installed", Pattern: "a checkout holding {}, and the indexers {} installed", Slots: []brine.SlotSpec{{Value: brine.String("<files>")}, {Value: brine.String("<installed>")}}},
+		{Keyword: brine.When, Text: "Docket indexes the commit", Pattern: "Docket indexes the commit"},
+		{Keyword: brine.Then, Text: "it has indexes from <made>", Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("<made>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "files", Value: brine.String("go.mod and main.go")}, {Column: "installed", Value: brine.String("scip-go, scip-typescript and scip-python")}, {Column: "made", Value: brine.String("scip-go")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"go.mod and main.go\", and the indexers \"scip-go, scip-typescript and scip-python\" installed", Values: []brine.Value{brine.String("go.mod and main.go"), brine.String("scip-go, scip-typescript and scip-python")}, Pattern: "a checkout holding {}, and the indexers {} installed", Slots: []brine.SlotSpec{{Value: brine.String("go.mod and main.go"), Reads: []int{0}}, {Value: brine.String("scip-go, scip-typescript and scip-python"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit", Pattern: "Docket indexes the commit"},
+				{Keyword: brine.Then, Text: "it has indexes from \"scip-go\"", Values: []brine.Value{brine.String("scip-go")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("scip-go"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "files", Value: brine.String("src/a.ts and app/main.py")}, {Column: "installed", Value: brine.String("scip-go, scip-typescript and scip-python")}, {Column: "made", Value: brine.String("scip-typescript and scip-python")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"src/a.ts and app/main.py\", and the indexers \"scip-go, scip-typescript and scip-python\" installed", Values: []brine.Value{brine.String("src/a.ts and app/main.py"), brine.String("scip-go, scip-typescript and scip-python")}, Pattern: "a checkout holding {}, and the indexers {} installed", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts and app/main.py"), Reads: []int{0}}, {Value: brine.String("scip-go, scip-typescript and scip-python"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit", Pattern: "Docket indexes the commit"},
+				{Keyword: brine.Then, Text: "it has indexes from \"scip-typescript and scip-python\"", Values: []brine.Value{brine.String("scip-typescript and scip-python")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript and scip-python"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "files", Value: brine.String("web/app.jsx")}, {Column: "installed", Value: brine.String("scip-go, scip-typescript and scip-python")}, {Column: "made", Value: brine.String("scip-typescript")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"web/app.jsx\", and the indexers \"scip-go, scip-typescript and scip-python\" installed", Values: []brine.Value{brine.String("web/app.jsx"), brine.String("scip-go, scip-typescript and scip-python")}, Pattern: "a checkout holding {}, and the indexers {} installed", Slots: []brine.SlotSpec{{Value: brine.String("web/app.jsx"), Reads: []int{0}}, {Value: brine.String("scip-go, scip-typescript and scip-python"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit", Pattern: "Docket indexes the commit"},
+				{Keyword: brine.Then, Text: "it has indexes from \"scip-typescript\"", Values: []brine.Value{brine.String("scip-typescript")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "d",
+			Values: []brine.Cell{{Column: "files", Value: brine.String("go.mod, main.go and src/a.ts")}, {Column: "installed", Value: brine.String("scip-typescript")}, {Column: "made", Value: brine.String("scip-typescript")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"go.mod, main.go and src/a.ts\", and the indexers \"scip-typescript\" installed", Values: []brine.Value{brine.String("go.mod, main.go and src/a.ts"), brine.String("scip-typescript")}, Pattern: "a checkout holding {}, and the indexers {} installed", Slots: []brine.SlotSpec{{Value: brine.String("go.mod, main.go and src/a.ts"), Reads: []int{0}}, {Value: brine.String("scip-typescript"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit", Pattern: "Docket indexes the commit"},
+				{Keyword: brine.Then, Text: "it has indexes from \"scip-typescript\"", Values: []brine.Value{brine.String("scip-typescript")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "e",
+			Values: []brine.Cell{{Column: "files", Value: brine.String("README.md")}, {Column: "installed", Value: brine.String("scip-go, scip-typescript and scip-python")}, {Column: "made", Value: brine.String("nothing")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"README.md\", and the indexers \"scip-go, scip-typescript and scip-python\" installed", Values: []brine.Value{brine.String("README.md"), brine.String("scip-go, scip-typescript and scip-python")}, Pattern: "a checkout holding {}, and the indexers {} installed", Slots: []brine.SlotSpec{{Value: brine.String("README.md"), Reads: []int{0}}, {Value: brine.String("scip-go, scip-typescript and scip-python"), Reads: []int{1}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit", Pattern: "Docket indexes the commit"},
+				{Keyword: brine.Then, Text: "it has indexes from \"nothing\"", Values: []brine.Value{brine.String("nothing")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("nothing"), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
+// SHAPE_027 is SHAPE-027: A commit is indexed once
+var SHAPE_027 = &brine.ExampleSpec{
+	ID:      "SHAPE-027",
+	Hash:    "38bd",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R12", Text: "Docket makes the SCIP indexes itself: before the agent reads a pull request, it indexes the base and head commits with each indexer it finds for a language the checkout holds, and keeps each index by repository and commit"},
+	Title:   "A commit is indexed once",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a checkout of commit \"abc123\" holding \"src/a.ts\", and \"scip-typescript\" installed", Values: []brine.Value{brine.String("abc123"), brine.String("src/a.ts"), brine.String("scip-typescript")}, Pattern: "a checkout of commit {} holding {}, and {} installed", Slots: []brine.SlotSpec{{Value: brine.String("abc123"), Reads: []int{0}}, {Value: brine.String("src/a.ts"), Reads: []int{1}}, {Value: brine.String("scip-typescript"), Reads: []int{2}}}},
+		{Keyword: brine.When, Text: "Docket indexes commit \"abc123\" of the same repository twice", Values: []brine.Value{brine.String("abc123")}, Pattern: "Docket indexes commit {} of the same repository twice", Slots: []brine.SlotSpec{{Value: brine.String("abc123"), Reads: []int{0}}}},
+		{Keyword: brine.Then, Text: "\"scip-typescript\" ran 1 time", Values: []brine.Value{brine.String("scip-typescript"), brine.Number(1.0)}, Pattern: "{} ran {} time", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+		{Keyword: brine.And, Text: "both times it has indexes from \"scip-typescript\"", Values: []brine.Value{brine.String("scip-typescript")}, Pattern: "both times it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}}},
+	},
+}
+
+// SHAPE_028 is SHAPE-028: An indexer that gives no index
+var SHAPE_028 = &brine.ExampleSpec{
+	ID:      "SHAPE-028",
+	Hash:    "01f4",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R12", Text: "Docket makes the SCIP indexes itself: before the agent reads a pull request, it indexes the base and head commits with each indexer it finds for a language the checkout holds, and keeps each index by repository and commit"},
+	Title:   "An indexer that gives no index",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a checkout holding \"src/a.ts\", and \"scip-typescript\" installed, which <outcome>", Values: []brine.Value{brine.String("src/a.ts"), brine.String("scip-typescript")}, Pattern: "a checkout holding {}, and {} installed, which {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("scip-typescript"), Reads: []int{1}}, {Value: brine.String("<outcome>")}}},
+		{Keyword: brine.When, Text: "Docket indexes the commit twice", Pattern: "Docket indexes the commit twice"},
+		{Keyword: brine.Then, Text: "it has indexes from \"nothing\"", Values: []brine.Value{brine.String("nothing")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("nothing"), Reads: []int{0}}}},
+		{Keyword: brine.And, Text: "\"scip-typescript\" ran <runs> times", Values: []brine.Value{brine.String("scip-typescript")}, Pattern: "{} ran {} times", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}, {Value: brine.String("<runs>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "outcome", Value: brine.String("exits with an error")}, {Column: "runs", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"src/a.ts\", and \"scip-typescript\" installed, which \"exits with an error\"", Values: []brine.Value{brine.String("src/a.ts"), brine.String("scip-typescript"), brine.String("exits with an error")}, Pattern: "a checkout holding {}, and {} installed, which {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("scip-typescript"), Reads: []int{1}}, {Value: brine.String("exits with an error"), Reads: []int{2}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit twice", Pattern: "Docket indexes the commit twice"},
+				{Keyword: brine.Then, Text: "it has indexes from \"nothing\"", Values: []brine.Value{brine.String("nothing")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("nothing"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "\"scip-typescript\" ran 1 times", Values: []brine.Value{brine.String("scip-typescript"), brine.Number(1.0)}, Pattern: "{} ran {} times", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "outcome", Value: brine.String("runs past its time limit")}, {Column: "runs", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"src/a.ts\", and \"scip-typescript\" installed, which \"runs past its time limit\"", Values: []brine.Value{brine.String("src/a.ts"), brine.String("scip-typescript"), brine.String("runs past its time limit")}, Pattern: "a checkout holding {}, and {} installed, which {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("scip-typescript"), Reads: []int{1}}, {Value: brine.String("runs past its time limit"), Reads: []int{2}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit twice", Pattern: "Docket indexes the commit twice"},
+				{Keyword: brine.Then, Text: "it has indexes from \"nothing\"", Values: []brine.Value{brine.String("nothing")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("nothing"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "\"scip-typescript\" ran 1 times", Values: []brine.Value{brine.String("scip-typescript"), brine.Number(1.0)}, Pattern: "{} ran {} times", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+			},
+		},
+		{
+			ID:     "c",
+			Values: []brine.Cell{{Column: "outcome", Value: brine.String("writes no index")}, {Column: "runs", Value: brine.Number(1.0)}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a checkout holding \"src/a.ts\", and \"scip-typescript\" installed, which \"writes no index\"", Values: []brine.Value{brine.String("src/a.ts"), brine.String("scip-typescript"), brine.String("writes no index")}, Pattern: "a checkout holding {}, and {} installed, which {}", Slots: []brine.SlotSpec{{Value: brine.String("src/a.ts"), Reads: []int{0}}, {Value: brine.String("scip-typescript"), Reads: []int{1}}, {Value: brine.String("writes no index"), Reads: []int{2}}}},
+				{Keyword: brine.When, Text: "Docket indexes the commit twice", Pattern: "Docket indexes the commit twice"},
+				{Keyword: brine.Then, Text: "it has indexes from \"nothing\"", Values: []brine.Value{brine.String("nothing")}, Pattern: "it has indexes from {}", Slots: []brine.SlotSpec{{Value: brine.String("nothing"), Reads: []int{0}}}},
+				{Keyword: brine.And, Text: "\"scip-typescript\" ran 1 times", Values: []brine.Value{brine.String("scip-typescript"), brine.Number(1.0)}, Pattern: "{} ran {} times", Slots: []brine.SlotSpec{{Value: brine.String("scip-typescript"), Reads: []int{0}}, {Value: brine.Number(1.0), Reads: []int{1}}}},
+			},
+		},
+	},
+}
+
+// SHAPE_029 is SHAPE-029: Old indexes are deleted
+var SHAPE_029 = &brine.ExampleSpec{
+	ID:      "SHAPE-029",
+	Hash:    "8a95",
+	Feature: "SHAPE",
+	Spec:    "specs/shape.feature",
+	Rule:    brine.RuleSpec{ID: "R12", Text: "Docket makes the SCIP indexes itself: before the agent reads a pull request, it indexes the base and head commits with each indexer it finds for a language the checkout holds, and keeps each index by repository and commit"},
+	Title:   "Old indexes are deleted",
+	Layers:  []string{"unit"},
+	Steps: []brine.StepSpec{
+		{Keyword: brine.Given, Text: "a repository whose <count> commits Docket indexed, one after another", Pattern: "a repository whose {} commits Docket indexed, one after another", Slots: []brine.SlotSpec{{Value: brine.String("<count>")}}},
+		{Keyword: brine.When, Text: "Docket indexes one more commit", Pattern: "Docket indexes one more commit"},
+		{Keyword: brine.Then, Text: "the first commit's index is <kept>", Pattern: "the first commit's index is {}", Slots: []brine.SlotSpec{{Value: brine.String("<kept>")}}},
+	},
+	Rows: []brine.RowSpec{
+		{
+			ID:     "a",
+			Values: []brine.Cell{{Column: "count", Value: brine.Number(19.0)}, {Column: "kept", Value: brine.String("kept")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a repository whose 19 commits Docket indexed, one after another", Values: []brine.Value{brine.Number(19.0)}, Pattern: "a repository whose {} commits Docket indexed, one after another", Slots: []brine.SlotSpec{{Value: brine.Number(19.0), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "Docket indexes one more commit", Pattern: "Docket indexes one more commit"},
+				{Keyword: brine.Then, Text: "the first commit's index is \"kept\"", Values: []brine.Value{brine.String("kept")}, Pattern: "the first commit's index is {}", Slots: []brine.SlotSpec{{Value: brine.String("kept"), Reads: []int{0}}}},
+			},
+		},
+		{
+			ID:     "b",
+			Values: []brine.Cell{{Column: "count", Value: brine.Number(20.0)}, {Column: "kept", Value: brine.String("deleted")}},
+			Steps: []brine.StepSpec{
+				{Keyword: brine.Given, Text: "a repository whose 20 commits Docket indexed, one after another", Values: []brine.Value{brine.Number(20.0)}, Pattern: "a repository whose {} commits Docket indexed, one after another", Slots: []brine.SlotSpec{{Value: brine.Number(20.0), Reads: []int{0}}}},
+				{Keyword: brine.When, Text: "Docket indexes one more commit", Pattern: "Docket indexes one more commit"},
+				{Keyword: brine.Then, Text: "the first commit's index is \"deleted\"", Values: []brine.Value{brine.String("deleted")}, Pattern: "the first commit's index is {}", Slots: []brine.SlotSpec{{Value: brine.String("deleted"), Reads: []int{0}}}},
+			},
+		},
+	},
+}
+
 // SHAPE_EXAMPLES is every example in specs/shape.feature.
-var SHAPE_EXAMPLES = []*brine.ExampleSpec{SHAPE_001, SHAPE_002, SHAPE_003, SHAPE_019, SHAPE_004, SHAPE_005, SHAPE_006, SHAPE_007, SHAPE_008, SHAPE_009, SHAPE_010, SHAPE_011, SHAPE_012, SHAPE_013, SHAPE_014, SHAPE_015, SHAPE_016, SHAPE_017, SHAPE_018, SHAPE_020, SHAPE_021, SHAPE_022}
+var SHAPE_EXAMPLES = []*brine.ExampleSpec{SHAPE_001, SHAPE_002, SHAPE_003, SHAPE_019, SHAPE_004, SHAPE_005, SHAPE_006, SHAPE_007, SHAPE_008, SHAPE_009, SHAPE_010, SHAPE_011, SHAPE_012, SHAPE_013, SHAPE_014, SHAPE_015, SHAPE_016, SHAPE_017, SHAPE_018, SHAPE_020, SHAPE_021, SHAPE_022, SHAPE_023, SHAPE_024, SHAPE_025, SHAPE_026, SHAPE_027, SHAPE_028, SHAPE_029}

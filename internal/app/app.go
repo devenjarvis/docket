@@ -7,11 +7,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/demo"
 	"github.com/devenjarvis/docket/internal/gh"
+	"github.com/devenjarvis/docket/internal/index"
 	"github.com/devenjarvis/docket/internal/repo"
 	"github.com/devenjarvis/docket/internal/review"
 	"github.com/devenjarvis/docket/internal/server"
@@ -99,6 +101,12 @@ func Start(ctx context.Context, opts Options) (*App, error) {
 		return c.Notifies(kind)
 	}
 	eng.Logf = logf
+	if !opts.Demo {
+		// The indexers are found on PATH the way the agent is: loginenv
+		// has already put the login shell's PATH and the configured agent
+		// folders on it. The demo's sample repositories are not indexed.
+		eng.Indexer = &index.Indexer{Dir: filepath.Join(home, "scip"), Logf: logf}
+	}
 	srv := server.New(eng, home)
 	if opts.Demo {
 		self, err := os.Executable()

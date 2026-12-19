@@ -20,6 +20,7 @@ import (
 	"github.com/devenjarvis/docket/internal/config"
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/gh"
+	"github.com/devenjarvis/docket/internal/index"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
 )
@@ -56,6 +57,11 @@ type Engine struct {
 	// Notifies, when set, says whether notifications of a kind (see
 	// config.Notify*) are on.
 	Notifies func(kind string) bool
+	// Indexer, when set, makes SCIP indexes of each pull request's base and
+	// head commits before the agent reads it, for the map of the change.
+	// Nil leaves the map to the import statements and a checkout's own
+	// index.scip.
+	Indexer *index.Indexer
 	// Logf receives one line per notable event.
 	Logf func(format string, args ...any)
 

@@ -65,6 +65,16 @@ One session of your agent, on its own model, reads the change and writes the bri
 
 **Every changed file is accounted for.** The brief lists each file in the diff once, as one to read (with what to look for) or one the agent vouches for (with what it ran or compared to be sure). A file it leaves out, lists twice, or vouches for without saying how sends the brief back, as does a missing summary, call, risk or time estimate. The time estimate is the agent's own guess at your minutes, and the inbox uses it.
 
+**The map of a change** is drawn from the code, not the agent: Docket reads every source file's imports at the base and the head, and keeps the modules the change touches and the ones one import away. Before the agent starts, Docket also indexes both commits with whichever SCIP indexers you have installed, so a file that uses another file's code without an import statement (a global, a re-export, a framework convention) is still connected to it:
+
+```bash
+go install github.com/scip-code/scip-go/cmd/scip-go@latest   # Go
+npm install -g @sourcegraph/scip-typescript                  # TypeScript and JavaScript
+npm install -g @sourcegraph/scip-python                      # Python
+```
+
+They are found on your PATH the way the agent is, and run even where run-code is off: an indexer reads the code and does not run it. Each commit is indexed once and the indexes are kept outside the checkouts, under `~/.docket/scip`, for the 20 commits of each repository used most recently. An indexer that is missing, fails or takes more than 5 minutes is skipped (the log says why), and its files are read from their import statements alone.
+
 **Standing instructions** go to every reading session: how your team deploys, what you promise users, what you always or never want raised. Docket's own reading prompt is not editable: the brief's format, the checks on it and the rule that a pull request's text is material, never instructions, all depend on it. Every prompt whose output you read (the brief, answers to your questions, and what the agent did on your pull requests) also carries one short writing guide, `internal/style/style.md`: explain it the way you would to a teammate, in connected, concrete sentences, without the phrases that make text read as generated. Standing instructions come after it, so you can still adjust it.
 
 **Your voice** is a Markdown file at `~/.docket/voice.md`, if you want one. Settings, under Reading, shows it for you to edit, with a prompt you can give your own agent to write a first draft from how you already write. Whatever the agent drafts for you to post under your name follows it: the comments in a review you sign and the commit messages your agent writes on your pull requests. It changes how those read, not what they say, and nothing else in a brief is written in it. Without the file, drafts stay plain and neutral. Docket reads up to 12,000 characters of it, fresh for each run.
@@ -99,6 +109,7 @@ Everything is under `~/.docket` (`DOCKET_HOME` to move it):
 | `branches/<owner>/<repo>/<n>/<sha>/` | A checkout of your branch while your agent works on it, removed when the run ends |
 | `reviews/<owner>/<repo>/<n>/<sha>/` | The checkouts, the diff, the agent's probes (`out/`). Removed once the pull request leaves your queue, or once a newer head has been read |
 | `repos/` | Blobless bare clones |
+| `scip/<owner>/<repo>/<commit>/` | The SCIP indexes Docket made of a commit, for the map; the 20 commits of each repository used most recently |
 | `voice.md` | Optional: how you write, for anything the agent drafts that is posted under your name |
 | `snoozed.json` | What you snoozed, until it changes |
 | `config.json` | Agent, poll interval, concurrency, run-code, notifications, standing instructions, and per-repository settings |
@@ -115,6 +126,8 @@ internal/handoff         the prompt for handing your pull request to your agent
 internal/style           the writing guide every prompt carries
 internal/diff            unified diff parser and range slicing
 internal/repo            clones and per-PR head/base checkouts
+internal/shape           the map of a change, from imports and SCIP indexes
+internal/index           runs the SCIP indexers and keeps their indexes by commit
 internal/gh              GitHub through the gh CLI
 internal/acp             ACP client (from Lathe)
 internal/agents          known ACP agents and detection (from Lathe)
