@@ -949,11 +949,11 @@
       ]
     },
     "internal/shape/spec_shape_test.go": {
-      "sha256": "45aeccce6de881b989775126aa1d946d9da39c95d564474409d9f22f94098833",
+      "sha256": "09cc14e6eb9dd4981cf36abe73b3c8eb81d37558d9b885962f9bb1345a68eea4",
       "examples": {
-        "SHAPE-001": "bf54cdbe153cd62b674566852b844e2c0fa3ea334ea334f5da2e430c6c774594",
-        "SHAPE-002": "64db4a066fadca2de8a5b5ec78481080a05034650b764abb1a83a940eca74c92",
-        "SHAPE-003": "ae569293a8590d3dde580bfd7c3ca7e3fd651d6bc3bee7a121c783159c3404b8",
+        "SHAPE-001": "af0230c5e6357f0587ad266b79c7bde4315e89d86a76487fa867782d0ca882f0",
+        "SHAPE-002": "e02107e4d1c4681076e9db6c4b3f17332c771d3fd2c1a7b2ae14e943089504f8",
+        "SHAPE-003": "7d381282b4712f78155dc94738ab3125fcca7dbae4df203b861466cf98ac367e",
         "SHAPE-004": "5826536ee6523c167b0b7dd010f7fd1bff6e2431a78909b021be821f36998fb6",
         "SHAPE-005": "4699f3882260cdc7dce72a60f01aca2f50de99ffa3e8fad0beb98f481cc215d3",
         "SHAPE-006": "af5fc4020d030efb0a20bef2bb500a71acb159acb6025af882af3b58bbcf48f8",
@@ -965,22 +965,30 @@
         "SHAPE-012": "b50ca1e5bc8cb814990d04363f228ac12816814f3a4d4e3c7b8f05eeed21a41f",
         "SHAPE-013": "828f8a22565747e15bbc22b4ea7f74b1273fa1cf232cd31bcd83f7c7e061aefd",
         "SHAPE-014": "94366f92aa45de4b995fb5c169b9c33832046985317fecd05fae23d22d592666",
-        "SHAPE-015": "53baeab3842b9e68027207f2ca34ad0803a73ebc7053daf1e5e71f720e58b8bf"
+        "SHAPE-015": "53baeab3842b9e68027207f2ca34ad0803a73ebc7053daf1e5e71f720e58b8bf",
+        "SHAPE-019": "d3695b61c028de8c917ce17c92a70e5c7d7a4a2cb8937a0fab3ed5ec64e89b47",
+        "SHAPE-020": "15bd037bb507345e5f8fb0e72db557b4e0361403ad25bd8482f75b63d241f21c",
+        "SHAPE-021": "ef23c054b99374f4e7eb14986d8a1d63de85449b7cd198f0574d9bd3f9ce09d6",
+        "SHAPE-022": "54b30369af4a2ed06d583d770963edecd90f970b8d729a97b21dd2a79b80a4f2"
       },
       "red": [
-        "SHAPE-001a@bf54",
-        "SHAPE-001b@bf54",
-        "SHAPE-001c@bf54",
-        "SHAPE-001d@bf54",
-        "SHAPE-001e@bf54",
-        "SHAPE-001f@bf54",
-        "SHAPE-002a@64db",
-        "SHAPE-002b@64db",
-        "SHAPE-002c@64db",
-        "SHAPE-002d@64db",
-        "SHAPE-003a@ae56",
-        "SHAPE-003b@ae56",
-        "SHAPE-003c@ae56",
+        "SHAPE-020@15bd",
+        "SHAPE-021@ef23"
+      ],
+      "green": [
+        "SHAPE-001a@af02",
+        "SHAPE-001b@af02",
+        "SHAPE-001c@af02",
+        "SHAPE-001d@af02",
+        "SHAPE-001e@af02",
+        "SHAPE-001f@af02",
+        "SHAPE-002a@e021",
+        "SHAPE-002b@e021",
+        "SHAPE-002c@e021",
+        "SHAPE-002d@e021",
+        "SHAPE-003a@7d38",
+        "SHAPE-003b@7d38",
+        "SHAPE-003c@7d38",
         "SHAPE-004@5826",
         "SHAPE-005@4699",
         "SHAPE-006a@af5f",
@@ -1012,7 +1020,12 @@
         "SHAPE-014g@9436",
         "SHAPE-014h@9436",
         "SHAPE-014i@9436",
-        "SHAPE-015@53ba"
+        "SHAPE-015@53ba",
+        "SHAPE-019a@d369",
+        "SHAPE-019b@d369",
+        "SHAPE-019c@d369",
+        "SHAPE-019d@d369",
+        "SHAPE-022@54b3"
       ]
     }
   }
