@@ -1,74 +1,10 @@
 package shape
 
 import (
-	"reflect"
 	"testing"
 
 	"github.com/devenjarvis/docket/internal/model"
 )
-
-func TestJSSpecifiers(t *testing.T) {
-	src := `
-import "./side-effect";
-import React, { useState } from 'react';
-import type { T } from "./types";
-import * as ns from "./ns";
-import {
-  a,
-  b as c,
-} from "./multi";
-export * from "./all";
-export * as named from "./named";
-export { x } from "./x";
-export type { Y } from "./y";
-export { local };
-const lazy = await import("./lazy");
-const old = require("./old");
-obj.require("./not-a-require");
-const meta = import.meta.url;
-// import { gone } from "./comment";
-/* import { gone } from "./block"; */
-const s = "import { gone } from './string'";
-const re = /from "\.\/regex"/;
-const tpl = ` + "`import ${x} from \"./template\"`" + `;
-import last from "./last";
-`
-	want := []string{"./side-effect", "react", "./types", "./ns", "./multi", "./all", "./named", "./x", "./y", "./lazy", "./old", "./last"}
-	if got := jsSpecifiers(src); !reflect.DeepEqual(got, want) {
-		t.Errorf("got  %q\nwant %q", got, want)
-	}
-}
-
-func TestJSXTextDoesNotHideLaterImports(t *testing.T) {
-	src := "import a from './a';\nconst p = <p>Don't stop</p>;\nconst b = require('./b');\n"
-	if got := jsSpecifiers(src); !reflect.DeepEqual(got, []string{"./a", "./b"}) {
-		t.Errorf("got %q", got)
-	}
-}
-
-func TestPyStatements(t *testing.T) {
-	src := `"""Module doc: import notreal"""
-import os, app.db as db
-from . import sibling
-from ..pkg.mod import (
-    one,
-    two as three,
-)
-from x import *  # import nothing
-s = "import fake"
-if True: pass; import late
-`
-	want := []pyImport{
-		{names: []string{"os", "app.db"}},
-		{from: ".", names: []string{"sibling"}},
-		{from: "..pkg.mod", names: []string{"one", "two"}},
-		{from: "x"},
-		{names: []string{"late"}},
-	}
-	if got := pyStatements(src); !reflect.DeepEqual(got, want) {
-		t.Errorf("got  %+v\nwant %+v", got, want)
-	}
-}
 
 func TestGlobMatch(t *testing.T) {
 	for _, c := range []struct {

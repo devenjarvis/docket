@@ -4,7 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
+
+	"github.com/scip-code/scip/bindings/go/scip"
+	"google.golang.org/protobuf/proto"
 )
 
 func TestReadSkipsInstalledAndHiddenFolders(t *testing.T) {
@@ -53,8 +57,160 @@ func TestReadSkipsInstalledAndHiddenFolders(t *testing.T) {
 	}
 }
 
+// writeTree writes files under a new temporary folder and returns it.
+func writeTree(t *testing.T, files map[string]string) string {
+	t.Helper()
+	dir := t.TempDir()
+	for p, body := range files {
+		full := filepath.Join(dir, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func TestReadJSImportForms(t *testing.T) {
+	files := map[string]string{
+		"src/a.ts": `
+import "./side";
+import React, { useState } from 'react';
+import type { T } from "./types";
+import * as ns from "./ns";
+import {
+  a,
+  b as c,
+} from "./multi";
+export * from "./all";
+export * as named from "./named";
+export { x } from "./x";
+export type { Y } from "./y";
+export { local };
+import fs = require("fs");
+const lazy = await import("./lazy");
+const old = require("./old");
+obj.require("./notrequire");
+const meta = import.meta.url;
+// import { gone } from "./comment";
+/* import { gone } from "./block"; */
+const s = "import { gone } from './string'";
+const re = /from "\.\/regex"/;
+const tpl = ` + "`import ${x} from \"./template\"`" + `;
+import last from "./last";
+`,
+		"src/web.jsx": "import a from './side';\nconst p = <p>Don't stop</p>;\nconst b = require('./old');\n",
+	}
+	want := []string{"src/all", "src/last", "src/lazy", "src/multi", "src/named", "src/notrequire", "src/ns", "src/old", "src/side", "src/types", "src/x", "src/y"}
+	for _, gone := range []string{"comment", "block", "string", "regex", "template"} {
+		files["src/"+gone+".ts"] = "export const g = 1;\n"
+	}
+	for _, m := range want {
+		files[m+".ts"] = "export const m = 1;\n"
+	}
+	g, err := Read(writeTree(t, files))
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := g.Modules["src/a"]
+	// obj.require is not require, so "./notrequire" is no import.
+	want = slices.DeleteFunc(want, func(m string) bool { return m == "src/notrequire" })
+	if !reflect.DeepEqual(a.Imports, want) {
+		t.Errorf("src/a imports\n got  %q\n want %q", a.Imports, want)
+	}
+	if !reflect.DeepEqual(a.Outside, []string{"fs", "react"}) {
+		t.Errorf("src/a uses %q", a.Outside)
+	}
+	if web := g.Modules["src/web"]; !reflect.DeepEqual(web.Imports, []string{"src/old", "src/side"}) {
+		t.Errorf("JSX text hides later imports: src/web imports %q", web.Imports)
+	}
+}
+
+func TestReadPythonImportForms(t *testing.T) {
+	g, err := Read(writeTree(t, map[string]string{
+		"pkg/main.py": `"""Module doc: import notreal"""
+import os, app.db as db
+from . import sibling
+from ..lib.mod import (
+    one,
+    two as three,
+)
+from x import *  # import nothing
+s = "import fake"
+if True: pass; import late
+`,
+		"pkg/sibling.py": "",
+		"app/db.py":      "",
+		"lib/mod.py":     "",
+		"late.py":        "",
+		"notreal.py":     "",
+		"fake.py":        "",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := g.Modules["pkg/main"]
+	if want := []string{"app/db", "late", "lib/mod", "pkg/sibling"}; !reflect.DeepEqual(m.Imports, want) {
+		t.Errorf("pkg/main imports %q, want %q", m.Imports, want)
+	}
+	if want := []string{"os", "x"}; !reflect.DeepEqual(m.Outside, want) {
+		t.Errorf("pkg/main uses %q, want %q", m.Outside, want)
+	}
+}
+
+func TestReadIgnoresAnUnreadableIndex(t *testing.T) {
+	g, err := Read(writeTree(t, map[string]string{
+		"src/a.ts":   "import { b } from './b';\n",
+		"src/b.ts":   "export const b = 1;\n",
+		"index.scip": "not a protobuf \xff\xff\xff",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := g.Modules["src/a"]; !reflect.DeepEqual(a.Imports, []string{"src/b"}) {
+		t.Errorf("src/a imports %q", a.Imports)
+	}
+}
+
 func TestReadFailsForAMissingCheckout(t *testing.T) {
 	if _, err := Read(filepath.Join(t.TempDir(), "gone")); err == nil {
 		t.Error("reading a checkout that is not there should fail")
+	}
+}
+
+func TestReadIndexLeavesOutDocumentsNotInTheCheckout(t *testing.T) {
+	sym := func(p, name string) string { return "scip-typescript npm example 1.0.0 `" + p + "`/" + name }
+	def := int32(scip.SymbolRole_Definition)
+	idx := &scip.Index{Documents: []*scip.Document{
+		{RelativePath: "src/a.ts", Occurrences: []*scip.Occurrence{
+			{Range: []int32{0, 0, 1}, Symbol: sym("src/a.ts", "a."), SymbolRoles: def},
+			{Range: []int32{1, 0, 1}, Symbol: sym("src/a.ts", "a.")},
+			{Range: []int32{1, 0, 1}, Symbol: sym("src/gone.ts", "g.")},
+			{Range: []int32{1, 0, 1}, Symbol: "local 3"},
+		}},
+		{RelativePath: "src/gone.ts", Occurrences: []*scip.Occurrence{
+			{Range: []int32{0, 0, 1}, Symbol: sym("src/gone.ts", "g."), SymbolRoles: def},
+		}},
+	}}
+	b, err := proto.Marshal(idx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err := Read(writeTree(t, map[string]string{
+		// The index covers a, so its import statement does not count.
+		"src/a.ts":   "import { b } from './b';\n",
+		"src/b.ts":   "export const b = 1;\n",
+		"index.scip": string(b),
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := g.Modules["src/gone"]; ok {
+		t.Error("a document whose file is not in the checkout is a module")
+	}
+	if a := g.Modules["src/a"]; len(a.Imports) != 0 || len(a.Outside) != 0 {
+		t.Errorf("src/a imports %q, uses %q", a.Imports, a.Outside)
 	}
 }
