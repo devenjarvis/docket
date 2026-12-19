@@ -690,16 +690,14 @@ var fakeImports = map[string]func(p string) string{
 	"a template string: `import { b } from './b'`": func(p string) string {
 		return "export const a = `import { b } from '" + p + "'`;\n"
 	},
-	// The spec's row d reads as a quoted, escaped string; it describes a
-	// plain string literal holding an import of the path.
-	"\"a string: 'import \\\"./b\\\"'\"": func(p string) string {
-		return "export const a = 'import \"" + p + "\"';\n"
+	"a string: 'import b from ./b'": func(p string) string {
+		return "export const a = 'import b from " + p + "';\n"
 	},
 }
 
 // SHAPE-019: Text that only looks like an import
 func TestSHAPE_019(t *testing.T) {
-	brine.ScenarioRows(t, specs.SHAPE_019, "d369", func(row *brine.RowSpec) *brine.Steps {
+	brine.ScenarioRows(t, specs.SHAPE_019, "1afc", func(row *brine.RowSpec) *brine.Steps {
 		var f files
 		var g shape.Graph
 		var err error
@@ -813,8 +811,8 @@ func TestSHAPE_021(t *testing.T) {
 	var docs []*scip.Document
 	var at string
 	var m *shape.Module
-	brine.Scenario(t, specs.SHAPE_021, "ef23", brine.NewSteps().
-		Given("a repository holding {a} and an {index} where {from} references a symbol of the npm package {pkg} that no document defines", func(s *brine.Step) {
+	brine.Scenario(t, specs.SHAPE_021, "a8d5", brine.NewSteps().
+		Given("a repository holding {a} with no import statements, and an {index} where {from} references a symbol of the npm package {pkg} that no document defines", func(s *brine.Step) {
 			a, from, pkg := s.Str("a"), s.Str("from"), s.Str("pkg")
 			at = s.Str("index")
 			// No import statement: only the index says a uses the package.
