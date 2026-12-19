@@ -762,6 +762,15 @@
         "SIGN-042@2b92"
       ]
     },
+    "internal/server/spec_patterns_test.go": {
+      "sha256": "185ca985d4e8c830987cf3ba28ccfa551be53de0edbcfcefeef8ddc7e9742cab",
+      "examples": {
+        "PATTERN-006": "c435feb6a4d0bf618848fa94e82d614b6f005aedf55833e2b0fc95106409ad26"
+      },
+      "red": [
+        "PATTERN-006@c435"
+      ]
+    },
     "internal/server/spec_server_test.go": {
       "sha256": "d445a9c3f70d9770d535bbf090508f579b0a29011c73ec6bde556ea27252db6c",
       "examples": {
@@ -912,6 +921,31 @@
       ],
       "green": [
         "SIZE-011@74ad"
+      ]
+    },
+    "internal/shape/spec_patterns_test.go": {
+      "sha256": "65cb5885b7b4a27e8a7ce0d5dacf74cf9c9fa40c89d99f09fb5d4edf65e5d826",
+      "examples": {
+        "PATTERN-001": "a528b1e0019b0b7cc7e042cef50135a0618d405d97612775040bc0fed147646a",
+        "PATTERN-002": "a22e045c4a8ccd4acc6ea45d95a1046823c178daea1801db01d41da559334c6d",
+        "PATTERN-003": "e3ec2d14198575e195e103e3498738155fc1671c4f76fc6620522937c691df00",
+        "PATTERN-004": "7273def9d1a063f02c75a302e6212eccd721552352e7d10569cc3110e8b083a4",
+        "PATTERN-005": "0ca5fff000345d782aa742ae36031bac15eab61e65160ea503c0c284d5ae9ee8"
+      },
+      "red": [
+        "PATTERN-002a@a22e",
+        "PATTERN-002b@a22e",
+        "PATTERN-002c@a22e",
+        "PATTERN-002d@a22e",
+        "PATTERN-003a@e3ec",
+        "PATTERN-003b@e3ec",
+        "PATTERN-003c@e3ec",
+        "PATTERN-003d@e3ec",
+        "PATTERN-004@7273",
+        "PATTERN-005@0ca5"
+      ],
+      "green": [
+        "PATTERN-001@a528"
       ]
     },
     "internal/shape/spec_shape_test.go": {
