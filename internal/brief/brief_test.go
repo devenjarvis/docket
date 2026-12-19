@@ -106,7 +106,7 @@ func TestPromptNamesEveryDirectoryAndHonoursRunCode(t *testing.T) {
 			t.Errorf("the prompt should not mention %q", not)
 		}
 	}
-	for _, want := range []string{`"call"`, `"callWhy"`, `"minutes"`, `"files"`, `"look"`, "vouched", `"risk"`} {
+	for _, want := range []string{`"call"`, `"callWhy"`, `"minutes"`, `"files"`, `"look"`, "vouched", `"risk"`, `"shape"`, "`inferred`", "`file:line`", "`worker process`", "`publishes`"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("the prompt should ask for %s", want)
 		}

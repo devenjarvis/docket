@@ -285,7 +285,7 @@ func TestFileServesOnlyChangedFilesInFull(t *testing.T) {
 	if len(f.Lines) != 26 || f.Lines[19] != "    await deliver(event, endpoint);" || len(f.Hunks) != 2 {
 		t.Errorf("pool.ts = %d lines, %d hunks, line 20 %q", len(f.Lines), len(f.Hunks), f.Lines[19])
 	}
-	if f, err := eng.File(context.Background(), key, "src/cli/redeliver.ts"); err != nil || f.Lines != nil || f.Missing == "" {
+	if f, err := eng.File(context.Background(), key, "src/delivery/deliver.test.ts"); err != nil || f.Lines != nil || f.Missing == "" {
 		t.Errorf("a file the demo has no text for should say why: %+v %v", f, err)
 	}
 	for _, p := range []string{"../../etc/passwd", "README.md", ""} {

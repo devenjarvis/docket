@@ -18,6 +18,7 @@ import (
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/model"
 	"github.com/devenjarvis/docket/internal/repo"
+	"github.com/devenjarvis/docket/internal/shape"
 )
 
 // readTimeout bounds one read. A change that takes longer than this to
@@ -138,6 +139,13 @@ func (e *Engine) read(parent context.Context, key string) {
 		fail(errors.New("this pull request has no changes to read"))
 		return
 	}
+	// The map is drawn from the checkouts as they are before the agent
+	// works in them. A checkout Docket cannot read gets no map, and the
+	// agent's shape goes unchecked; the review goes on.
+	baseGraph, headGraph, graphs := readGraphs(ws)
+	if !graphs {
+		e.Logf("%s: could not read the imports for its map", key)
+	}
 
 	inputs := map[string]any{
 		"diff.patch": diffText,
@@ -207,6 +215,9 @@ func (e *Engine) read(parent context.Context, key string) {
 				problems = []string{err.Error()}
 			} else {
 				problems = append(brief.Validate(b, files), brief.CheckRisk(b)...)
+				if graphs {
+					problems = append(problems, shape.Check(b.Shape, baseGraph, headGraph)...)
+				}
 			}
 		}
 		if len(problems) == 0 {
@@ -240,6 +251,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 	r.Answers = keep
 	r.Brief, r.ReadSHA = b, pr.HeadSHA
+	r.Map = drawMap(graphs, baseGraph, headGraph, files, b.Shape)
 	r.Status, r.Activity, r.Error = "ready", "", ""
 	r.Agent, r.Model = agentName, client.SessionModel(session)
 	if r.Model == "" {
@@ -264,6 +276,34 @@ func (e *Engine) read(parent context.Context, key string) {
 		old.HeadSHA = previous.ReadSHA
 		e.Prep.Release(context.Background(), old, repo.Layout(e.Home, old))
 	}
+}
+
+// readGraphs reads the imports of a workspace's base and head checkouts;
+// false when either cannot be read.
+func readGraphs(ws repo.Workspace) (base, head shape.Graph, ok bool) {
+	base, err := shape.Read(ws.Base)
+	if err != nil {
+		return base, head, false
+	}
+	head, err = shape.Read(ws.Head)
+	return base, head, err == nil
+}
+
+// drawMap draws the map of a change from its graphs and diff; nil when the
+// graphs could not be read or hold no module.
+func drawMap(graphs bool, base, head shape.Graph, files []diff.File, s *model.Shape) *model.Map {
+	if !graphs || (len(base.Modules) == 0 && len(head.Modules) == 0) {
+		return nil
+	}
+	var changed []string
+	for _, f := range files {
+		changed = append(changed, f.Path)
+		if f.OldPath != "" && f.OldPath != f.Path {
+			changed = append(changed, f.OldPath)
+		}
+	}
+	m := shape.Draw(shape.Input{Base: base, Head: head, Changed: changed, Shape: s})
+	return &m
 }
 
 // conversationFor reads what others have said on a pull request for the

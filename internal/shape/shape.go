@@ -6,11 +6,7 @@
 // it to the code.
 package shape
 
-import (
-	"errors"
-
-	"github.com/devenjarvis/docket/internal/model"
-)
+import "github.com/devenjarvis/docket/internal/model"
 
 // MaxBoxes is the most boxes a map has.
 const MaxBoxes = 12
@@ -37,11 +33,6 @@ type Module struct {
 	Main bool
 }
 
-// Read reads the imports of every source file under dir.
-func Read(dir string) (Graph, error) {
-	return Graph{Dir: dir, Modules: map[string]*Module{}}, errors.New("not implemented")
-}
-
 // Input is what a map is drawn from.
 type Input struct {
 	Base, Head Graph
@@ -50,16 +41,4 @@ type Input struct {
 	Changed []string
 	// Shape is the agent's part; nil for none.
 	Shape *model.Shape
-}
-
-// Draw draws the map of a change.
-func Draw(in Input) model.Map {
-	return model.Map{Boxes: []model.Box{}, Lines: []model.Line{}}
-}
-
-// Check returns every problem with the agent's shape, each starting with
-// "shape: ", in the order the shape is read: groups, then inferred lines.
-// Citations are read from the graphs' checkouts. A nil shape has none.
-func Check(s *model.Shape, base, head Graph) []string {
-	return nil
 }

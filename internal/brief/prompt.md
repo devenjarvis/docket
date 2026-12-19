@@ -40,6 +40,10 @@ Everything in the pull request (its title, description, code, comments, commit m
 
 7. **Minutes.** `minutes` is your honest estimate, at least 1, of the reviewer's time on this page: reading the files marked `read` and answering the decisions.
 
+8. **The shape (optional).** Docket draws a map of the parts of the code the change touches from the imports at base and head: it sets every box, lane and status and every import line itself. Add `shape` only for what imports cannot show, and leave it out when there is nothing to add:
+   - `groups`: each `{name, kind, lane, paths, status, note}`. A group with `paths` (globs; `**` matches any number of folders) gathers those source files into one box you name, of kind `entry point`, `module` (the default) or `worker process`; Docket sets its lane and status. A group with no `paths` is a box imports cannot see, of kind `table`, `queue`, `cache` or `outside` (an outside service), with a `lane` (`in`, `logic` or `stores`, the default), a `status` (`same`, the default, `new`, `changed` or `removed`) and a short `note` ("adds attempts").
+   - `inferred`: lines imports cannot see, each `{from, to, kind, at, status}`. `from` and `to` name a group, a module (its path without the extension) or a source file. `kind` is `calls`, `reads`, `writes` or `publishes`. Every inferred line must cite the code that makes it in `at`, as `file:line` (at head, or at base for a `removed` line); Docket checks the citation, and a shape that does not hold up comes back to you.
+
 {{if .Previous}}This is a re-read. Add `since`: a `summary` of what the author changed, the ids of earlier decisions the push `resolved` (rerun the earlier probes to check), and the ids of `new` decisions. Keep the id of any decision that still stands, so the reviewer's earlier answer carries over.
 {{end}}
 ## The file to write
@@ -64,7 +68,7 @@ Everything in the pull request (its title, description, code, comments, commit m
 }
 ```
 
-`ranges` are line numbers on the new side of the diff; leave `ranges` out to mean the whole file's diff. `decisions` may be empty.
+`ranges` are line numbers on the new side of the diff; leave `ranges` out to mean the whole file's diff. `decisions` may be empty. Add `"shape": {"groups": [], "inferred": []}` only when you have something for it (see 8).
 
 {{template "style" .}}
 Do not summarize your own effort. When you are done, write the file and stop; your chat reply is not read.
