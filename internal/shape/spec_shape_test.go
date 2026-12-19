@@ -509,7 +509,7 @@ func TestSHAPE_010(t *testing.T) {
 // SHAPE-011: A group of files becomes one named box
 func TestSHAPE_011(t *testing.T) {
 	var w *world
-	brine.Scenario(t, specs.SHAPE_011, "c690", brine.NewSteps().
+	brine.Scenario(t, specs.SHAPE_011, "9c8d", brine.NewSteps().
 		Given("the chain repo, and the agent's group {group} with paths {paths} and {text} and kind {kind}", func(s *brine.Step) {
 			w = chainWorld()
 			w.shape = &model.Shape{Groups: []model.Group{{
