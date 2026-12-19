@@ -20,7 +20,7 @@ Feature: The shape of a change, drawn from its imports
     Always: relative TypeScript and JavaScript imports try the path as written, then each source extension, then an index file in that folder
     Always: a Go import under the module path in "go.mod" resolves to that folder
     Always: Python resolves dotted names from the repository root, and leading dots from the importing file's folder
-    Always: TypeScript, JavaScript and Python are parsed with tree-sitter grammars, and Go with Go's own parser, so only real import statements count
+    Always: TypeScript, JavaScript and Python are read by a scanner that skips comments, strings and template strings, and Go by Go's own parser, so only real import statements count
 
     @SHAPE-001 @unit
     Scenario Outline: Imports that resolve to a module

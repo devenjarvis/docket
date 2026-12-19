@@ -9,7 +9,7 @@ import "github.com/devenjarvis/brine/packages/brine"
 // SHAPE_001 is SHAPE-001: Imports that resolve to a module
 var SHAPE_001 = &brine.ExampleSpec{
 	ID:      "SHAPE-001",
-	Hash:    "af02",
+	Hash:    "57fb",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "Docket reads each source file's imports and resolves them to files in the repository; an import it cannot resolve to a file is an outside package, and outside packages are never boxes"},
@@ -81,7 +81,7 @@ var SHAPE_001 = &brine.ExampleSpec{
 // SHAPE_002 is SHAPE-002: Imports that are outside packages
 var SHAPE_002 = &brine.ExampleSpec{
 	ID:      "SHAPE-002",
-	Hash:    "e021",
+	Hash:    "fb4f",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "Docket reads each source file's imports and resolves them to files in the repository; an import it cannot resolve to a file is an outside package, and outside packages are never boxes"},
@@ -140,7 +140,7 @@ var SHAPE_002 = &brine.ExampleSpec{
 // SHAPE_003 is SHAPE-003: Tests and generated files are not modules
 var SHAPE_003 = &brine.ExampleSpec{
 	ID:      "SHAPE-003",
-	Hash:    "7d38",
+	Hash:    "ada2",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "Docket reads each source file's imports and resolves them to files in the repository; an import it cannot resolve to a file is an outside package, and outside packages are never boxes"},
@@ -185,7 +185,7 @@ var SHAPE_003 = &brine.ExampleSpec{
 // SHAPE_019 is SHAPE-019: Text that only looks like an import
 var SHAPE_019 = &brine.ExampleSpec{
 	ID:      "SHAPE-019",
-	Hash:    "1afc",
+	Hash:    "8fbe",
 	Feature: "SHAPE",
 	Spec:    "specs/shape.feature",
 	Rule:    brine.RuleSpec{ID: "R1", Text: "Docket reads each source file's imports and resolves them to files in the repository; an import it cannot resolve to a file is an outside package, and outside packages are never boxes"},
