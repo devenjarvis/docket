@@ -146,6 +146,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	if !graphs {
 		e.Logf("%s: could not read the imports for its map", key)
 	}
+	changed := changedPaths(files)
 
 	inputs := map[string]any{
 		"diff.patch": diffText,
@@ -218,6 +219,9 @@ func (e *Engine) read(parent context.Context, key string) {
 				if graphs {
 					problems = append(problems, shape.Check(b.Shape, baseGraph, headGraph)...)
 				}
+				// Without a readable base, precedents go unlooked-up
+				// (baseGraph.Dir is empty) but the rest is still checked.
+				problems = append(problems, shape.CheckPatterns(b, changed, baseGraph)...)
 			}
 		}
 		if len(problems) == 0 {
@@ -251,7 +255,7 @@ func (e *Engine) read(parent context.Context, key string) {
 	}
 	r.Answers = keep
 	r.Brief, r.ReadSHA = b, pr.HeadSHA
-	r.Map = drawMap(graphs, baseGraph, headGraph, files, b.Shape)
+	r.Map = drawMap(graphs, baseGraph, headGraph, changed, b.Shape)
 	r.Status, r.Activity, r.Error = "ready", "", ""
 	r.Agent, r.Model = agentName, client.SessionModel(session)
 	if r.Model == "" {
@@ -279,28 +283,35 @@ func (e *Engine) read(parent context.Context, key string) {
 }
 
 // readGraphs reads the imports of a workspace's base and head checkouts;
-// false when either cannot be read.
+// false when either cannot be read. A base that cannot be read comes back
+// as the zero Graph, so nothing is looked up in it.
 func readGraphs(ws repo.Workspace) (base, head shape.Graph, ok bool) {
 	base, err := shape.Read(ws.Base)
 	if err != nil {
-		return base, head, false
+		return shape.Graph{}, head, false
 	}
 	head, err = shape.Read(ws.Head)
 	return base, head, err == nil
 }
 
-// drawMap draws the map of a change from its graphs and diff; nil when the
-// graphs could not be read or hold no module.
-func drawMap(graphs bool, base, head shape.Graph, files []diff.File, s *model.Shape) *model.Map {
-	if !graphs || (len(base.Modules) == 0 && len(head.Modules) == 0) {
-		return nil
-	}
+// changedPaths are the paths a diff changes, adds or deletes, with both
+// paths of a rename.
+func changedPaths(files []diff.File) []string {
 	var changed []string
 	for _, f := range files {
 		changed = append(changed, f.Path)
 		if f.OldPath != "" && f.OldPath != f.Path {
 			changed = append(changed, f.OldPath)
 		}
+	}
+	return changed
+}
+
+// drawMap draws the map of a change from its graphs and the paths its diff
+// changes; nil when the graphs could not be read or hold no module.
+func drawMap(graphs bool, base, head shape.Graph, changed []string, s *model.Shape) *model.Map {
+	if !graphs || (len(base.Modules) == 0 && len(head.Modules) == 0) {
+		return nil
 	}
 	m := shape.Draw(shape.Input{Base: base, Head: head, Changed: changed, Shape: s})
 	return &m

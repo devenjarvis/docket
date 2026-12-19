@@ -7,6 +7,31 @@ package model
 type Shape struct {
 	Groups   []Group    `json:"groups,omitempty"`
 	Inferred []Inferred `json:"inferred,omitempty"`
+	// Patterns are the agent's flags on whether the change does things the
+	// way the repo already does.
+	Patterns []Pattern `json:"patterns,omitempty"`
+}
+
+// Pattern verdicts.
+const (
+	Follows  = "follows"
+	Diverges = "diverges"
+	NewWay   = "new"
+)
+
+// Pattern is one flag: the change does something the way the repo already
+// does it (Follows), differently (Diverges), or the repo has no way yet
+// (NewWay). Where are the changed files it is about. A follows or diverges
+// flag names its Precedent, files at base; a new flag says where it Looked.
+// Decision links the call a flag became, when it touches the risk.
+type Pattern struct {
+	Verdict   string   `json:"verdict"`
+	Title     string   `json:"title"`
+	Detail    string   `json:"detail,omitempty"`
+	Where     []string `json:"where"`
+	Precedent []string `json:"precedent,omitempty"`
+	Looked    []string `json:"looked,omitempty"`
+	Decision  string   `json:"decision,omitempty"`
 }
 
 // Box kinds.

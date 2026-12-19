@@ -11,6 +11,7 @@ import (
 	"github.com/devenjarvis/docket/internal/brief"
 	"github.com/devenjarvis/docket/internal/diff"
 	"github.com/devenjarvis/docket/internal/model"
+	"github.com/devenjarvis/docket/internal/shape"
 )
 
 // number is the pull request a fixture named "4127" is for.
@@ -103,5 +104,41 @@ func TestDemoBaseFilesMatchTheirDiffs(t *testing.T) {
 		if checked == 0 {
 			t.Errorf("%s: no base file was checked", n)
 		}
+	}
+}
+
+// Every brief's shape and pattern flags hold up against the demo's own
+// checkouts, the way Docket checks a real agent's.
+func TestDemoShapesHoldUp(t *testing.T) {
+	for _, n := range []string{"4127", "311", "2214"} {
+		t.Run(n, func(t *testing.T) {
+			b, err := brief.Parse([]byte(fixture(n + ".json")))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ws, patch, err := Checkout{Home: t.TempDir()}.Prepare(context.Background(), model.PR{Owner: "acme", Repo: "demo", Number: number(n), HeadSHA: "head"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			base, err := shape.Read(ws.Base)
+			if err != nil {
+				t.Fatal(err)
+			}
+			head, err := shape.Read(ws.Head)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var changed []string
+			for _, f := range diff.Parse(patch) {
+				changed = append(changed, f.Path)
+				if f.OldPath != "" {
+					changed = append(changed, f.OldPath)
+				}
+			}
+			probs := append(shape.Check(b.Shape, base, head), shape.CheckPatterns(b, changed, base)...)
+			if len(probs) > 0 {
+				t.Errorf("problems: %q", probs)
+			}
+		})
 	}
 }
